@@ -14,9 +14,20 @@ Agents: Trend Scout · Remake Producer · Multiplier · Compliance · Client Con
 
 This is the legal turnaround of an earlier project that failed on legal and platform grounds: it reposted other creators' videos, evaded detection, and ran fake accounts. The goal is to recover an investor's money with a legitimate, fast-growing product: done-for-you retainers first, self-serve later. Everything we build must be something we could show a platform, a lawyer or an investor.
 
+## Authoritative documents (ML-MASTER v1.2, adopted 30 November 2026)
+
+- `docs/plan/MirrorLine_MASTER_ARCHITECTURE_v1.2.md` — what to build; the single planning baseline.
+- `docs/plan/MirrorLine_CONTROLLED_IMPLEMENTATION_PROMPT_v1.1.md` — how to execute, in bounded packets.
+- `docs/plan/MirrorLine_EVIDENCE_PACK_v1.1.md` — how to prove it: gates, registers, evidence rules.
+- `docs/plan/MirrorLine Niche Scan — Sample Report.html` — mandatory design reference for the $79 report.
+- `docs/plan/reference/v1.2 MirrorLine Skills, MCPs and Repos.html` — supporting technology inventory; reference only, master §20 governs every disposition.
+- Execution prompts, one per workstream: `docs/plan/execution/SCAN_IMPLEMENTATION.md`, `VIDEO_IMPLEMENTATION.md`, `GEN_IMPLEMENTATION.md`, plus `IMPLEMENTATION_LAUNCH_GUIDE.md`.
+- Decision ranges: **SCAN D132–D139 · AI-GENERATION D140–D149 · VIDEO PIPELINE D150–D159.**
+- **The architecture design phase is closed; do not create competing architecture documents.** These outrank the lists below on what the product is and does; the design lock in those lists still governs how it looks.
+
 ## Where we are in the 30-day plan
 
-Full plan: `docs/plan/30_DAY_PLAN.md`. Current phase: **Day 0–1, the overnight prototype.**
+Full plan: `docs/plan/30_DAY_PLAN.md` (**historical** — superseded by master §22's gate roadmap and §23's SCAN order). Current phase: **Day 0–1, the overnight prototype.**
 
 **Order of work:**
 1. Web app (client studio) with mock data
