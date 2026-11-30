@@ -1,5 +1,120 @@
 # Progress — morning handoff
 
+## Handoff — 30 November 2026 (SCAN session paused for the Master Architecture v1.2 transition)
+
+Written at Vlad's instruction to prepare a clean context transition. **No new
+development, no paid evaluation, no migration and no deployment** was performed.
+Everything below was verified today rather than recalled.
+
+### State, verified
+
+| | |
+|---|---|
+| Branch | `feat/scan-two-legs`, head **`3759387`** |
+| Working tree | **clean** — nothing modified, nothing untracked |
+| Pushed | local `== origin/feat/scan-two-legs`; **no branch anywhere is ahead of its upstream**, and there are no stashes |
+| Against `main` | **12 ahead, 0 behind.** `main` is still `e24580d` and has not moved since 25 November |
+| PR **#42** | **OPEN**, `mergeStateStatus=CLEAN`, no labels, unchanged since 25 Nov 23:22 UTC |
+| #42 checks | `verify` ✅ 1m32s · `pipeline` ✅ 2m32s · `e2e` ✅ 7m48s · `preview-schema` ✅ 21s · `changes` ✅ · Vercel preview ✅ |
+| Processes | **none of ours running.** No dev server, no Vitest, no eval; nothing listening on 3000–3002. Only long-lived `playwright-mcp` editor servers (5–16 days' uptime) |
+| Worktrees | all three clean — `mirrorline` (this one, `feat/scan-two-legs`), `mirrorline-gen` (`feat/ai-generation-v4-dev-screen`), `mirrorline-video` (`feat/video-v5-slice-1`) |
+
+**All implementation work is preserved and on the remote.** Nothing was left in a
+working tree, a stash, or an unpushed commit.
+
+### Test results, run today on `3759387`
+
+```
+pnpm lint       ✅ no ESLint warnings or errors
+pnpm typecheck  ✅ apps/web, packages/ui, packages/mock, services/worker
+pnpm test       ✅ 87 files, 1561 tests
+pnpm build      ✅
+```
+
+The count rose from 1438 to 1561 because `3759387` merged `main`, which brought
+the V4 generation module and its tests with it.
+
+### What #42 carries (detail in `docs/DECISIONS.md`)
+
+D132–D138, seven decisions on one branch: the two-leg scan, the substance-based
+fact check, the scan eval itself, redeploy-safe leases, the research leg keeping
+its notes, the output-ceiling fixes, and stall detection. The last two rounds of
+measurement are what shaped D137 and D138.
+
+### Open blockers
+
+1. **The eval gate is unmet, and it is the only thing between #42 and merge.**
+   D134: a change to the scan or the script agents merges only after
+   `pnpm eval:scan` has run on preview with its summary in the pull request. The
+   last measured round was **2 of 3**, and **the D138 code has never been
+   evaluated at all**. The bar Vlad set is **3 of 3**, and he runs it, because
+   this environment kills a fifteen-minute process — two attempts were lost that
+   way.
+2. **Three preview-migration secrets are still absent**:
+   `SUPABASE_PREVIEW_PROJECT_REF`, `SUPABASE_PREVIEW_ACCESS_TOKEN`,
+   `SUPABASE_PREVIEW_DB_PASSWORD`. Until they exist `preview-schema` warns on
+   ordinary pull requests and **fails on any pull request touching
+   `supabase/migrations/`**. #42 touches none, which is why it is green.
+3. **Master Architecture v1.2 is not in this repository.** Nothing under `docs/`
+   matches it — `docs/plan/` holds `30_DAY_PLAN.md`, `AI_GENERATION_V4.md`,
+   `BACKEND_PHASE.md`, `DESIGN_BACKLOG.md`, `ENGINE_WIRING.md` and
+   `V4_GENERATION_HANDOFF.md`. The next session cannot read the architecture it
+   is being asked to implement, so **the document has to land in the repo before
+   controlled implementation starts.** No `D` entry was written for the
+   transition either: the decision is Vlad's, its content is not available to
+   quote, and inventing one would put words in his mouth.
+
+### Remaining evaluation requirements, exactly
+
+```
+pnpm eval:scan:dog      # SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3, ~$3.30
+pnpm eval:scan          # all five cases, ~$5
+```
+
+- **Run from this worktree** (`~/Developer/mirrorline/mirrorline`):
+  `vitest.live.config.ts` loads `apps/web/.env.local` from the worktree it runs
+  in. The five keys it needs are present here, and `SUPABASE_URL` points at the
+  **preview** project, not production.
+- Both summaries go in #42: the success rate, and per case the time, the
+  searches and the cost.
+- **What D138 added to watch for**, beyond pass or fail:
+  - `N attempt(s)` in the leg-1 line — a passing run showing `2 attempt(s)`
+    means the stall retry caught the failure live.
+  - `stalled, retrying from scratch` — the warning, with the time left and the
+    searches already spent.
+  - `out N tok of 24000/leg cap (N%)` — 35% and 42% last round.
+  - `sources=N` in the counts line — must be non-zero whenever `pages` is.
+- **Merge only on 3 of 3.** #42 is mine to merge when that happens: it carries no
+  migration, no payments, no auth, no deletion and no secrets.
+
+### Debt carried forward, unchanged
+
+1. An interrupted scan's spend is not in `agent_runs` — usage is known only when
+   the stream ends, and a released lease abandons the stream. Logged loudly.
+2. A released scan re-runs from the beginning and `attempts` is deliberately not
+   reset, so three deploys during one scan exhausts it.
+3. A few `Scan eval …` workspaces may remain in preview from killed runs. They
+   carry that name prefix and cascade-delete.
+4. The eval costs about $3.30 a dog-trainer round and ~$5 for all five.
+
+### Not mine, left untouched
+
+Three other pull requests are open from the other sessions: **#44**
+`feat/video-v5-slice-1`, **#46** `docs/v5-slice-2-plan`, **#47**
+`feat/ai-generation-v4-dev-screen`. I have not read, reviewed, rebased or
+commented on any of them.
+
+### Readiness
+
+The SCAN session is **ready for a clean context transition**: tree clean, work
+pushed, PR green and mergeable, nothing running, and the state recorded here.
+What the next session needs from Vlad before controlled implementation can start
+is blocker 3 — the v1.2 document in the repository — and a decision on whether
+#42 clears its own eval gate and merges first, or is carried into the new
+architecture as it stands.
+
+---
+
 ## Handoff — 25 November 2026, evening (the token cap is solved; three new faults, all three fixed — D138)
 
 ### What you need to do
