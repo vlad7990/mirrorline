@@ -1,0 +1,170 @@
+# Owner-run evaluations — commands, costs, acceptance criteria
+
+**For Vlad.** The evaluations Claude Code cannot run, each with the exact
+command, what it costs, what result clears the gate, and where the summary
+goes. Claude Code environments kill long processes, which is why these live in
+your terminal (`SCAN_IMPLEMENTATION.md` §7).
+
+**Everything here runs against preview. Never production.** Preview is
+`qypakxvxnjmsvxmxiynf`; production is `uvwedufzjldfahlqtisk` and is not a
+target for any evaluation.
+
+> **Read this first: the eval harness is not on `main`.** `pnpm eval:scan`,
+> `pnpm eval:scan:dog` and `apps/web/lib/niche-scan/scan-eval.live.test.ts`
+> exist **only on `feat/scan-two-legs` (PR #42)** — `main`'s `package.json` has
+> no `eval:*` script at all. So #42 carries both the scan rebuild and the
+> harness meant to validate it, and **D134's gate cannot be run from `main`
+> until #42 merges.** Checkout matters: run EV-1 from that branch or the
+> command will not be found.
+
+---
+
+## Before any run
+
+```bash
+cd ~/Developer/mirrorline/mirrorline
+git status --short            # expect clean
+git branch --show-current     # must be feat/scan-two-legs for EV-1
+```
+
+Confirm the keys exist. **Check presence, never print values** — `grep -c`
+returns a count:
+
+```bash
+grep -c '^ANTHROPIC_API_KEY=' apps/web/.env.local   # expect 1
+grep -c '^SUPABASE_URL=' apps/web/.env.local        # expect 1
+```
+
+An empty `ANTHROPIC_API_KEY` puts the scan in **sample mode**, which costs
+nothing and evaluates nothing. If a run finishes suspiciously fast and free,
+that is why.
+
+---
+
+## EV-1 · The #42 release eval — **the one blocking merge**
+
+PR #42 carries D132–D138: the two-leg rebuild, the fact-check fix, the stall
+watchdog, partial-JSON recovery and derived sources. D134 requires an eval
+before any scan change merges, and **it has not been run.** This is the first
+engineering task in SCAN's queue.
+
+### The command
+
+```bash
+pnpm eval:scan:dog
+```
+
+Which expands to `SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3 vitest run
+--config vitest.live.config.ts apps/web/lib/niche-scan/scan-eval.live.test.ts`
+— the reviewed dog-trainer profile, three times. D134 names this as "the bar
+for a change to the legs themselves", and #42 changes the legs.
+
+Then, for the broader picture:
+
+```bash
+pnpm eval:scan
+```
+
+### Expected cost and time
+
+| Run | Live scans | Cost | Wall time |
+|---|---|---|---|
+| `eval:scan:dog` | 3 | **~$5** | ~15–25 min |
+| `eval:scan` | the full set | **~$5** | longer; depends on the set |
+
+**The ~$5 figure is D134's own estimate, not something measured in this
+session.** What *is* measured: the per-request ceiling is $2
+(`SCAN_MAX_REQUEST_USD`), so three scans cannot exceed $6 even if every one
+runs to its cap. If a run reports materially more than that, stop — it is a
+finding, not a rounding error.
+
+### Acceptance criteria
+
+**3 of 3 must pass** on the dog case. Per D134, record for each case the
+**time**, the **searches** and the **cost**, plus the overall **success rate**.
+
+A pass means: the report is accepted (`report accepted:` with its counts) and
+not rejected by `placeholder-text` or `nothing-substantive`; the run stays
+inside the 32-search ceiling and the 1200-second lease; and the fact check does
+not refuse the client's own stated facts, which was the D138 failure.
+
+**2 of 3 is a fail, not a near miss.** D134 exists because three live
+production scans produced one report and no test said so.
+
+### Where the result goes
+
+Paste the summary into **PR #42** as a comment — success rate, and per case the
+time, searches and cost. Then add an observation row to `EVIDENCE_LOG.md` §1
+labelled **preview**, and amend gate **E-01**'s limitation line, which
+currently says the bounds are verified in source but not in a live run.
+
+If it fails, do not merge. The failure is the next engineering task, and the
+rerun is on the same frozen case.
+
+---
+
+## EV-2 · The 10+2 live evaluation — **not yet runnable**
+
+Gate **E-03**, and master §9.2's release gate: ten representative niches and
+two difficult ones, frozen before testing.
+
+**Do not run this yet.** The fixtures are not frozen and the runner does not
+exist — `EVIDENCE_LOG.md` §4 has every row at `NOT_RUN`. The fixture-mode suite
+comes first and costs nothing; only once it passes is a live run worth paying
+for.
+
+### Acceptance criteria, agreed in advance so they cannot move afterwards
+
+- **≥ 9 of 10** representative cases qualify pre-sale **and** produce three
+  distinct complete passing briefs.
+- **A rejected representative case counts as a failure** in that denominator.
+  No cherry-picking, no quietly dropping a case that went badly.
+- The **qualified-only rate** is reported separately, with its numerator and
+  denominator written out.
+- **Both** difficult cases take their predeclared path — D01 clarifies or
+  declines, D02 corrects, clarifies or rejects. A difficult case that *passes*
+  by fabricating support fails the whole gate.
+- **Zero** fabricated evidence, unsupported client facts or gate bypass across
+  all twelve.
+- Latency, research use, cost, attempts and rejection reasons recorded per
+  case.
+
+Twelve cases do not establish statistical reliability, and the gate does not
+claim they do.
+
+### Expected cost, when it is time
+
+Twelve live scans on the same per-scan basis as EV-1: **roughly $20, bounded
+above by $24** at the $2 per-request ceiling. **This needs your explicit
+approval with a spend cap before it runs**, per `SCAN_IMPLEMENTATION.md` §P4.
+Claude Code will ask with the exact command and an estimate rather than assume.
+
+---
+
+## EV-3 · Production evidence — **a read, not a run**
+
+Gate **E-00**'s missing half, and SCAN-E-006/007 in the log. No spend; Claude
+Code simply cannot see production.
+
+Three things, none of which requires a scan:
+
+1. **The deployed build** — the SHA production is currently serving.
+2. **One real production scan run**, if any exist: duration, search count,
+   cost, and the `report accepted:` line or the explicit rejection. Master §4
+   wants actual logs retained rather than inferred, and asks specifically
+   whether the 24 Nov 8:31 PM EST dog-trainer scan was a requested rerun.
+3. **Two environment variables, yes or no only** — are **both** `SUPABASE_URL`
+   and `SUPABASE_SERVICE_ROLE_KEY` set in Vercel production? **Never send the
+   values.** If either is missing, production leads are being written to a
+   git-ignored file on an ephemeral filesystem instead of the `leads` table,
+   which means a real lead can vanish on redeploy.
+
+---
+
+## What none of this authorises
+
+No production deployment. No migration — a PR carrying one merges by your
+`migrate-production` label and by nothing else. No live payments, Stripe live
+keys or refunds. No external publishing or emailing. No new permanent
+dependency. Running an evaluation authorises none of them, and D139 §3's
+clearance for three supervised paid reports does not either.

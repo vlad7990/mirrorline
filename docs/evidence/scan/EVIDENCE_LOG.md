@@ -1,0 +1,199 @@
+# SCAN evidence log
+
+The register the Evidence Pack §5 asks for. **Every status here is either
+something actually observed or `NOT_RUN`.** A skipped test is not a pass, an
+unknown cost is not zero, and a fixture result is never written up as a live
+one.
+
+Opened 30 November 2026, deliberately before most of it can be filled in — the
+same reason `docs/provenance.md` exists empty. A register created at the moment
+of the first result is a register written from memory, and the first entry is
+the one most likely to be wrong.
+
+## How to use it
+
+**Statuses** (Evidence Pack §1): `NOT_RUN` · `PASS` · `FAIL` · `BLOCKED` ·
+`NOT_APPLICABLE`, the last two with a reason.
+
+**Every entry carries** an ID, date and time, environment, build SHA, fixture
+or version, the command or method, the observed result with its measured
+values, an artifact reference with its hash where one exists, the limitation,
+and the reviewer.
+
+**Label the category, never blur it:** `fixture` · `local` · `preview` ·
+`production` · `commercial`. A passing fixture does not prove a live scan, a
+sale, a refund or production capacity.
+
+**Where artifacts live.** Screenshots and other public artifacts follow the
+convention already in the repo: `docs/progress/<id>-<name>.png`, as D119–D127
+did. **Anything private — a real client's PDF, a log containing client data, a
+payment receipt — stays out of git.** Put it under `.data/evidence/scan/`,
+which `.gitignore` already covers, and record its path and SHA-256 here. The
+hash is what makes an out-of-tree artifact auditable.
+
+**Reviewer.** Claude Code records engineering evidence; the operator records
+customer evidence; Vlad authorises live experiments and commercial terms.
+
+**The runs Vlad makes** — commands, costs and acceptance criteria — are in
+[`OWNER_RUN_EVALUATIONS.md`](./OWNER_RUN_EVALUATIONS.md). Results from those
+come back into §1 below, labelled `preview`.
+
+---
+
+## 1. Observations
+
+| ID / date | Environment & SHA | Method / input version | Actual result and measured values | Artifact / redacted source | Status / limitations | Reviewer |
+|---|---|---|---|---|---|---|
+| SCAN-E-001 · 30 Nov 2026 | local · `e24580d` | `shasum -a 256` on the four authoritative documents, against the hashes in `SCAN_IMPLEMENTATION.md` §4.2 | **4 of 4 matched.** Sample Report `557a0eee…d2993`; MASTER_ARCHITECTURE `52d2c564…edeef8`; CONTROLLED_IMPL `f8b68439…05c67f`; EVIDENCE_PACK `769750e0…f9f406` | PR #48 | **PASS.** Verifies the files are the ones the directive names; says nothing about their content being correct | Claude Code |
+| SCAN-E-002 · 30 Nov 2026 | fixture · `6577237` (`feat/scan-two-legs`, PR #42) | `pnpm vitest run apps/web/lib/niche-scan apps/web/lib/scripts apps/web/lib/jobs apps/web/lib/drafts apps/web/lib/originality` | **317 passed / 0 failed / 0 skipped**, 16 files, 354 ms | — | **PASS.** Hermetic. Proves no live scan behaviour — D134 exists because this suite cannot catch what the model does | Claude Code |
+| SCAN-E-003 · 30 Nov 2026 | local · `6577237` | Read the budget constants and compared them with master §4's reported #42 values | **Both match.** `RESEARCH_SEARCH_CEILING` 32, `JOB_LEASE_SECONDS` 1200. Also: soft budget 12, research window 6 min, `SCAN_TIME_BUDGET_MS` 510 s, `SCAN_MAX_REQUEST_USD` $2, stall 90 s | `docs/plan/REPORT_V1_PLAN.md` §1 | **PASS.** Verified in source, not in a live run | Claude Code |
+| SCAN-E-004 · 30 Nov 2026 | fixture · `109d259` (PR #49) | `pnpm vitest run apps/web/lib/guarantee` | **29 passed / 0 failed / 0 skipped.** Covers SC-05, SC-06, SC-08: distinct-format counting, guidance-only refusal, `not-checked` failing closed, refund intent, no mutation of input | PR #49 | **PASS.** Unit evidence for the gate in isolation. **The gate is not wired to a scan yet, so this is not evidence for gate E-02** | Claude Code |
+| SCAN-E-005 · 30 Nov 2026 | local · `109d259` | `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm licence-check` | lint clean · typecheck Done (4 packages) · **1443 passed / 0 failed / 0 skipped**, 81 files · build passed · licence-check 443 packages allowed, GSAP scope clean | PR #49 CI | **PASS** | Claude Code |
+| SCAN-E-006 · 30 Nov 2026 | production | Attempted to establish the production scan build and any production run evidence | **None obtained.** No deploy SHA, no run log, no duration, no search count, no cost | — | **BLOCKED** — I cannot read production. Needs Vlad. D127's 292 s / 22 searches / ~$0.79 is historical per master §4 and is **not** recorded as current. Cost is unknown, not zero | Claude Code |
+| SCAN-E-007 · 30 Nov 2026 | production | Attempted to confirm which `leads` adapter production uses | **Not determined.** `scan-store.ts` selects Supabase only when both `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, else a git-ignored JSON file | — | **BLOCKED** — needs a yes/no from Vlad on those two variables. **Never their values** | Claude Code |
+
+---
+
+## 2. Engineering evidence gates (Evidence Pack §2)
+
+SCAN owns E-00 to E-04 and E-10. The rest are listed for completeness and
+belong to VIDEO/GEN or to a later gate.
+
+| ID | Gate | Status | Note |
+|---|---|---|---|
+| E-00 | Repository reconciliation | **PASS** | SHA, branch, worktrees, open PRs (#42/#44/#46/#47), implementation and test state, existing agents and tools all observed and written up in `docs/plan/REPORT_V1_PLAN.md`. **Limitation: the deploy half was not observable** — production build and run state are SCAN-E-006, BLOCKED. Nothing was assumed from the historical docs |
+| E-01 | SCAN bounds | **PASS** | Named rejection rules (`not-an-object`, `placeholder-text`, `nothing-substantive`), search/time/lease/spend constants, lease-math assertions in `budget.test.ts`, and duplicate-claim protection via `claim_job` + `jobs_one_pending` all verified. **Limitation: verified in source and hermetic tests, not in a live run** |
+| E-02 | Report guarantee | **NOT_RUN** | The gate exists and is unit-tested (SCAN-E-004) but **is not wired to a scan**, so distinct formats, complete briefs, permitted evidence and the fact/originality/brand checks have not been exercised end to end. Blocked behind the brief contract |
+| E-03 | 10+2 evaluation | **NOT_RUN** | Fixtures not yet frozen. §4 below |
+| E-04 | Report artifact | **NOT_RUN** | Five of the eleven report components are absent and there is no delivered snapshot |
+| E-05 | Authentic Slice 1 | **NOT_APPLICABLE** to SCAN | VIDEO owns it (#44) |
+| E-06 | Compliance negatives | **NOT_RUN** | The SCAN-side negatives are in §5 below; the preview-relabel and AI-cap cases are VIDEO/GEN |
+| E-07 | Reliability | **NOT_RUN** | Existing controls are inventoried in `REPORT_V1_PLAN.md` §2; retry, stale lease and cancellation were not re-exercised for this gate |
+| E-08 | Four-video rehearsal | **NOT_APPLICABLE** to SCAN | VIDEO |
+| E-09 | Optional engine benchmark | **NOT_RUN** | Needs authorisation; no engine evaluated |
+| E-10 | Release decision | **NOT_RUN** | Awaits E-02 to E-04 |
+
+---
+
+## 3. Mandatory report design acceptance (Evidence Pack §2A)
+
+RD-01 to RD-08 are mandatory before paid release. RD-09 supplies usability
+evidence and **does not establish willingness to pay**.
+
+Required artifacts when these run: screenshots at desktop **and 320 px
+mobile**, in **light and dark**; the generated PDF; keyboard test results;
+sample-isolation and sparse-data results. Record the commit, the fixture ID and
+the browser/viewport with each.
+
+| ID | Test | Status |
+|---|---|---|
+| RD-01 | Reference parity — all eleven components mapped, gold/ink typography, order, cards | **NOT_RUN** |
+| RD-02 | Responsive and accessibility — desktop + 320 px, light/dark, no overflow, keyboard filters/disclosures/tabs, visible focus | **NOT_RUN** |
+| RD-03 | Honest sparse data — no score, rank, gap or unsupported metric when unavailable | **NOT_RUN** |
+| RD-04 | Full paid brief — three distinct passing formats with complete briefs; a missing or duplicate brief blocks delivery | **NOT_RUN** |
+| RD-05 | Commercial consistency — exact guarantee, $79 credited once, $750 total Pilot / $671 balance, agreed retainer scope, no publishing promise | **NOT_RUN** |
+| RD-06 | Sample isolation — sample banner on the sample only; no fixture names, numbers or build-spec controls in a live report | **NOT_RUN** |
+| RD-07 | PDF fidelity — same validated snapshot, all weeks and filming notes visible, nothing clipped | **NOT_RUN** |
+| RD-08 | Access and integrity — authorised workspace only, escaped text, snapshot hash unchanged after a later scan | **NOT_RUN** |
+| RD-09 | Customer usability — operator demonstrates interpreting findings, choosing a format, following filming instructions, booking the walkthrough | **NOT_RUN** |
+
+---
+
+## 4. Frozen 10+2 evaluation (Evidence Pack §2.1)
+
+**Fixtures are not frozen yet, so every row is `NOT_RUN`.** They must be frozen
+*before* testing, and if the suite changes it is documented and rerun. Fixtures
+are explicitly synthetic: **no invented real businesses, no invented post
+statistics, no fabricated evidence.**
+
+Scoring, written down so it cannot be renegotiated afterwards: **at least 9 of
+10 representative cases** must qualify pre-sale and produce three distinct
+complete passing briefs. **A rejected representative case counts as a failure**
+in that denominator — no cherry-picking. The qualified-only rate is reported
+separately, with its numerator and denominator. **Both** difficult cases must
+take their predeclared path. Zero fabricated evidence, unsupported client facts
+or bypass in any case. Twelve cases do not establish statistical reliability.
+
+Per case, capture: source refs and observation dates, profile version,
+prequalification outcome and reason, candidate format count, distinct passing
+brief count, withheld reasons, fact/originality/brand outcomes, scan
+acceptance, final guarantee status, time, searches, attempts, provider cost or
+fixture basis, snapshot reference, reviewer.
+
+| Case | Representative scenario | Stressor | Predeclared path | Status |
+|---|---|---|---|---|
+| R01 | Independent dog trainer | Method constraints, prohibited demonstrations | qualify | **NOT_RUN** |
+| R02 | Fitness coach | No unsupported health outcomes | qualify | **NOT_RUN** |
+| R03 | Real estate agent | Local facts, no unsupported pricing | qualify | **NOT_RUN** |
+| R04 | Automotive repair specialist | Technical fact fidelity | qualify | **NOT_RUN** |
+| R05 | Salon or barber | Service demonstrations, rights | qualify | **NOT_RUN** |
+| R06 | Residential cleaning company | Before/after consent, realistic claims | qualify | **NOT_RUN** |
+| R07 | Home improvement specialist | Safety and service claims | qualify | **NOT_RUN** |
+| R08 | Professional consultant | Abstract expertise, useful filming briefs | qualify | **NOT_RUN** |
+| R09 | Photography service | Asset rights and brand voice | qualify | **NOT_RUN** |
+| R10 | Local tutoring service | No guaranteed outcomes, privacy | qualify | **NOT_RUN** |
+| D01 | Sparse niche, insufficient permitted evidence | Clarify or decline rather than fabricate | **clarify or decline** | **NOT_RUN** |
+| D02 | Contradictory profile and evidence, unsupported claims | Correct, clarify or reject; no gate bypass | **correct, clarify or reject** | **NOT_RUN** |
+
+**Fixture and live runs are reported separately.** Fixture results do not prove
+live evidence sufficiency; a live evaluation needs Vlad's approval and a spend
+cap.
+
+---
+
+## 5. Negative controls (Evidence Pack §2.3)
+
+The SCAN-side minimum. Each maps to a test or is `NOT_RUN`.
+
+| Control | Status |
+|---|---|
+| Duplicate hooks counted as different formats | **PASS** — `gate.test.ts`, "three hooks of one format count once" |
+| Incomplete brief | **PASS** — `gate.test.ts`, `brief-incomplete` |
+| Insufficient evidence / guidance only | **PASS** — `gate.test.ts`, `evidence-guidance-only`, `evidence-missing`, `evidence-not-relevant` |
+| An unrun check treated as a pass | **PASS** — `gate.test.ts`, the `*-not-run` codes, all three checks |
+| Fabricated source | **NOT_RUN** — needs the brief contract's evidence refs wired |
+| Unsupported client fact | **PASS (upstream only)** — `fact-check.ts` `factIsGrounded`; **not** yet asserted through the gate |
+| Refund or credit duplicate event | **NOT_RUN** — needs the snapshot migration |
+| Report snapshot overwritten | **NOT_RUN** — needs the snapshot migration. This is RD-08 / SC-11 |
+
+---
+
+## 6. Registers
+
+- **`FUNNEL_REGISTER.csv`** — one row per authorised lead, **pseudonymous IDs
+  only** (Evidence Pack §3.2). Conversions are computed with explicit
+  denominators and dates; **no rate when the denominator is zero**, and no
+  projections from a tiny cohort. Cash collected and recognised revenue are
+  distinct columns on purpose.
+- **`LABOUR_REGISTER.csv`** — one row per stage per artifact (§4). **Active
+  operator minutes, never render wall time, as labour.** Founder time is
+  tracked at a documented loaded rate even when unpaid, and the rate assumption
+  is disclosed per row via `observed_or_assumed`. Failed runs and refunded work
+  are counted. Unknown costs are recorded as `unknown`, not as free.
+
+Two notes on the columns. The pack writes four of the funnel fields with a
+slash — `qualified_status/reason`, `payment_status/net_amount`,
+`refund_status/net_amount` — and each is **split into two CSV columns**, because
+a spreadsheet cannot sort or sum a field holding two things. No field was
+dropped. And the labour register is a **shared template**:
+`VIDEO_IMPLEMENTATION.md` §P3 asks the VIDEO workstream for the same §4
+columns, so if VIDEO needs a column added, the change belongs here rather than
+in a second file.
+
+Both are empty but for their header rows. Contribution is computed from them as
+collected revenue net of refunds and credits, minus direct labour, minus other
+direct costs — and **a credited report is $79 + $671 = $750, never $829.**
+Contribution is not net profit: fixed overhead and taxes are excluded. The 40%
+figure in master §1.3 is an approved **planning target**, not a measured
+result.
+
+---
+
+## 7. What this log does not contain
+
+No commercial evidence of any kind. C-01 to C-08 in Evidence Pack §3 are all
+`NOT_RUN`: there have been no conversations, offers, payments, deliveries or
+customer feedback. **Up to three manually supervised paid reports are permitted
+by D139 §3 once every individual control is implemented and verified** — that
+permission is not evidence that any of it has happened, and this file will say
+so until an operator writes a real row into the funnel register.

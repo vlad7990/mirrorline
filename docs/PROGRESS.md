@@ -116,6 +116,116 @@ The agents are told it too, as the first line of the brief, and it is in
 `profileFacts` — so a script may say the business's name without the fact check
 refusing it as an invention.
 
+## Handoff — 30 November 2026, SCAN (the v1.2 baseline is installed, the guarantee is a gate, and five things need Vlad)
+
+### What a user can now do
+
+Nothing visible changed on any screen, and the demo note is deliberately
+honest about that: this stretch was the baseline, the reconciliation and the
+first gate behind it. There is no new screenshot, because the guarantee gate
+has no UI yet and is not wired to a scan. What changed is that the promise on
+the $79 report now has a decision procedure behind it instead of being a
+sentence nobody's code enforced.
+
+### Where everything stands
+
+| | State |
+|---|---|
+| **#48** `docs/ml-master-v1.2` | **MERGED.** The ML-MASTER v1.2 baseline is in the repo, hashes verified 4/4 |
+| **#49** `feat/guarantee-gate` | **Open, all six checks green.** Left for Vlad on purpose — see below |
+| **#50** `feat/scan-evidence-registers` | Open. Evidence log, two operator registers, owner-run eval instructions |
+| **#42** `feat/scan-two-legs` | **Untouched.** Still open, still CLEAN, still needs its 3/3 eval. I added no commit to it and did not merge it |
+
+### The four documents are registered
+
+`docs/plan/` now holds `MirrorLine_MASTER_ARCHITECTURE_v1.2.md`,
+`MirrorLine_CONTROLLED_IMPLEMENTATION_PROMPT_v1.1.md`,
+`MirrorLine_EVIDENCE_PACK_v1.1.md` and the Sample Report HTML — all four
+SHA-256-verified against `SCAN_IMPLEMENTATION.md` §4.2 **before** being
+committed. The technology inventory sits under `docs/plan/reference/`
+unchanged; the three execution prompts under `docs/plan/execution/`.
+`CLAUDE.md` has a nine-line **Authoritative documents** block at the top, and
+the architecture design phase is closed.
+
+`BACKEND_PHASE.md` and `30_DAY_PLAN.md` are marked `> Historical` — one line
+each, nothing deleted. `ENGINE_WIRING.md`, the two GEN docs, `DESIGN_BACKLOG.md`
+and all of `docs/specs/` were deliberately **not** marked: master §6.1
+explicitly reuses the Niche Playbook's source allow-list, so marking the specs
+would have been wrong.
+
+### P0 is done and the numbers reconcile
+
+`docs/plan/REPORT_V1_PLAN.md`. Master §4's reported #42 values are **verified,
+not assumed**: search ceiling **32**, lease **1200 s**. The soft budget is 12 —
+the ceiling is the bound, 12 is the instruction. 24 existing capabilities are
+recorded as built and off-limits for rebuild.
+
+Three findings worth not rediscovering:
+
+1. **The PDF path is `window.print()` by design** (D120), so there is no
+   server-side file to checksum. Master §8.2's manual-delivery clause is the
+   interim: the operator saves it, the file is hashed and recorded out of git,
+   and nothing claims automated history exists.
+2. **The eval harness is not on `main`.** No `eval:*` script in main's
+   `package.json`, and `scan-eval.live.test.ts` is absent. Both arrive with
+   #42 — so **D134's gate cannot be run from `main` until #42 merges**, and #42
+   carries both the rebuild and the harness meant to validate it.
+3. **The sample's own copy carries retired offer terms** — "$750–1,500",
+   "posted for you", "day 14", "several posts a day", the 0–100 score, the
+   ranked five. A sales-material call, not a product one.
+
+### The guarantee is a gate now (#49)
+
+`apps/web/lib/guarantee/gate.ts`. `grep` for "guarantee" across `apps/web` used
+to return copilot copy and a site-map entry; now one pure function decides it.
+Three hooks of one format count once; guidance alone never qualifies a format;
+`not-checked` fails exactly like `failed`; fewer than three fails closed, and
+there is **no `force` argument**. 29 tests, written before the module.
+
+`refundIntent` is intent and nothing else — it moves no money and calls no
+payment API.
+
+### Needs Vlad
+
+1. **A new block of decision numbers for SCAN.** D132–D138 are taken on #42 and
+   D139 is spent on the three owner decisions from `SCAN_IMPLEMENTATION.md` §6.
+   **None left.**
+2. **D139 itself.** The append to `docs/DECISIONS.md` was refused twice by the
+   auto mode permission classifier — most likely because the text describes
+   refund and paid-report controls. I did not work around it. **The full text is
+   in #48's description, ready to paste.**
+3. **#49 is green but left for you.** It is a pure function with no migration
+   and no payment call, so D114 would let me merge it — but it implements the
+   *decision rule for when a refund is owed*, and payments is one of the five
+   D114 exceptions. The cautious reading costs a day; the other reading merges
+   refund logic without your eyes. Please read rule 2 in the module docs — that
+   is the one encoding what "evidence-backed" means, and master §6.3 leaves its
+   threshold to you.
+4. **EV-1, the #42 eval.** `pnpm eval:scan:dog` then `pnpm eval:scan`, **from
+   `feat/scan-two-legs`** or the command is not found. ~$5, bounded at $6 by the
+   $2 per-request ceiling. **3 of 3 needed.** Commands, costs and acceptance
+   criteria are in `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md`.
+5. **Two production env vars, yes/no only, never values** — are **both**
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set in Vercel production? If
+   either is missing, production leads are landing on an ephemeral filesystem
+   rather than in the `leads` table, and a real lead can vanish on redeploy.
+
+And one conflict outside the four documents:
+`docs/specs/11_MARKET_RESEARCH.md` P3 sells "client keeps every file forever";
+master §1.1 retires the indefinite-storage promise. Master wins, and the live
+marketing copy has not been audited against it yet.
+
+### Next, in order
+
+1. The **brief contract** — `VideoIdea` covers 4 of master §7.1's eleven
+   components. **This one changes `scripts/first-videos.ts`, so D134 will
+   require an eval before it can merge.**
+2. Wire the gate to the scan, which closes gate **E-02**.
+3. Freeze the **10+2 fixtures** (R01–R10, D01–D02) and build the runner —
+   fixture mode, no spend.
+4. The five missing report components, then the snapshot migration — yours by
+   label, and it blocks RD-08 and SC-11.
+
 ## Handoff — 25 November 2026, end of session (the pipe is end-to-end; the next move is four fixes Vlad has in his head and not in this file)
 
 ### Where everything stands
