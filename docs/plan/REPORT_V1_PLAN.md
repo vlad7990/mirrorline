@@ -79,7 +79,7 @@ Nothing in this table gets rebuilt.
 | Existing sample report route | **true** | `apps/web/app/(marketing)/niche-scan/sample/page.tsx`, labelled via `SampleDataLabel` |
 | Public path stores a lead, runs no scan, sends no email | **true** | `apps/web/app/api/niche-scan/route.ts` — "stores the request and tells n8n, and that is all it does"; `notifyN8n` fires only when `N8N_WEBHOOK_URL` is set and nothing in the repo sets it |
 | `leads` adapter per environment | **partial — needs Vlad** | `apps/web/lib/leads/scan-store.ts` picks Supabase when **both** `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` exist, else a git-ignored `.data/niche-scans.json`, and returns `via` so the route logs which took it. The `leads` table exists. **I cannot see production env vars** — §6 asks for yes/no only, never values. |
-| Eval harness | **true** | `pnpm eval:scan`, `pnpm eval:scan:dog` (`SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3`), `scan-eval.live.test.ts` |
+| Eval harness | **true (#42)** | `pnpm eval:scan`, `pnpm eval:scan:dog` (`SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3`), `scan-eval.live.test.ts`. **Not on `main`** — `main`'s `package.json` carries no `eval:*` script and the test file is absent, so **D134's gate cannot be run from `main` until #42 merges.** #42 carries both the scan rebuild and the harness meant to validate it |
 
 **No report reference directory existed.** Master §8.3 asks for the sample's
 path on record: it is `docs/plan/MirrorLine Niche Scan — Sample Report.html`,
