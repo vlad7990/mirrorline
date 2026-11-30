@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="color-scheme" content="light dark"/>
+<link rel="icon" href="data:,"/>
+<title>MirrorLine Niche Scan — Sample Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fdf9f3; --bg2:#f6efe6; --card:#ffffff; --card2:#fffaf3;
+  --ink:#17130f; --ink2:#5c554c; --ink3:#8a8177;
+  --line:#e8ddd0; --line2:#d9cbb8;
+  --coral:#C8A24A; --coral-dark:#8a6d1f; --coral-soft:#f7eed3;
+  --gold:#C8A24A; --gold-soft:#f7eed3; --gold-text:#8a6d1f; --black:#121110; --black2:#1e1c19;
+  --green:#1a7a4c; --green-soft:#e6f4ec;
+  --radius-lg:22px; --radius-md:14px; --radius-sm:8px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121110; --bg2:#1a1815; --card:#1e1c19; --card2:#24211d;
+    --ink:#f5efe6; --ink2:#c9c0b2; --ink3:#9a8f81;
+    --line:#332e28; --line2:#453e35;
+    --coral:#d8b45a; --coral-dark:#d8b45a; --coral-soft:#2e2618;
+    --gold:#d8b45a; --gold-soft:#2e2618; --gold-text:#e3c878;
+    --green:#4ade8a; --green-soft:#162a1f;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--gold-text)}
+button,[role="button"],summary{min-height:44px}
+img,svg{max-width:100%;display:block}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 64px}
+.mono{font-family:"JetBrains Mono",monospace}
+.serif{font-family:"DM Serif Display",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+
+/* Top sample bar */
+.samplebar{background:var(--black);color:#f5efe6;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}
+@media (prefers-color-scheme: dark){.samplebar{background:#000;border-bottom:1px solid #2a2723}}
+.samplebar strong{color:var(--gold);letter-spacing:.12em}
+.samplebar span{opacity:.85;text-transform:none;letter-spacing:0;font-size:13px}
+
+/* Nav */
+.nav{display:flex;flex-wrap:wrap;gap:6px;padding:18px 0 0}
+.nav a{color:var(--ink2);text-decoration:none;font-size:13.5px;font-weight:600;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover{border-color:var(--gold);color:var(--gold-text)}
+
+/* Hero */
+.hero{margin-top:18px;background:var(--black);color:#f7f1e6;border-radius:var(--radius-lg);overflow:hidden;position:relative}
+.hero-inner{padding:38px 36px 32px}
+@media(max-width:640px){.hero-inner{padding:28px 22px 24px}}
+.hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;border-bottom:1px solid #33302b;padding-bottom:20px;margin-bottom:24px}
+.brand{font-weight:800;letter-spacing:.14em;font-size:13px;text-transform:uppercase}
+.brand em{color:var(--gold);font-style:normal}
+.hero-meta{font-size:13px;color:#c9bfae;text-align:right;line-height:1.6}
+@media(max-width:640px){.hero-meta{text-align:left}}
+.hero h1{font-family:"DM Serif Display",serif;font-size:clamp(38px,6vw,62px);line-height:.95;margin:0 0 14px;font-weight:400}
+.hero h1 i{color:var(--gold)}
+.hero p.lede{font-size:17px;line-height:1.6;color:#e6ddd0;max-width:640px;margin:0}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:28px;margin-top:28px}
+@media(max-width:760px){.hero-grid{grid-template-columns:1fr}}
+.client-box{border:1px solid #38342e;border-radius:var(--radius-md);padding:20px;background:#1c1a17}
+.client-box label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a99f8f;display:block;margin-bottom:8px}
+.client-box h3{margin:0 0 6px;font-size:19px}
+.client-box p{margin:0;color:#c9bfae;font-size:14px;line-height:1.6}
+.score-box{display:flex;gap:20px;align-items:center}
+.score-ring{flex-shrink:0}
+.score-num{font-family:"DM Serif Display",serif;font-size:52px;line-height:1}
+.score-box p{font-size:13.5px;color:#c9bfae;margin:6px 0 0;line-height:1.55}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#2a2722;border:1px solid #44403a;color:#e8dfd1;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600}
+
+/* Metrics strip */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+@media(max-width:760px){.metrics{grid-template-columns:1fr 1fr}}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:18px}
+.metric b{font-family:"DM Serif Display",serif;font-weight:400;font-size:32px;line-height:1;display:block}
+.metric span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700;display:block;margin-top:7px}
+.metric small{color:var(--ink3);font-size:12.5px;display:block;margin-top:4px;line-height:1.45}
+
+/* Sections */
+section{margin-top:42px}
+.sec-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:18px}
+.sec-num{width:42px;height:42px;flex-shrink:0;border-radius:50%;background:var(--gold);color:#121110;display:grid;place-items:center;font-weight:800;font-size:15px;margin-top:2px}
+.sec-head h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:clamp(26px,3.4vw,36px);line-height:1.05;margin:0}
+.sec-head p{margin:6px 0 0;color:var(--ink2);font-size:15px;max-width:640px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:22px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+
+.finding{border-top:3px solid var(--coral);padding-top:16px}
+.finding.gold{border-color:var(--gold)} .finding.green{border-color:var(--green)}
+.finding h3{margin:0 0 8px;font-size:17px;line-height:1.3}
+.finding p{margin:0;color:var(--ink2);font-size:14.5px}
+.finding .stat{font-family:"DM Serif Display",serif;font-size:30px;margin-bottom:6px}
+
+/* Table -> cards on mobile */
+.winners{display:flex;flex-direction:column;gap:10px}
+.winner{display:grid;grid-template-columns:44px 1.4fr .9fr .9fr 1fr;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:16px 18px}
+@media(max-width:820px){.winner{grid-template-columns:36px 1fr;gap:8px 12px}.winner .cell{grid-column:2}}
+.rank{width:36px;height:36px;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);display:grid;place-items:center;font-weight:800;font-size:14px}
+.winner h4{margin:0;font-size:15.5px} .winner p{margin:2px 0 0;font-size:13px;color:var(--ink2)}
+.cell label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:700;display:block}
+.cell strong{font-size:14.5px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:4px 8px;border-radius:999px;background:var(--coral-soft);color:var(--coral-dark);margin-top:4px}
+.tag.gold{background:var(--gold-soft);color:#7a5f2e} @media(prefers-color-scheme:dark){.tag.gold{color:var(--gold)}}
+
+/* Formats */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.filters button{border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 16px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;min-height:44px}
+.filters button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.format-card h3{margin:0 0 4px;font-size:18px;line-height:1.25}
+.format-card .hook{background:var(--bg2);border-radius:var(--radius-sm);padding:12px 14px;font-size:14px;margin:12px 0}
+.format-card .hook b{color:var(--gold-text)}
+.timeline{display:flex;flex-direction:column;gap:0;margin:12px 0}
+.timeline div{display:flex;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.timeline div:last-child{border:none}
+.timeline span{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--gold-text);font-weight:600;flex-shrink:0;width:52px;padding-top:2px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.meta-row span{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--ink2)}
+
+/* Guarantee */
+.guarantee{background:var(--black);color:#f5efe6;border-radius:var(--radius-lg);padding:32px 30px;display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center}
+@media(max-width:820px){.guarantee{grid-template-columns:1fr;padding:26px 22px}}
+.seal{width:92px;height:92px;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center;text-align:center;padding:10px}
+.seal b{font-family:"DM Serif Display",serif;font-size:22px;line-height:1;color:var(--gold);display:block}
+.seal span{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#c9bfae}
+.guarantee h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:28px;margin:0 0 8px;line-height:1.1}
+.guarantee p{margin:0;color:#d8cfbf;font-size:15px;line-height:1.6;max-width:560px}
+.guarantee .price{text-align:center}
+.guarantee .price b{font-family:"DM Serif Display",serif;font-size:44px;display:block;line-height:1}
+.guarantee .price span{font-size:12.5px;color:#c9bfae}
+
+/* Bars */
+.bar-row{display:grid;grid-template-columns:150px 1fr 52px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+@media(max-width:560px){.bar-row{grid-template-columns:110px 1fr 44px}}
+.bar-row:last-child{border:none}
+.bar-track{height:10px;background:var(--bg2);border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:var(--ink3)}
+.bar-fill.you{background:var(--coral)} .bar-fill.top{background:var(--gold)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-bottom:8px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+
+/* Shots list */
+.shot{display:grid;grid-template-columns:48px 1fr auto;gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.shot:last-child{border:none}
+.shot-num{font-family:"DM Serif Display",serif;font-size:28px;color:var(--gold-text);line-height:1}
+.shot h4{margin:0 0 4px;font-size:16px}
+.shot p{margin:0;color:var(--ink2);font-size:14px}
+.shot .hookline{color:var(--ink);font-weight:600;font-size:14px;margin-top:6px}
+.shot details{margin-top:8px}
+.shot summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--gold-text);display:inline-flex;align-items:center;padding:6px 0}
+.shot details p{padding:8px 12px;background:var(--bg2);border-radius:8px;margin-top:6px}
+.fmt-badge{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--bg2);border:1px solid var(--line);padding:7px 10px;border-radius:999px;white-space:nowrap;height:fit-content}
+@media(max-width:560px){.shot{grid-template-columns:36px 1fr}.fmt-badge{grid-column:2}}
+
+/* Week tabs */
+.week-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.week-tabs button{flex:1;min-width:120px;border:1px solid var(--line2);background:var(--card);border-radius:12px;padding:12px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.week-tabs button.active{background:var(--gold);color:#121110;border-color:var(--gold)}
+.week-panel{display:none} .week-panel.active{display:block}
+.day{display:grid;grid-template-columns:86px 1fr auto;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.day:last-child{border:none}
+.day b{font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.day span{color:var(--ink2)}
+@media(max-width:560px){.day{grid-template-columns:70px 1fr}.day em{grid-column:2}}
+.day em{font-style:normal;font-size:12px;font-weight:700;background:var(--green-soft);color:var(--green);padding:5px 9px;border-radius:999px;white-space:nowrap}
+
+/* Ladder */
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.ladder{grid-template-columns:1fr}}
+.rung{padding:22px;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--card)}
+.rung.featured{background:var(--black);color:#f5efe6;border-color:var(--black)}
+.rung label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;opacity:.7}
+.rung .amt{font-family:"DM Serif Display",serif;font-size:36px;margin:8px 0 4px}
+.rung p,.rung li{font-size:14px;line-height:1.6}
+.rung ul{margin:10px 0 0;padding-left:18px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:13px 22px;border-radius:999px;font-weight:800;font-size:15px;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit}
+.btn-primary{background:var(--gold);color:#121110} .btn-primary:hover{background:var(--coral-dark);color:#fff}
+.btn-ghost{background:transparent;color:var(--ink);border-color:var(--line2)}
+
+/* Spec */
+.spec{background:var(--card2);border:1px dashed var(--line2);border-radius:var(--radius-md);padding:22px}
+.spec h3{margin:0 0 6px;font-size:17px}
+.spec code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--bg2);padding:2px 6px;border-radius:5px}
+.spec ul{margin:10px 0;padding-left:20px;font-size:14px;color:var(--ink2);line-height:1.7}
+.spec-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.spec-grid{grid-template-columns:1fr}}
+.token{display:flex;gap:10px;align-items:center;font-size:13.5px;padding:7px 0;border-bottom:1px solid var(--line)}
+.swatch{width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);flex-shrink:0}
+.note{font-size:13px;color:var(--ink2);background:var(--gold-soft);border-radius:8px;padding:12px 14px;margin-top:14px;line-height:1.6}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-size:13px;color:var(--ink3)}
+.toast{display:none;background:var(--green-soft);color:var(--green);font-weight:700;font-size:14px;padding:12px 16px;border-radius:10px;margin-top:12px}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+
+<div class="samplebar">
+  <div><strong>● Sample Report</strong> &nbsp;—&nbsp; For client preview &amp; as the build spec for the live product</div>
+  <span>Illustrative data · Replace with live scan data in production</span>
+</div>
+
+<div class="wrap">
+
+  <nav class="nav" aria-label="Report sections">
+    <a href="#takeaways">Takeaways</a><a href="#winners">Who's winning</a><a href="#formats">Formats</a><a href="#gap">Gap analysis</a><a href="#shots">Your first 10</a><a href="#plan">30-day plan</a><a href="#next">Next steps</a><a href="#spec">Build spec ↓</a>
+  </nav>
+
+  <!-- COVER -->
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-top">
+        <div>
+          <div class="brand">Mirror<em>Line</em> &nbsp;·&nbsp; Niche Scan</div>
+          <div style="margin-top:10px"><span class="pill">Full Report — $79 · Credited toward your pilot</span></div>
+        </div>
+        <div class="hero-meta">Prepared 25 Nov 2026<br>Scan window: last 30 days<br>Platforms: TikTok · Instagram · YouTube Shorts</div>
+      </div>
+      <h1>What's actually<br><i>winning</i> in your niche —<br>and what to film this week.</h1>
+      <p class="lede">We analysed the short-form content outperforming everyone else in boutique fitness coaching, decoded the formats behind it, and turned them into an original filming plan built around your studio, your coaches, and your voice — never anyone else's footage.</p>
+      <div class="hero-grid">
+        <div class="client-box">
+          <label>Prepared for — sample client</label>
+          <h3>Peak Form Coaching — Austin, TX</h3>
+          <p>Boutique personal-training studio · 2 coaches · Currently posting 2×/week, mostly workout clips with no hook or call to action. Goal: qualified consultation bookings from short-form.</p>
+          <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px">
+            <span class="pill">Niche: Boutique fitness</span><span class="pill">Market: Austin + online</span>
+          </div>
+        </div>
+        <div class="client-box">
+          <div class="score-box">
+            <svg class="score-ring" width="104" height="104" viewBox="0 0 104 104" aria-label="Niche opportunity score 78 out of 100">
+              <circle cx="52" cy="52" r="44" fill="none" stroke="#33302b" stroke-width="9"/>
+              <circle cx="52" cy="52" r="44" fill="none" stroke="#C8A24A" stroke-width="9" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="61" transform="rotate(-90 52 52)"/>
+            </svg>
+            <div>
+              <div class="score-num">78<span style="font-size:22px;color:#a99f8f">/100</span></div>
+              <p><strong style="color:#f5efe6">Niche Opportunity Score.</strong> High demand, weak local competition. The top formats in this niche are filmable in a single studio with a phone.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="metrics" aria-label="Scan at a glance">
+    <div class="metric"><b>847</b><span>Videos analysed</span><small>Posted in this niche in the last 30 days</small></div>
+    <div class="metric"><b>42</b><span>Accounts tracked</span><small>Local, national &amp; online-only competitors</small></div>
+    <div class="metric"><b>186K</b><span>Median top-quartile views</span><small>vs. 4.1K median for the whole niche</small></div>
+    <div class="metric"><b>5.2×</b><span>Posting gap</span><small>Winners post 10–12×/week. Sample client: 2×/week</small></div>
+  </div>
+
+  <!-- 1 TAKEAWAYS -->
+  <section id="takeaways">
+    <div class="sec-head"><div class="sec-num">1</div><div><h2>The three things that matter</h2><p>If you read nothing else, read this. Everything after it is the evidence and the filming plan.</p></div></div>
+    <div class="grid3">
+      <div class="card finding"><div class="stat">68%</div><h3>of top videos open with a mistake, not a workout</h3><p>“Stop doing this one exercise…” outperforms polished routine demos by a wide margin. The hook is a correction — the workout is just the proof.</p></div>
+      <div class="card finding gold"><div class="stat">41 sec</div><h3>is the winning length — not 15, not 90</h3><p>Top-quartile videos cluster at 35–48 seconds: long enough for one clear transformation, short enough to rewatch. Rewatch rate is the metric that predicts shares here.</p></div>
+      <div class="card finding green"><div class="stat">3 of 5</div><h3>top local accounts post no faces at all</h3><p>Hands, whiteboard breakdowns, and client-progress overlays are winning locally. You do not need to become an influencer to win this niche — you need a repeatable format.</p></div>
+    </div>
+  </section>
+
+  <!-- 2 WINNERS -->
+  <section id="winners">
+    <div class="sec-head"><div class="sec-num">2</div><div><h2>Who's winning — and why</h2><p>Five archetypes from the scan, anonymised for this sample. The live report names the real accounts, links every video cited, and updates weekly.</p></div></div>
+    <div class="winners">
+      <div class="winner"><div class="rank">1</div><div><h4>The Correction Coach</h4><p>National · 412K followers · Solo trainer, films in one gym corner</p><span class="tag">Format: Myth-bust correction</span></div><div class="cell"><label>Avg. views</label><strong>312K / video</strong></div><div class="cell"><label>Cadence</label><strong>11× / week</strong></div><div class="cell"><label>Why it wins</label><strong>Hook in &lt;2s, one fix per video</strong></div></div>
+      <div class="winner"><div class="rank">2</div><div><h4>The Whiteboard Studio</h4><p>Regional · 96K followers · 3-location studio chain</p><span class="tag gold">Format: 60-sec breakdown</span></div><div class="cell"><label>Avg. views</label><strong>148K / video</strong></div><div class="cell"><label>Cadence</label><strong>7× / week</strong></div><div class="cell"><label>Why it wins</label><strong>Teaches one number, every time</strong></div></div>
+      <div class="winner"><div class="rank">3</div><div><h4>The Transformation Diary</h4><p>Local — Austin · 38K followers · Boutique studio, direct competitor</p><span class="tag">Format: Client progress series</span></div><div class="cell"><label>Avg. views</label><strong>87K / video</strong></div><div class="cell"><label>Cadence</label><strong>9× / week</strong></div><div class="cell"><label>Why it wins</label><strong>Real clients, dated check-ins</strong></div></div>
+      <div class="winner"><div class="rank">4</div><div><h4>The No-Face Channel</h4><p>Online-only · 221K followers · No on-camera presenter</p><span class="tag gold">Format: Overlay + voiceover</span></div><div class="cell"><label>Avg. views</label><strong>203K / video</strong></div><div class="cell"><label>Cadence</label><strong>12× / week</strong></div><div class="cell"><label>Why it wins</label><strong>Batch-filmed, endlessly repeatable</strong></div></div>
+      <div class="winner"><div class="rank">5</div><div><h4>The Busy-Parent Specialist</h4><p>National niche · 64K followers · Speaks to one avatar only</p><span class="tag">Format: “20-min” routine</span></div><div class="cell"><label>Avg. views</label><strong>119K / video</strong></div><div class="cell"><label>Cadence</label><strong>8× / week</strong></div><div class="cell"><label>Why it wins</label><strong>One audience, one promise</strong></div></div>
+    </div>
+    <p style="font-size:13px;color:var(--ink3);margin-top:12px">Method: Trend Scout agent pulls the last 30 days of niche posts via official platform APIs, ranks by views relative to account size, and flags formats — not just individual viral outliers. One-off luck is filtered out; only formats repeated 3+ times by 2+ accounts qualify as “winning.”</p>
+  </section>
+
+  <!-- 3 FORMATS -->
+  <section id="formats">
+    <div class="sec-head"><div class="sec-num">3</div><div><h2>Winning formats, decoded</h2><p>We remake the <em>structure</em> — hook, beats, length, CTA — with your footage and your clients. Never the original video, audio, or script.</p></div></div>
+    <div class="filters" role="group" aria-label="Filter formats">
+      <button class="active" data-filter="all">All 4 formats</button>
+      <button data-filter="easy">Easiest to film</button>
+      <button data-filter="reach">Highest reach</button>
+    </div>
+    <div class="grid2" id="formatGrid">
+      <article class="card format-card" data-tags="easy reach">
+        <span class="tag">Format A · Highest priority</span>
+        <h3 style="margin-top:10px">The Correction — “Stop doing X”</h3>
+        <div class="hook"><b>Hook formula:</b> “Stop doing [common exercise] like this — do this instead.” Spoken to camera or as a bold on-screen headline in the first 2 seconds.</div>
+        <div class="timeline">
+          <div><span>0–2s</span><p style="margin:0">Hook: name the mistake while already mid-movement</p></div>
+          <div><span>2–18s</span><p style="margin:0">Show the wrong way (3 reps max), label what's failing</p></div>
+          <div><span>18–38s</span><p style="margin:0">Show the fix, one cue only, visible difference</p></div>
+          <div><span>38–45s</span><p style="margin:0">CTA: “Comment FORM and I'll send the full checklist”</p></div>
+        </div>
+        <div class="meta-row"><span>⏱ 35–48 sec</span><span>Appears in 68% of top videos</span><span>Difficulty: Low</span></div>
+      </article>
+      <article class="card format-card" data-tags="easy">
+        <span class="tag gold">Format B</span>
+        <h3 style="margin-top:10px">The Whiteboard Number</h3>
+        <div class="hook"><b>Hook formula:</b> One surprising number on a whiteboard: “You need 112g — not 60g.” Curiosity does the work; no face required.</div>
+        <div class="timeline">
+          <div><span>0–3s</span><p style="margin:0">Number revealed, question posed</p></div>
+          <div><span>3–30s</span><p style="margin:0">Work the maths out loud, one line at a time</p></div>
+          <div><span>30–42s</span><p style="margin:0">Apply it to a real client example (anonymised)</p></div>
+          <div><span>42–48s</span><p style="margin:0">CTA: save prompt — “Save this for your next shop”</p></div>
+        </div>
+        <div class="meta-row"><span>⏱ 40–50 sec</span><span>Highest save rate in niche</span><span>Difficulty: Low</span></div>
+      </article>
+      <article class="card format-card" data-tags="reach">
+        <span class="tag">Format C</span>
+        <h3 style="margin-top:10px">The Dated Transformation</h3>
+        <div class="hook"><b>Hook formula:</b> “Day 1 vs Day 84 — same exercise, same client.” Real progress, dated on screen, beats any before/after photo post.</div>
+        <div class="timeline">
+          <div><span>0–3s</span><p style="margin:0">Split-screen: Day 1 and today, side by side</p></div>
+          <div><span>3–25s</span><p style="margin:0">The 2–3 things that actually changed</p></div>
+          <div><span>25–40s</span><p style="margin:0">Client says one line in their own words</p></div>
+          <div><span>40–45s</span><p style="margin:0">CTA: “2 spots open for the next 12-week block”</p></div>
+        </div>
+        <div class="meta-row"><span>⏱ 38–46 sec</span><span>Best booking conversion</span><span>Difficulty: Medium — needs client consent</span></div>
+      </article>
+      <article class="card format-card" data-tags="reach easy">
+        <span class="tag gold">Format D</span>
+        <h3 style="margin-top:10px">The 20-Minute Answer</h3>
+        <div class="hook"><b>Hook formula:</b> “Only got 20 minutes? Do this, in this order.” Speaks to the busiest segment of the niche — and the highest-paying one.</div>
+        <div class="timeline">
+          <div><span>0–2s</span><p style="margin:0">Clock on screen, promise stated</p></div>
+          <div><span>2–32s</span><p style="margin:0">Full routine at 3× speed, timer counting down</p></div>
+          <div><span>32–42s</span><p style="margin:0">Why this order works, one sentence per block</p></div>
+          <div><span>42–47s</span><p style="margin:0">CTA: follow for the 20-min series, part numbered</p></div>
+        </div>
+        <div class="meta-row"><span>⏱ 40–48 sec</span><span>Strongest series / follow driver</span><span>Difficulty: Low</span></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- GUARANTEE -->
+  <div class="guarantee" role="note">
+    <div class="seal"><div><b>3</b><span>Formats<br>or $79 back</span></div></div>
+    <div>
+      <h2>The Niche Scan Guarantee</h2>
+      <p><strong style="color:#fff">MirrorLine will identify at least three evidence-backed content formats tailored to your business, each accompanied by a complete, ready-to-film brief, or we will refund your $79.</strong></p>
+      <p style="margin-top:10px">Before payment, we run a manual pre-sale qualification check on your teaser evidence and profile — if three formats aren't credibly reachable for your business, we decline or clarify rather than take your money. If you do go ahead, the $79 is credited in full toward your pilot.</p>
+    </div>
+    <div class="price"><b>$79</b><span>One-off scan<br>Credited toward pilot<br>15-min walkthrough included</span></div>
+  </div>
+
+  <!-- 4 GAP -->
+  <section id="gap">
+    <div class="sec-head"><div class="sec-num">4</div><div><h2>Gap analysis: you vs. the top quartile</h2><p>Where the sample client stands today against the accounts winning the niche. Every gap below is closable inside 30 days.</p></div></div>
+    <div class="card">
+      <div class="legend"><span><i style="background:var(--coral)"></i>Sample client today</span><span><i style="background:var(--gold)"></i>Top-quartile benchmark</span></div>
+      <div class="bar-row"><span>Posts per week</span><div style="display:flex;flex-direction:column;gap:5px"><div class="bar-track"><div class="bar-fill you" style="width:17%"></div></div><div class="bar-track"><div class="bar-fill top" style="width:92%"></div></div></div><strong>2 vs 11</strong></div>
+      <div class="bar-row"><span>Hook in first 2s</span><div style="display:flex;flex-direction:column;gap:5px"><div class="bar-track"><div class="bar-fill you" style="width:12%"></div></div><div class="bar-track"><div class="bar-fill top" style="width:88%"></div></div></div><strong>1/8 vs 7/8</strong></div>
+      <div class="bar-row"><span>Has a clear CTA</span><div style="display:flex;flex-direction:column;gap:5px"><div class="bar-track"><div class="bar-fill you" style="width:0%"></div></div><div class="bar-track"><div class="bar-fill top" style="width:81%"></div></div></div><strong>0 vs 81%</strong></div>
+      <div class="bar-row"><span>Series / repeatable format</span><div style="display:flex;flex-direction:column;gap:5px"><div class="bar-track"><div class="bar-fill you" style="width:8%"></div></div><div class="bar-track"><div class="bar-fill top" style="width:95%"></div></div></div><strong>None vs 95%</strong></div>
+      <div class="bar-row"><span>Captions on every video</span><div style="display:flex;flex-direction:column;gap:5px"><div class="bar-track"><div class="bar-fill you" style="width:50%"></div></div><div class="bar-track"><div class="bar-fill top" style="width:100%"></div></div></div><strong>50% vs 100%</strong></div>
+      <p style="font-size:14px;color:var(--ink2);margin:16px 0 0"><strong style="color:var(--ink)">The read:</strong> this is not a talent or budget gap — it's a format and cadence gap. The client's coaching content is sound; it's packaged in the format the niche stopped rewarding about a year ago.</p>
+    </div>
+  </section>
+
+  <!-- 5 FIRST 10 -->
+  <section id="shots">
+    <div class="sec-head"><div class="sec-num">5</div><div><h2>Your first 10 shorts — ready to film</h2><p>Written for this studio, its equipment, and its coaches. Each one remakes a proven structure with original footage. Tap “Filming notes” on any item for the shot list.</p></div></div>
+    <div class="card" style="padding-top:6px;padding-bottom:6px">
+      <div class="shot"><div class="shot-num">01</div><div><h4>Stop doing Romanian deadlifts like this</h4><p>Format A · Correction · Coach on camera, gym corner</p><p class="hookline">Hook: “Your lower back hurts because of this — not the weight.”</p><details><summary>Filming notes</summary><p>Phone on tripod, side angle. 3 reps wrong way (rounded back), freeze, then 3 reps fixed with dowel cue. Captions on. CTA card at end: Comment FORM.</p></details></div><span class="fmt-badge">Day 1</span></div>
+      <div class="shot"><div class="shot-num">02</div><div><h4>You need 112g of protein — here's the maths</h4><p>Format B · Whiteboard Number · No face needed</p><p class="hookline">Hook: “60g is why you're not recovering.”</p><details><summary>Filming notes</summary><p>Whiteboard + marker, overhead phone mount. Write the calculation live, one line per beat. End on a real (anonymised) client's numbers.</p></details></div><span class="fmt-badge">Day 1</span></div>
+      <div class="shot"><div class="shot-num">03</div><div><h4>Day 1 vs Day 84: Maria's first pull-up</h4><p>Format C · Transformation · Client, with signed consent</p><p class="hookline">Hook: “Same bar. 84 days apart.”</p><details><summary>Filming notes</summary><p>Use the Day 1 clip already on the client's phone + film today's attempt from the same angle. Client's own one-line reaction to close. Booking CTA.</p></details></div><span class="fmt-badge">Day 3</span></div>
+      <div class="shot"><div class="shot-num">04</div><div><h4>Only got 20 minutes? Part 1 — Legs</h4><p>Format D · 20-Minute Answer · Starts the series</p><p class="hookline">Hook: “20 minutes. Legs. In this exact order.”</p><details><summary>Filming notes</summary><p>Film the full routine, edit to 3× speed with on-screen countdown. Number it “Part 1” — the series framing is what drives follows.</p></details></div><span class="fmt-badge">Day 4</span></div>
+      <div class="shot"><div class="shot-num">05</div><div><h4>Stop stretching your hip flexors like this</h4><p>Format A · Correction · Second coach on camera</p><p class="hookline">Hook: “This stretch is making your back tighter.”</p><details><summary>Filming notes</summary><p>Same setup as #01 — batch-film both corrections in one session to halve setup time.</p></details></div><span class="fmt-badge">Day 5</span></div>
+      <div class="shot"><div class="shot-num">06</div><div><h4>The $9 protein mistake at the grocery store</h4><p>Format B variant · Whiteboard → shelf · Off-site colour</p><p class="hookline">Hook: “You're paying double for half the protein.”</p><details><summary>Filming notes</summary><p>Film in-store (labels only, no branding issues) or with two products on the studio counter. Highest predicted save rate of the ten.</p></details></div><span class="fmt-badge">Day 6</span></div>
+      <div class="shot"><div class="shot-num">07</div><div><h4>Only got 20 minutes? Part 2 — Upper body</h4><p>Format D · Series continuation</p><p class="hookline">Hook: “Part 2. Same clock, upper body.”</p><details><summary>Filming notes</summary><p>Identical framing to #04 so the series reads as a set in the profile grid.</p></details></div><span class="fmt-badge">Day 8</span></div>
+      <div class="shot"><div class="shot-num">08</div><div><h4>3 signs your squat is ready for more weight</h4><p>Format A variant · Checklist correction</p><p class="hookline">Hook: “If you can't do these 3, don't add plates.”</p><details><summary>Filming notes</summary><p>One sign per 10 seconds, big numbered overlays. Ends with assessment CTA — the highest-intent CTA in the set.</p></details></div><span class="fmt-badge">Day 9</span></div>
+      <div class="shot"><div class="shot-num">09</div><div><h4>What 12 weeks actually looks like — week by week</h4><p>Format C variant · Expectation-setting</p><p class="hookline">Hook: “Week 3 is where most people quit. Here's why.”</p><details><summary>Filming notes</summary><p>Coach to camera + B-roll of real sessions. This is the trust video — pin it to the profile after posting.</p></details></div><span class="fmt-badge">Day 11</span></div>
+      <div class="shot"><div class="shot-num">10</div><div><h4>Ask a coach: “Should I train sore?”</h4><p>Format: Q&amp;A seed · Comment-harvested question</p><p class="hookline">Hook: Read the real comment aloud, then answer in 40 seconds.</p><details><summary>Filming notes</summary><p>Pull the question from comments on #01–#09. Closes the loop, trains the audience to comment, and seeds the next ten videos.</p></details></div><span class="fmt-badge">Day 12</span></div>
+    </div>
+  </section>
+
+  <!-- 6 PLAN -->
+  <section id="plan">
+    <div class="sec-head"><div class="sec-num">6</div><div><h2>Your 30-day posting plan</h2><p>From 2 posts a week to a sustainable 5 — without filming every day. Two batch sessions a week cover everything below.</p></div></div>
+    <div class="week-tabs" role="tablist" aria-label="Choose a week">
+      <button class="active" data-week="w1">Week 1 · Launch</button>
+      <button data-week="w2">Week 2 · Series</button>
+      <button data-week="w3">Week 3 · Proof</button>
+      <button data-week="w4">Week 4 · Convert</button>
+    </div>
+    <div class="card">
+      <div class="week-panel active" id="w1">
+        <div class="day"><b>Mon</b><span>#01 Correction — deadlift fix (Format A)</span><em>Batch A</em></div>
+        <div class="day"><b>Tue</b><span>#02 Whiteboard — protein maths (Format B)</span><em>Batch A</em></div>
+        <div class="day"><b>Wed</b><span>Reply to every comment · pin best question for #10</span><em>15 min</em></div>
+        <div class="day"><b>Thu</b><span>#03 Transformation — Day 1 vs 84 (Format C)</span><em>Batch B</em></div>
+        <div class="day"><b>Fri</b><span>#04 20-Minute Legs — Part 1 (Format D)</span><em>Batch B</em></div>
+        <div class="day"><b>Sun</b><span>Week 1 review: hooks ranked by 2-sec retention</span><em>Report</em></div>
+      </div>
+      <div class="week-panel" id="w2">
+        <div class="day"><b>Mon</b><span>#05 Correction — hip flexors (Format A)</span><em>Batch A</em></div>
+        <div class="day"><b>Tue</b><span>#06 Grocery protein mistake (Format B)</span><em>Batch A</em></div>
+        <div class="day"><b>Thu</b><span>#07 20-Minute Upper — Part 2 (Format D)</span><em>Batch B</em></div>
+        <div class="day"><b>Fri</b><span>#08 Squat-readiness checklist (Format A)</span><em>Batch B</em></div>
+        <div class="day"><b>Sat</b><span>Re-film Week 1's best hook with the other coach</span><em>Test</em></div>
+        <div class="day"><b>Sun</b><span>Week 2 review: saves &amp; shares by format</span><em>Report</em></div>
+      </div>
+      <div class="week-panel" id="w3">
+        <div class="day"><b>Mon</b><span>#09 What 12 weeks looks like (Format C) — pin to profile</span><em>Batch A</em></div>
+        <div class="day"><b>Tue</b><span>#10 Q&amp;A — best comment from Weeks 1–2</span><em>Batch A</em></div>
+        <div class="day"><b>Wed–Fri</b><span>3 new videos in the two best-performing formats only</span><em>Double down</em></div>
+        <div class="day"><b>Sat</b><span>Second client transformation (consent signed Week 2)</span><em>Batch B</em></div>
+        <div class="day"><b>Sun</b><span>Week 3 review: consultation clicks &amp; DM starts</span><em>Report</em></div>
+      </div>
+      <div class="week-panel" id="w4">
+        <div class="day"><b>Mon–Fri</b><span>5 posts: best format ×3, series finale, direct offer video</span><em>5 posts</em></div>
+        <div class="day"><b>Wed</b><span>Offer video: “2 spots — next 12-week block” with real deadline</span><em>Convert</em></div>
+        <div class="day"><b>Fri</b><span>Compile 30-day results: views, saves, DMs, bookings</span><em>Report</em></div>
+        <div class="day"><b>Sun</b><span>Month 2 plan written from Month 1 data — not guesses</span><em>Next scan</em></div>
+      </div>
+      <p style="font-size:13.5px;color:var(--ink2);margin:14px 0 0">Posting times, captions, and hashtags are set per platform in the live plan. Every post goes through MirrorLine's compliance check before publishing — original footage only, claims checked, client consent on file.</p>
+    </div>
+
+    <div class="grid2" style="margin-top:14px">
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:16px">How this stays original — authenticity &amp; the 0–20% cap</h3>
+        <p style="margin:0;color:var(--ink2);font-size:14.5px">Every video is built on an authentic client basis with original speech — there is no universal client-origin footage floor. Generated visuals are capped at 0–20% of visible runtime (captions, branding and editing don't count), rights-verified stock and supplemental footage are permitted, and we copy <strong style="color:var(--ink)">formats and structures only</strong>, never another creator's video, audio, or words. Compliance checks editorial integrity and deception at three gates before anything posts.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:16px">Who made this report</h3>
+        <p style="margin:0;color:var(--ink2);font-size:14.5px"><strong style="color:var(--ink)">Trend Scout</strong> gathered the niche data · <strong style="color:var(--ink)">Performance Analyst</strong> ranked the formats · <strong style="color:var(--ink)">Remake Producer</strong> wrote your first 10 · <strong style="color:var(--ink)">Compliance</strong> cleared every remake as structure-only. A human reviews the full report before you see it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 NEXT -->
+  <section id="next">
+    <div class="sec-head"><div class="sec-num">7</div><div><h2>What happens next</h2><p>Your $79 is already working for you either way — it's credited in full if you continue.</p></div></div>
+    <div class="ladder">
+      <div class="rung"><label>Step 1 · Done</label><div class="amt">$79</div><p><strong>Niche Scan — this report</strong></p><ul><li>Who's winning + formats decoded</li><li>Your first 10 shorts, scripted</li><li>30-day posting plan</li><li>15-min walkthrough call</li><li>Guaranteed: at least three evidence-backed formats, each with a complete ready-to-film brief, or your $79 is refunded</li></ul></div>
+      <div class="rung featured"><label>Step 2 · Recommended</label><div class="amt">$750–1,500</div><p><strong>2-Week Pilot</strong> — your $79 comes off the price</p><ul><li>12 finished shorts, filmed from this plan</li><li>Edited, captioned &amp; posted for you</li><li>Compliance-checked, your footage only</li><li>Results report at day 14</li></ul></div>
+      <div class="rung"><label>Step 3 · When it works</label><div class="amt">$1,500–2,500<span style="font-size:16px">/mo</span></div><p><strong>Done-for-you growth retainer</strong></p><ul><li>Several posts a day across platforms</li><li>Fresh niche scan every month</li><li>Formats refreshed from live data</li><li>Monthly performance review</li></ul></div>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="mailto:hello@mirrorline.app?subject=Niche%20Scan%20walkthrough%20—%20book%20my%2015-min%20call">Book my 15-min walkthrough →</a>
+      <a class="btn btn-ghost" href="#shots">Re-read my first 10 shorts</a>
+    </div>
+    <p style="font-size:13px;color:var(--ink3);margin-top:12px">Sample report: client, competitors, and metrics are illustrative, shown so you can see exactly what the paid scan delivers. Your live report is generated from your niche, your market, and your accounts.</p>
+  </section>
+
+  <!-- BUILD SPEC -->
+  <section id="spec">
+    <div class="sec-head"><div class="sec-num" style="background:var(--ink)">§</div><div><h2>For Claude Code — build spec</h2><p>Hand this section to the dev agent to bring the in-app report up to this sample. The client-facing report above is the target render; this is its contract.</p></div></div>
+    <div class="spec">
+      <div class="spec-grid">
+        <div>
+          <h3>Report components (in order)</h3>
+          <ul>
+            <li><code>ReportCover</code> — brand, niche, client, scan window, platforms, Opportunity Score (0–100) with SVG ring</li>
+            <li><code>ScanMetrics</code> — videos analysed, accounts tracked, top-quartile median views, posting-gap multiple</li>
+            <li><code>KeyFindings</code> — exactly 3 findings, each: stat, headline, 2-sentence evidence</li>
+            <li><code>WinnerList</code> — 5 ranked accounts: archetype/name, followers, avg views, cadence, winning format tag, “why it wins”</li>
+            <li><code>FormatCards</code> — 4 formats: hook formula, beat timeline (timestamped), length range, difficulty, evidence stat; filterable by <code>easy | reach</code></li>
+            <li><code>GuaranteeBlock</code> — Approved Chapter 9 text, verbatim: “MirrorLine will identify at least three evidence-backed content formats tailored to your business, each accompanied by a complete, ready-to-film brief, or we will refund your $79” + manual pre-sale qualification (§9.1) + frozen release gate (§9.2) + $79 credited toward pilot; render verbatim, do not paraphrase</li>
+            <li><code>GapAnalysis</code> — paired bars: client vs top-quartile across 5 dimensions</li>
+            <li><code>FirstTen</code> — 10 shots: title, format ref, hook line, filming notes (expandable), shoot day</li>
+            <li><code>Plan30</code> — 4 week tabs, day rows with batch-session tags</li>
+            <li><code>ComplianceNote</code> — Authentic client basis + original speech + 0–20% generated-visual cap (no universal footage floor; rights-verified stock permitted; captions/branding/editing don't count) + Compliance editorial-integrity check + structure-only remake policy + agent credits</li>
+            <li><code>OfferLadder</code> — Scan $79 → Pilot $750–1,500 (scan credited) → Retainer $1,500–2,500/mo + walkthrough CTA</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Data model — one <code>NicheScanReport</code> object</h3>
+          <ul>
+            <li><code>client { name, niche, market, currentCadence, goal }</code></li>
+            <li><code>scan { windowDays, platforms[], videosAnalysed, accountsTracked, opportunityScore }</code></li>
+            <li><code>findings[3] { stat, headline, body }</code></li>
+            <li><code>winners[5] { rank, name, followers, avgViews, cadencePerWeek, formatTag, whyItWins }</code></li>
+            <li><code>formats[4] { id, name, hookFormula, beats[{t, text}], lengthSec, difficulty, tags[] }</code></li>
+            <li><code>gap[5] { label, clientValue, benchmarkValue, display }</code></li>
+            <li><code>firstTen[10] { n, title, formatId, hook, filmingNotes, shootDay }</code></li>
+            <li><code>plan[4] { week, theme, days[{day, task, tag}] }</code></li>
+          </ul>
+          <h3 style="margin-top:18px">Design tokens</h3>
+          <div class="token"><span class="swatch" style="background:#fdf9f3"></span>Snow background <code>#FDF9F3</code> · dark: <code>#121110</code></div>
+          <div class="token"><span class="swatch" style="background:#C8A24A"></span>Gold primary <code>#C8A24A</code> — CTAs, hooks, section numbers (coral retired, Master Architecture v1.1)</div>
+          <div class="token"><span class="swatch" style="background:#C8A24A"></span>Gold <code>#C8A24A</code> — approved across all customer surfaces: score ring, dark sections, guarantee seal</div>
+          <div class="token"><span class="swatch" style="background:#121110"></span>Ink <code>#121110</code> — cover, guarantee &amp; featured rung are dark in both modes</div>
+          <div class="token" style="border:none">Type: <code>DM Serif Display</code> headlines/numbers · <code>Archivo</code> body · <code>JetBrains Mono</code> timestamps only</div>
+        </div>
+      </div>
+      <div class="note"><strong>Build notes:</strong> (1) Sample/illustrative data must carry the “Sample Report” bar until real scan data is wired — never ship placeholder metrics as live. (2) Winner accounts in production link to the real posts analysed; anonymised archetypes are sample-only. (3) Tables must reflow to stacked cards under 820px — no horizontal scrolling. (4) The guarantee (Chapter 9 approved wording, §9.1 pre-sale qualification, §9.2 release gate) and the authenticity / 0–20% compliance copy are legal-sensitive: render from constants, not CMS-editable text. For any sales-kit / Stripe description, use the same approved guarantee sentence verbatim — do not omit it or paraphrase it. (5) Print stylesheet: cover + guarantee keep dark backgrounds (<code>print-color-adjust: exact</code>).</div>
+      <button class="btn btn-primary" id="copySpec" style="margin-top:16px">Copy build spec as text</button>
+      <div class="toast" id="toast">Spec copied — paste it straight into Claude Code.</div>
+    </div>
+  </section>
+
+  <footer>
+    <span><strong style="color:var(--ink)">MirrorLine</strong> — Niche Scan · Sample Report v1.1 · Updated 30 Nov 2026 · Guarantee &amp; gold per Master Architecture v1.1, Ch. 9</span>
+    <span>Formats remade from structure only · Your footage, your voice, your brand</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // Format filter
+  var fbtns=document.querySelectorAll('.filters button');
+  var cards=document.querySelectorAll('.format-card');
+  fbtns.forEach(function(b){b.addEventListener('click',function(){
+    fbtns.forEach(function(x){x.classList.remove('active')}); b.classList.add('active');
+    var f=b.getAttribute('data-filter');
+    cards.forEach(function(c){
+      c.style.display=(f==='all'||c.getAttribute('data-tags').indexOf(f)>-1)?'':'none';
+    });
+  });});
+  // Week tabs
+  var wbtns=document.querySelectorAll('.week-tabs button');
+  wbtns.forEach(function(b){b.addEventListener('click',function(){
+    wbtns.forEach(function(x){x.classList.remove('active')}); b.classList.add('active');
+    document.querySelectorAll('.week-panel').forEach(function(p){p.classList.remove('active')});
+    document.getElementById(b.getAttribute('data-week')).classList.add('active');
+  });});
+  // Copy spec
+  var specText=[
+    'MirrorLine Niche Scan — Report Build Spec (from sample report v1.1, 30 Nov 2026 — Master Architecture v1.1)',
+    '',
+    'COMPONENTS (in order): ReportCover (opportunity score ring), ScanMetrics, KeyFindings x3, WinnerList x5, FormatCards x4 (filter: easy|reach), GuaranteeBlock (verbatim Chapter 9: "MirrorLine will identify at least three evidence-backed content formats tailored to your business, each accompanied by a complete, ready-to-film brief, or we will refund your $79" + manual pre-sale qualification §9.1 + $79 credited toward pilot), GapAnalysis (paired bars x5), FirstTen (expandable filming notes), Plan30 (4 week tabs), ComplianceNote (authentic client basis + original speech + 0-20% generated-visual cap, no universal footage floor, rights-verified stock permitted, editorial-integrity check, structure-only), OfferLadder ($79 -> $750-1,500 pilot -> $1,500-2,500/mo).',
+    '',
+    'DATA: NicheScanReport { client{name,niche,market,currentCadence,goal}, scan{windowDays,platforms,videosAnalysed,accountsTracked,opportunityScore}, findings[3], winners[5], formats[4]{hookFormula,beats[{t,text}]}, gap[5], firstTen[10], plan[4] }',
+    '',
+    'TOKENS: Snow #FDF9F3 / Ink #121110 / Gold #C8A24A (coral retired). Type: DM Serif Display (headlines), Archivo (body), JetBrains Mono (timestamps). Dark cover + guarantee in both modes. Tables reflow to cards <820px, no horizontal scroll. Guarantee + compliance copy from constants, not editable. Sample bar shown until live data is wired.'
+  ].join('\n');
+  document.getElementById('copySpec').addEventListener('click',function(){
+    var done=function(){var t=document.getElementById('toast');t.classList.add('show');setTimeout(function(){t.classList.remove('show')},3500);};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(specText).then(done).catch(done);}else{done();}
+  });
+})();
+</script>
+</body>
+</html>
