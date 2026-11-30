@@ -116,7 +116,10 @@ The agents are told it too, as the first line of the brief, and it is in
 `profileFacts` — so a script may say the business's name without the fact check
 refusing it as an invention.
 
-## Handoff — 30 November 2026, SCAN (the v1.2 baseline is installed, the guarantee is a gate, and five things need Vlad)
+## Handoff — 30 November 2026, SCAN (the v1.2 baseline is installed, four prose rules are now code, and six things need Vlad)
+
+**Written at the end of the session, for a fresh context.** Everything below
+was verified against git and `gh` rather than recalled.
 
 ### What a user can now do
 
@@ -127,17 +130,74 @@ none of it has a UI yet. What changed is that four things which were prose are
 now code with tests — what the guarantee means, what a complete brief is, how
 the 10+2 gate is scored, and what the twelve cases are.
 
-### Where everything stands
+### Git state, verified
 
-| | State |
+| | |
 |---|---|
-| **#48** `docs/ml-master-v1.2` | **MERGED.** The ML-MASTER v1.2 baseline is in the repo, hashes verified 4/4 |
-| **#50** `feat/scan-evidence-registers` | **MERGED.** Evidence log, two operator registers, owner-run eval instructions |
-| **#51** `feat/brief-contract` | **MERGED.** `briefCompleteness` against master §7.1's eleven components |
-| **#52** `feat/scan-eval-scoring` | **MERGED.** The 10+2 gate's arithmetic, frozen |
-| **#53** `feat/scan-eval-fixtures` | Open. The twelve frozen fixtures |
-| **#49** `feat/guarantee-gate` | **Open, all six checks green.** Left for Vlad on purpose — see below |
-| **#42** `feat/scan-two-legs` | **Untouched.** Still open, still CLEAN, still needs its 3/3 eval. I added no commit to it and did not merge it |
+| `origin/main` | **`3098b50`** (the #53 merge). CI **success**, `Production schema check` **success** |
+| SCAN worktree | `~/Developer/mirrorline/mirrorline` on **`feat/scan-two-legs` @ `6577237`** — PR #42. **Clean, nothing unpushed** |
+| Second SCAN worktree | `~/Developer/mirrorline/mirrorline-guarantee` on **`feat/guarantee-gate` @ `109d259`** — PR #49. **Clean, nothing unpushed** |
+| Sibling worktrees | `mirrorline-gen` (`feat/ai-generation-v4-dev-screen` @ `a25ba69`), `mirrorline-video` (`feat/video-v5-slice-1` @ `6aac84f`) — **other sessions', untouched** |
+| Removed | the two throwaway worktrees whose work merged, per `SCAN_IMPLEMENTATION.md` §4 step 6 |
+
+`Production schema check` is **green on every merge commit** — `f23d320`,
+`6b6e364`, `85e3c93`, `3098b50`. No migration shipped this session, so no drift
+was possible, and the check confirms it.
+
+### Pull requests
+
+**Merged this session, newest first:**
+
+| PR | Merge commit | What |
+|---|---|---|
+| **#53** | `3098b50` | The twelve 10+2 fixtures, frozen |
+| **#54** | `85e3c93` | The offer-ladder contradiction recorded; handoff updated |
+| **#52** | `6b6e364` | The 10+2 gate's arithmetic, frozen |
+| **#51** | `f23d320` | The brief contract — `briefCompleteness` |
+| **#50** | `c6338aa` | Evidence log, two operator registers, owner-run eval instructions |
+| **#48** | `7a9285d` | The ML-MASTER v1.2 baseline installed, hashes 4/4 |
+
+**Still open and mine:**
+
+| PR | State | What it needs |
+|---|---|---|
+| **#49** `feat/guarantee-gate` @ `109d259` | **CLEAN, all six checks green** | **Vlad merges.** Held on purpose — Needs Vlad 3 |
+| **#42** `feat/scan-two-legs` @ `6577237` | **CLEAN, not merged** | **EV-1, the 3/3 eval.** Untouched this session: no commit added, not merged |
+
+**Open and not mine** — do not touch: **#44** (VIDEO slice 1), **#46** (VIDEO
+slice 2 plan), **#47** (GEN dev screen).
+
+### Test results and evidence
+
+**115 new tests this session, all passing.** At the final head: `pnpm test`
+**1500 passed / 0 failed / 0 skipped** across 83 files; `pnpm lint` clean;
+`pnpm typecheck` Done on all four packages; `pnpm build` compiled;
+`pnpm licence-check` 443 packages allowed, GSAP scope clean.
+
+Every result is **fixture** or **local**. **No live run, no preview scan, no
+spend, no production access.** The seven observations are in
+`docs/evidence/scan/EVIDENCE_LOG.md` §1 — two of them **BLOCKED** because
+production is unreadable to me rather than because they were skipped, and cost
+recorded as unknown, never as zero.
+
+Gate status in that log: **E-00 PASS** (with the deploy half stated as not
+observable), **E-01 PASS** (verified in source and hermetic tests, not in a
+live run), **E-02 NOT_RUN** (the gate exists but is not wired, so unit
+evidence is not gate evidence), E-03 / E-04 / E-10 **NOT_RUN**. Every RD row
+and all twelve 10+2 rows are **NOT_RUN**.
+
+### Decision register status
+
+**SCAN's range D132–D139 is exhausted, and nothing from this session is
+logged.** D132–D138 are taken on #42; D139 was the last number, spent on the
+three owner decisions from `SCAN_IMPLEMENTATION.md` §6 — and the auto-mode
+classifier refused that append twice, so **even D139 is not in the file.** Its
+text is in #48's description, ready to paste.
+
+For a fresh session: **do not take the next number in `docs/DECISIONS.md`, and
+do not borrow from AI-GENERATION (D140–D149) or VIDEO PIPELINE (D150–D159).**
+Ask Vlad for a new block first. Seven packets of reasoning are currently
+recorded only in commit messages and PR descriptions.
 
 ### What landed, one line each
 
@@ -236,35 +296,51 @@ payment API.
    either is missing, production leads are landing on an ephemeral filesystem
    rather than in the `leads` table, and a real lead can vanish on redeploy.
 
-And **two commercial conflicts outside the four documents**, both live on the
-public site, written up in `docs/plan/REPORT_V1_PLAN.md` §9:
+6. **Which price source a seller quotes from.** **Two commercial conflicts
+   outside the four documents**, both live on the public site, written up in
+   `docs/plan/REPORT_V1_PLAN.md` §9:
 
-- `docs/specs/11_MARKET_RESEARCH.md` P3 sells "client keeps every file
-  forever"; master §1.1 retires the indefinite-storage promise.
-- **⚠ The offer ladder and the live price list are different products.**
-  `09_SERVICES.md` §11 — the one place a price is written down (D38), and the
-  source of `pricing-tiers.ts` — sells five monthly plans. Master §2.1 sells a
-  four-rung ladder. Three specific collisions: **§10 line 143 says "no
-  credits" as a product principle while master requires the $79 credited
-  once**; **Scale is $3,000/mo against master's $1,500–2,500 range**; and
-  **$79 means two different products** — a waitlisted monthly plan on the
-  site, a one-off report in the ladder.
+   - `docs/specs/11_MARKET_RESEARCH.md` P3 sells "client keeps every file
+     forever"; master §1.1 retires the indefinite-storage promise.
+   - **⚠ The offer ladder and the live price list are different products.**
+     `09_SERVICES.md` §11 — the one place a price is written down (D38), and
+     the source of `pricing-tiers.ts` — sells five monthly plans. Master §2.1
+     sells a four-rung ladder. Three collisions: **§10 line 143 says "no
+     credits" as a product principle while master requires the $79 credited
+     once**; **Scale is $3,000/mo against master's $1,500–2,500 range**; and
+     **$79 means two different products** — a waitlisted monthly plan on the
+     site, a one-off report in the ladder.
 
-Master wins on product policy in both. Neither is SCAN's surface to change,
-and the second one matters now rather than later: **D139 §3 authorises up to
-three supervised paid sales, and whoever makes them will quote from one of
-those two sources.**
+   Master wins on product policy in both. Neither is SCAN's surface to change,
+   and the second matters now rather than later: **D139 §3 authorises up to
+   three supervised paid sales, and whoever makes them will quote from one of
+   those two sources.**
 
-### Next, in order
+### Remaining work, with what each one waits on
 
-1. The **brief contract** — `VideoIdea` covers 4 of master §7.1's eleven
-   components. **This one changes `scripts/first-videos.ts`, so D134 will
-   require an eval before it can merge.**
-2. Wire the gate to the scan, which closes gate **E-02**.
-3. Freeze the **10+2 fixtures** (R01–R10, D01–D02) and build the runner —
-   fixture mode, no spend.
-4. The five missing report components, then the snapshot migration — yours by
-   label, and it blocks RD-08 and SC-11.
+**Read the dependency column before picking anything up.** The forward queue
+runs through #49: three of the five items consume the guarantee gate, so a
+fresh session that starts them before #49 is in `main` will be building against
+a module that is not there.
+
+| # | Task | Waits on |
+|---|---|---|
+| 1 | **Wire `briefCompleteness` → the gate's `isComplete`** and call the gate from the scan. Closes **E-02**. Also the moment to delete the duplicate `EvidenceClass` — `gate.ts` keeps its own copy of a vocabulary `eval-fixtures.ts` also defines, flagged in #51 rather than left silent | **#49 merged** |
+| 2 | **The 10+2 runner** — turns a fixture into a `CaseResult` for `scoreEvaluation`. Its deterministic core is pure and testable; **the fixture-mode version is close to worthless** because with no API key the scan returns `canned.ts`'s one fixed report regardless of which profile it was given, so it would score the same report twelve times | **#49 merged** for the core; **EV-2** (~$20, bounded $24, Vlad's approval + cap) for anything meaningful |
+| 3 | **The brief-field half** — add the seven missing §7.1 components so the agent fills them. **Changes `IDEA_SCHEMA` and `SCRIPT_SYSTEM` in `first-videos.ts`, which is one of D134's seven gated files**, so it cannot merge without a live eval | **Vlad runs an eval** (~$5) |
+| 4 | **The five missing report components** — ScanMetrics, GuaranteeBlock, Plan30, ComplianceNote, OfferLadder — fed by one validated snapshot shared with the print path. The bundled report fonts (D139 §2, pre-approved) land here. RD-01 to RD-07 | **#49 merged** for GuaranteeBlock's constant; the rest is independent |
+| 5 | **The snapshot migration** — snapshot table, private bucket, delivery record, refund-intent state, double-credit prevention | **Vlad's `migrate-production` label, and nothing else.** Blocks RD-08 and SC-11 |
+
+**One cross-workstream gap, flagged not filled.** Master §16.4's **0–20%
+generated-visual cap exists nowhere in code** — no constant, no validator. It
+belongs to VIDEO under master §14 ("VIDEO owns schema, final validation"), so
+defining it in a SCAN module would be claiming another workstream's contract.
+Raised per `SCAN_IMPLEMENTATION.md` §12 rather than silently built.
+
+**What is genuinely independent right now is thin.** That is the honest
+position at the end of this session, and it is why the session stopped adding
+pull requests rather than inventing work: the two things that unblock the most
+are **merging #49** and **giving SCAN a decision range**.
 
 ## Handoff — 25 November 2026, end of session (the pipe is end-to-end; the next move is four fixes Vlad has in his head and not in this file)
 
