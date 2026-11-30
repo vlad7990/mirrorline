@@ -64,7 +64,7 @@ Nothing in this table gets rebuilt.
 | Stall detection and retry | **true (#42)** | `stream-leg.ts` watchdog, `research.ts` retry loop, `ResearchOutcome.attempts` |
 | Partial-JSON recovery on truncation | **true (#42)** | `partial-json.ts` + `partial-json.test.ts` |
 | Sources derived from notes, not model output | **true (#42)** | `sources.ts`, `sources.test.ts` (11 cases) |
-| Fact check, profile-grounded | **true** | `apps/web/lib/scripts/fact-check.ts` — `factIsGrounded`, `MIN_COVERAGE` 0.8, `MIN_FACT_TERM_COVERAGE` 0.75, singular/plural normalisation (D138) |
+| Fact check, profile-grounded | **true (#42)** | `apps/web/lib/scripts/fact-check.ts` — the file does not exist on `main`; it arrived with #42 — `factIsGrounded`, `MIN_COVERAGE` 0.8, `MIN_FACT_TERM_COVERAGE` 0.75, singular/plural normalisation (D138) |
 | Originality Gate (D126) | **true** | `apps/web/lib/originality/`; verdict carried on `VideoIdea.originality`, where `null` means *not checked* and renders as that |
 | `drafts` table + refusal check constraint | **true** | `supabase/migrations/20261124190000_drafts.sql`, D129 |
 | Bounded rewrite attempts | **true** | `WRITE_MAX_ATTEMPTS` = 2; D126 corpus rules |
