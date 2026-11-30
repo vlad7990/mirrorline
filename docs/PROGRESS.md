@@ -122,19 +122,45 @@ refusing it as an invention.
 
 Nothing visible changed on any screen, and the demo note is deliberately
 honest about that: this stretch was the baseline, the reconciliation and the
-first gate behind it. There is no new screenshot, because the guarantee gate
-has no UI yet and is not wired to a scan. What changed is that the promise on
-the $79 report now has a decision procedure behind it instead of being a
-sentence nobody's code enforced.
+machinery behind the $79 report's promise. There is no new screenshot, because
+none of it has a UI yet. What changed is that four things which were prose are
+now code with tests — what the guarantee means, what a complete brief is, how
+the 10+2 gate is scored, and what the twelve cases are.
 
 ### Where everything stands
 
 | | State |
 |---|---|
 | **#48** `docs/ml-master-v1.2` | **MERGED.** The ML-MASTER v1.2 baseline is in the repo, hashes verified 4/4 |
+| **#50** `feat/scan-evidence-registers` | **MERGED.** Evidence log, two operator registers, owner-run eval instructions |
+| **#51** `feat/brief-contract` | **MERGED.** `briefCompleteness` against master §7.1's eleven components |
+| **#52** `feat/scan-eval-scoring` | **MERGED.** The 10+2 gate's arithmetic, frozen |
+| **#53** `feat/scan-eval-fixtures` | Open. The twelve frozen fixtures |
 | **#49** `feat/guarantee-gate` | **Open, all six checks green.** Left for Vlad on purpose — see below |
-| **#50** `feat/scan-evidence-registers` | Open. Evidence log, two operator registers, owner-run eval instructions |
 | **#42** `feat/scan-two-legs` | **Untouched.** Still open, still CLEAN, still needs its 3/3 eval. I added no commit to it and did not merge it |
+
+### What landed, one line each
+
+- **The guarantee is a gate** (#49, held). Three hooks of one format count
+  once; guidance alone never qualifies a format; `not-checked` fails like
+  `failed`; under three fails closed, and there is no `force` argument.
+  29 tests.
+- **The brief contract is checkable** (#51). `VideoIdea` carries 4 of the
+  eleven components, so `isComplete` is **false for every brief** — the honest
+  answer until the fields exist. The four-beat arc is enforceable on rows
+  written weeks ago, read off the label the agent already writes, with no
+  prompt change. 36 tests.
+- **The 10+2 arithmetic is frozen** (#52). Denominator always ten; a rejected
+  case is a failure rather than an exclusion; the qualified-only rate is
+  `null` rather than zero when nothing qualified; one fabrication anywhere
+  fails everything regardless of count. 27 tests.
+- **The twelve fixtures are frozen** (#53). Every URL on `example.com`, so no
+  fixture can point at a real person's post; a regex test bans statistics; D01
+  sparse and D02 self-contradicting by construction, and neither can qualify.
+  23 tests.
+
+**None of the four touches D134's seven gated files**, which is why none needed
+an eval. `git show --stat` on each commit is the proof.
 
 ### The four documents are registered
 
@@ -210,10 +236,24 @@ payment API.
    either is missing, production leads are landing on an ephemeral filesystem
    rather than in the `leads` table, and a real lead can vanish on redeploy.
 
-And one conflict outside the four documents:
-`docs/specs/11_MARKET_RESEARCH.md` P3 sells "client keeps every file forever";
-master §1.1 retires the indefinite-storage promise. Master wins, and the live
-marketing copy has not been audited against it yet.
+And **two commercial conflicts outside the four documents**, both live on the
+public site, written up in `docs/plan/REPORT_V1_PLAN.md` §9:
+
+- `docs/specs/11_MARKET_RESEARCH.md` P3 sells "client keeps every file
+  forever"; master §1.1 retires the indefinite-storage promise.
+- **⚠ The offer ladder and the live price list are different products.**
+  `09_SERVICES.md` §11 — the one place a price is written down (D38), and the
+  source of `pricing-tiers.ts` — sells five monthly plans. Master §2.1 sells a
+  four-rung ladder. Three specific collisions: **§10 line 143 says "no
+  credits" as a product principle while master requires the $79 credited
+  once**; **Scale is $3,000/mo against master's $1,500–2,500 range**; and
+  **$79 means two different products** — a waitlisted monthly plan on the
+  site, a one-off report in the ladder.
+
+Master wins on product policy in both. Neither is SCAN's surface to change,
+and the second one matters now rather than later: **D139 §3 authorises up to
+three supervised paid sales, and whoever makes them will quote from one of
+those two sources.**
 
 ### Next, in order
 

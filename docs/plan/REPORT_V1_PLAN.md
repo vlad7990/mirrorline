@@ -272,14 +272,52 @@ Each is independent of the approvals above.
 
 ---
 
-## 9. One conflict found outside the four documents
+## 9. Conflicts found outside the four documents
+
+Both are commercial, both are live on the public site, and **neither is
+SCAN's surface to change unilaterally.** Master wins on product policy in both
+cases; what the website says and what gets sold is Vlad's decision.
+
+### 9.1 Indefinite storage
 
 `docs/specs/11_MARKET_RESEARCH.md` **P3** sells "client keeps every file
 forever (export anytime)", and `apps/web/components/marketing/pricing-tiers.ts`
 cites that spec. Master §1.1 retires the permanent-storage promise: "Replace
 with explicit approved retention/export policy; no indefinite promise."
 
-**Master wins** — it outranks the content specs on what the product says. The
-live marketing copy has not been audited against this yet, and it is not
-SCAN's surface to change unilaterally. Flagged for Vlad; the audit is a small
-follow-up.
+The live marketing copy has not been audited against this. A small follow-up.
+
+### 9.2 ⚠ The offer ladder and the live price list are different products
+
+This one is not a drift. `docs/specs/09_SERVICES.md` §11 is the repo's single
+place a price is written down (D38), transcribed into
+`apps/web/components/marketing/pricing-tiers.ts`, and it sells **five monthly
+plans**. Master §2.1 sells a **four-rung ladder**. They disagree on the
+substance, not the wording.
+
+| | Live today (`09 §11`, `pricing-tiers.ts`) | Master §2.1 |
+|---|---|---|
+| **$79** | **Studio, $79/mo** — a monthly plan, waitlisted (`priceUsd: null`) | A **one-off report**, credited once toward the Pilot |
+| **Pilot** | $750, 2 weeks, 12 videos | $750 **total**, with **$671** remaining when the $79 is credited |
+| **Retainer** | Growth $1,500/mo · **Scale $3,000/mo** | **$1,500–2,500/month** |
+| Others | **Creator $499/mo**, Long-form YouTube **$600/mo** | not in the ladder |
+| **The credit** | nowhere | the $79, applied once |
+
+Three specific problems, worst first:
+
+1. **`09 §10` forbids the thing master §2.1 requires.** Line 143: "**Flat
+   monthly price.** No credits, no per-minute charges, no setup fee." Line 202
+   repeats it: "flat monthly, no credits". Master §2.1 and §10.1 step 6 require
+   the $79 to be **credited once** against the $750. A head-on contradiction
+   between a stated product principle and the approved offer.
+2. **`$3,000/mo` sits outside master's `$1,500–2,500` retainer range.** A
+   prospect reading the site and then hearing the ladder gets two different
+   top prices.
+3. **$79 means two different products.** A waitlisted monthly plan on the
+   site, a one-off report in the ladder. Same number, different thing — the
+   most likely of the three to be misread on a real sales call.
+
+**Nothing here is blocking SCAN's engineering.** It is flagged because the
+first paid report is sold by a person reading one of these two sources, and
+D139 §3 authorises up to three such sales. Which source that person quotes
+from is a decision for Vlad, not a bug for me to fix in marketing copy.
