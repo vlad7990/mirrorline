@@ -193,6 +193,21 @@ export default async function TrendsPage() {
               <Link
                 className="text-body font-medium text-accent"
                 href={`/app/report/${reportResult.report.id}`}
+                /*
+                 * **`prefetch={false}` is load-bearing, not a micro-
+                 * optimisation.** The report route is `force-dynamic`, and
+                 * rendering it runs the brand check — a model call per brief.
+                 * A prefetching link fires when it enters the viewport, with
+                 * nobody having clicked anything, so the default would let
+                 * *scrolling this page* spend money on a report the client
+                 * never opened.
+                 *
+                 * How much of a dynamic route Next prefetches varies by
+                 * version, which is the argument for being explicit rather
+                 * than for reasoning about it: being wrong here costs a bill,
+                 * and being right costs one navigation that is not pre-warmed.
+                 */
+                prefetch={false}
               >
                 Open the full report →
               </Link>
