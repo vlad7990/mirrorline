@@ -8787,3 +8787,182 @@ screenshot rule.
    model (merged, D164) includes it and renders the constant verbatim. If the
    hold covers this surface too, say so and it comes out.
 3. #56 and #60 stay held. Untouched.
+
+---
+
+## Handoff — 1 December 2026, context transition
+
+Written for whoever picks this up next. Every figure below was **re-verified
+on the merged `main` after the last merge**, not carried over from a branch.
+
+### Where the tree is
+
+| | |
+|---|---|
+| `main` | **`8f17d60`** |
+| Working tree | **clean** — 0 modified, 0 unpushed |
+| Stashes | **0** |
+| In-progress merge / rebase / cherry-pick | **none** |
+
+Worktrees, all clean and synced:
+
+| Path | Branch | Note |
+|---|---|---|
+| `mirrorline` | `main` | the working checkout |
+| `mirrorline-brief` | `feat/brief-agent-fields` | **PR #70's eval worktree — do not modify** |
+| `mirrorline-gen` | `feat/ai-generation-v4-dev-screen` | another workstream (#47) |
+| `mirrorline-guarantee` | `feat/commercial-ladder` | held (#56) |
+| `mirrorline-handoff` | `feat/guarantee-disclosure` | held (#60) |
+| `mirrorline-qual` | `docs/scan-checkpoint-ev1` | spent |
+| `mirrorline-video` | `feat/video-v5-slice-1` | another workstream (#44) |
+
+### Merged this session
+
+| PR | What | Status |
+|---|---|---|
+| **#74** | Contextual brand validation, a capability of the existing Compliance agent (**D165**) | **MERGED** |
+| **#75** | The report route — the snapshot's first caller (**D166**) | **MERGED** |
+| **#76** | `snapshot.ts` no longer claims the brand check has no producer | **MERGED** `2026-12-01T13:00:07Z`, all six checks SUCCESS |
+
+#76 existed because merging #74 and #75 made that file's own module note false
+in two places. It is the file a reader opens to learn whether the gate can
+pass, so a stale assertion there was worse than no comment.
+
+### The five gates, re-run on `8f17d60`
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | clean |
+| `pnpm typecheck` | 4 packages, all Done |
+| `pnpm test` | **1,988 passing / 104 files** |
+| `pnpm build` | passes; `ƒ /app/report/[reportId]` present |
+| `pnpm licence-check` | 443 packages, all allowed, GSAP scope clean |
+
+Plus **4 Playwright tests** for the report route against a real signed-in
+session and the preview database, with screenshots at 1440 and 390 in
+`docs/screens-built/`.
+
+### ⚠ The paid-render risk — implicit, and easy to reintroduce
+
+**Rendering `/app/report/[reportId]` costs money.** The route is
+`force-dynamic` and `readReportView` runs the brand check — one model call per
+brief, every render. That is deliberate: it is what keeps a verdict from being
+cached against a brief that has since been edited.
+
+Three consequences a future change must not undo:
+
+1. **The link on the Niche Scan screen carries `prefetch={false}`.** Without
+   it, Next's viewport-triggered prefetch renders the route with nobody having
+   clicked — so *scrolling that page* spends money. This was a live defect for
+   two commits. It is now load-bearing, with the reasoning at the call site.
+2. **Any new link to this route needs the same.** There is no lint rule for
+   it; this paragraph is the guard.
+3. **No caching without moving the check.** If cost becomes a problem the
+   honest fix is to run the brand check inside the scan job and persist the
+   verdict beside its brief — **not** a cache key here, which would have to
+   decide what counts as the same brief, the question identity-keyed verdicts
+   already answer properly.
+
+A keyless environment spends nothing and the gate refuses, which is correct
+and is asserted end to end.
+
+### EV-4 — the owner-run eval on PR #70
+
+**Do not run this autonomously. It is a paid run and the decision is Vlad's.**
+Full card: `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` § EV-4.
+
+```bash
+ln -s ~/Developer/mirrorline/mirrorline/apps/web/.env.local \
+      ~/Developer/mirrorline/mirrorline-brief/apps/web/.env.local
+cd ~/Developer/mirrorline/mirrorline-brief
+git rev-parse HEAD            # record this in the PR comment
+pnpm eval:scan:dog
+```
+
+**The symlink is step one, not a footnote.** `mirrorline-brief` has no
+`.env.local`; without it the scan runs in **sample mode** — fast, free, and a
+false pass.
+
+| | |
+|---|---|
+| Branch / worktree | `feat/brief-agent-fields` @ `~/Developer/mirrorline/mirrorline-brief` |
+| Last code-bearing commit | `edae637` — everything after it on that branch is documentation |
+| Target | preview **`qypakxvxnjmsvxmxiynf`** (SCAN-E-010). Never production |
+| Models | `claude-sonnet-5`, both legs, direct Anthropic SDK |
+| Expected | **~$1.75**, ~10–12 min (EV-1 measured $1.74 for this exact command) |
+| Arithmetic ceiling | $6 — 3 × the $2 per-request cap |
+| **Approved hard cap** | **$8**, enforced by the operator: the harness prints a running total and never aborts on one |
+| Writes | three temporary workspaces in preview, deleted in `afterAll`; a `Ctrl-C` leaves them under `Scan eval dog-trainers …` |
+
+**Acceptance — seven criteria, fixed before the run. Any one failing is a
+failed evaluation.**
+
+1. **3 of 3** repeats produce a report.
+2. Reports accepted — not rejected for `placeholder-text` or
+   `nothing-substantive`; `withheld=0`.
+3. **`briefs: 3/3 complete`, and no `missing:` line** — the four model-written
+   §7.1 components actually written.
+4. **`evidence ref(s) kept` > 0 per case** — asserted, so a zero fails.
+5. **`fact ref(s) kept` > 0 per case** — asserted.
+6. No invented URL: read the `[first-videos] … dropped` warnings **even when
+   it passes**.
+7. Existing quality and originality checks unchanged.
+
+**A run that passes 1, 2 and 7 but fails 3, 4 or 5 is a failed run** — the
+scan works and the brief is hollow. That combination is the entire reason
+criteria 3–5 exist: the eval as it stood asserted only that a scan ends in a
+report, and an idea whose every citation was discarded by grounding still
+renders, still counts in `videos`, and would have printed `PASS`.
+
+**Do not rerun a failure automatically.** Diagnose first; the rerun is a fresh
+decision and a fresh spend. **#70 stays a draft until all seven hold.**
+
+### Outstanding, in the order they unblock
+
+1. **The human-review interface.** `readReportView` returns `awaitingReview`
+   — a brief id and a reason in the client's words — and **nothing displays
+   it**. `needsHumanReview` is true for every non-`passed` verdict. This is
+   the same "contract with no caller" shape D163 and D164 left behind and that
+   this session spent its day closing, and it is what "preserve the mandatory
+   human-review requirements for the first supervised paying customers"
+   currently rests on. The obvious next increment.
+2. **PDF, the remaining half.** The mechanism is done and needs no new
+   dependency: the report sits inside `data-print-region`, `PrintButton` opens
+   the dialog, and the storyboard frames are `data-print-hide` so paper gets
+   the beats in words. **What has not happened is anybody printing it** — no
+   print preview has been inspected at A4, so page breaks mid-brief are
+   unverified.
+3. **The report with real briefs.** The keyless e2e has none, so the briefs
+   section, its format filter and its expandable filming notes are covered by
+   unit tests and by nothing visual.
+4. **A brand-check eval.** Every brand test fakes the provider, so what is
+   proved is the wiring — where "a 503 became a pass" lives — and not whether
+   the model reads the five prong-collar sentences correctly.
+   `lib/compliance/*` is outside D134's gated set, so #74 merged without one;
+   the route now gives an eval somewhere real to run.
+
+### Gate E-02 — still **NOT_RUN**
+
+Both of its old blockers are gone: the snapshot has a caller
+(`lib/report/read-report-view.ts`) and the brand check has a producer
+(`lib/compliance/brand-check.ts`). What remains is **an end-to-end scan
+through the new path**, which needs an API key and is therefore a paid run.
+**Nothing in this session has executed in production.**
+
+### Held, unchanged, untouched
+
+- **#56** — the four-rung priced ladder. Held on commercial readiness. The
+  report renders completely without it: `offerLadder` is omitted as
+  `commercially-held`, and that omission is deliberately **not** disclosed to
+  the client, because it is a fact about our price list rather than about
+  their research.
+- **#60** — the published guarantee. Held.
+- EV-1's success does **not** replace the mandatory commercial 10+2
+  evaluation (EV-2), which is still not runnable.
+
+### Decision numbers
+
+SCAN's range is **D160–D169**. Taken: D160, D161, D162 (on #70's branch),
+D163, D164, **D165** (brand check), **D166** (report route). **Free: D167,
+D168, D169.** Take the lowest free number inside the range, never the next
+number in the file.
