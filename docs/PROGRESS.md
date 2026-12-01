@@ -9454,3 +9454,38 @@ weakened, no check was forced, no permission expanded and no token created.
 The one durable lesson: a `workflow_dispatch` run's checks **never attach to a
 PR's rollup**, so dispatch is a diagnostic and not a route past a required
 check.
+
+### Do not build a richer print fixture — #79 already has one, and the lean default is deliberate
+
+Correcting something I said earlier this evening. I read the committed
+`docs/screens-built/report.pdf` and reported that its thin content — **0 public
+posts observed, 1 source consulted**, one format card, three components omitted
+— made it preview-rendering evidence rather than customer-publishable
+evidence, and implied a richer print fixture was work waiting to be done.
+
+**That work already exists on PR #79, and the lean default is a decision rather
+than a gap.** `e2e/helpers/test-accounts.ts` on `feat/validate-once` adds a
+`SEEDED_BRIEF` constant and a `withBrief?: boolean` option to
+`seedNicheReport`, and defaults it to **false**, saying why:
+
+> with no briefs the report renders its formats and its cadence and omits the
+> brief section, which is the state the document screenshots were taken in and
+> is worth keeping stable.
+
+So building a fuller fixture here would have duplicated #79's work **and**
+conflicted with it head-on — `report-print.spec.ts` imports `seedNicheReport`
+from exactly that file. **No print-fixture work is open.** When #79 lands, a
+fuller printed report is a matter of passing `withBrief: true`, which is #79's
+call to make, not SCAN's to pre-empt.
+
+What does survive as an observation, and is narrower than what I first said:
+the seeded report has **no observed posts**, which is separate from briefs, so
+the PDF exercises the "published guidance only" path. Whether that is also
+deliberate is for whoever owns the seed to say — I am not changing it.
+
+The printed document itself looks right: cover metadata grid, section eyebrows,
+Geist Serif display headings, format cards with a fit meter, and an honest
+*"What this report does not claim"* block listing each omission with its
+reason. The one cosmetic nit is the e2e uniqueness suffix leaking into the
+client-facing headline (`independent dog trainers mx4wace6pjpl`, twice) — a
+fixture artefact, in #79's file, deliberately left alone.
