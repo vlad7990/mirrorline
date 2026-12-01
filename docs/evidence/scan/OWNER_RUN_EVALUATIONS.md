@@ -31,9 +31,16 @@ target for any evaluation.
 >
 > **Vlad: before approving anything that writes to a database, confirm from the
 > Supabase dashboard that `qypakxvxnjmsvxmxiynf` is the preview project.** One
-> glance settles it. EV-1 below runs a scan rather than a migration, so this
-> blocks no evaluation outright — but it does block any database push, and it
-> is why this file no longer states the ref as a settled fact.
+> glance settles it.
+>
+> **Narrowed on 30 November, after a second read-only pass.** EV-1 *does* write
+> to a database — see its execution card — so this matters more than the first
+> version of this note assumed. What has since been established: `.env.local`
+> targets `qypakxvxnjmsvxmxiynf`; Vercel keeps **separate** `SUPABASE_URL`
+> entries for production and preview; and the documented production ref is a
+> different string. **So the eval will not write to the documented production
+> project.** What is still unproven is that this ref is *preview* rather than a
+> third environment — one dashboard glance, and it is the only assumption left.
 
 ### Environment, verified this session
 
@@ -92,6 +99,79 @@ watchdog, partial-JSON recovery and derived sources. D134 requires an eval
 before any scan change merges, and **it has not been run.** This is the first
 engineering task in SCAN's queue.
 
+### Execution card — every line verified 30 November 2026, 21:13 EST
+
+Read from the repository and from Vercel, not from this document's earlier
+drafts. Each row names where it was checked.
+
+| | Verified | Where |
+|---|---|---|
+| Repository / worktree | `/Users/vladb/Developer/mirrorline/mirrorline` | `pwd` |
+| Branch | `feat/scan-two-legs` | `git branch --show-current` |
+| HEAD | `65772374c174eeff5c7cfe1f8463d08296fcf235` (`6577237`) | `git rev-parse HEAD` |
+| Working tree | **clean**, 0 modified | `git status --porcelain` |
+| Unpushed commits | **0** | vs `origin/feat/scan-two-legs` |
+| Command | `pnpm eval:scan:dog` | `package.json:22` |
+| Expands to | `SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3 vitest run --config vitest.live.config.ts apps/web/lib/niche-scan/scan-eval.live.test.ts` | `package.json:22` |
+| Env file read | `apps/web/.env.local` → `process.env` | `vitest.live.config.ts:34` → `vitest.live.setup.ts` |
+| Env vars needed (**names only**) | `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` — **all three present** | presence count in `.env.local`; no value read |
+| Target database | Supabase project **`qypakxvxnjmsvxmxiynf`** | subdomain of `SUPABASE_URL`; `NEXT_PUBLIC_SUPABASE_URL` agrees |
+| Provider | Anthropic, direct `@anthropic-ai/sdk` | `scan.ts:54` |
+| Model, research leg | **`claude-sonnet-5`** | `research.ts:31` (`RESEARCH_MODEL`) |
+| Model, write leg | **`claude-sonnet-5`** | `write-leg.ts:49` (`WRITE_MODEL`) |
+| Server tool | **`web_search_20260209`** — billed per search, separately from tokens | `research.ts:338` |
+| Per-request spend cap | `SCAN_MAX_REQUEST_USD = 2`, applied | `scan.ts:134`, `scan.ts:387` |
+| Run-level spend cap | **None in code** | totals summed at `scan-eval.live.test.ts:262`, printed only at `:278` |
+
+### ⚠ It writes to a database. This is not a read-only evaluation.
+
+Easy to assume otherwise from the word "evaluation", so stated plainly:
+
+- It **creates** a `workspaces` row per case per attempt, using the service
+  role (`scan-eval.live.test.ts:281`), then a `client_profiles` row (`:296`).
+  The scan itself then writes its report, trends, drafts and agent runs under
+  that workspace.
+- It **deletes** each workspace it created in `afterAll` (`:254`), and the rest
+  goes with it by cascade.
+- **An interrupted run leaves rows behind.** `afterAll` does not run if the
+  process is killed, so a Ctrl-C partway through leaves orphan workspaces on
+  the target project named `Scan eval dog-trainers <runId>#<n>`. Harmless and
+  identifiable, but there.
+
+Three live scans means three workspaces created and three deleted.
+
+### What the target is, and what remains unproven
+
+**`qypakxvxnjmsvxmxiynf` is what `.env.local` points at.** That is certain —
+both `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` carry that subdomain.
+
+Established on 30 November, read-only, without decrypting anything:
+
+- **Vercel holds separate `SUPABASE_URL` entries for production and preview**,
+  on different targets with different ids (`DbbyBC22tqt2TMrV` production,
+  `FUT7hxuHMYMNlIbb` preview). Distinct configuration, not one shared value.
+- The documented production ref, `uvwedufzjldfahlqtisk`, is **a different
+  string** from the ref `.env.local` uses.
+- The production site's public JS bundles contain no Supabase subdomain at
+  all, so the deployed build could not confirm production's project from
+  outside.
+- The Supabase MCP connection sees five projects in org
+  `bfomdugfdcxxcneocihl`, and **neither** Mirrorline ref is among them — a
+  different organisation.
+
+**Proven:** the eval will not write to the project this repo documents as
+production, because it writes to a different ref than production is
+documented to use.
+
+**Not proven:** that `qypakxvxnjmsvxmxiynf` is *the preview project* rather
+than some third environment. Closing that needs either a decrypted comparison
+against Vercel's preview `SUPABASE_URL` — which presence-only verification
+forbids — or one look at the Supabase dashboard.
+
+**Vlad: confirm from the dashboard that `qypakxvxnjmsvxmxiynf` is
+`mirrorline-preview` before running.** It is a glance, and it is the last
+unverified assumption on this card.
+
 ### The command
 
 ```bash
@@ -122,15 +202,16 @@ session.** What *is* measured: the per-request ceiling is $2
 runs to its cap. If a run reports materially more than that, stop — it is a
 finding, not a rounding error.
 
-### Proposed hard spending cap
+### Hard spending cap — **approved 30 November 2026**
 
-The directive asks for a cap rather than an estimate, because an estimate does
-not stop anything. Proposed, for your approval:
-
-| Run | Proposed hard cap | Why that number |
+| Run | Approved hard cap | Why that number |
 |---|---|---|
 | `eval:scan:dog` | **$8** | $6 is the arithmetic ceiling (3 × the $2 per-request cap). $8 leaves one scan's headroom for a retry without leaving room for a runaway |
 | `eval:scan` | **$15** | The full set is larger than three and its size is not pinned here; $15 stops a loop long before it becomes expensive |
+
+The owner's approval is explicit that these are **maximum limits, not
+permission for automatic retries or autonomous paid execution.** A failed run
+is diagnosed before anything is run again, and the rerun is a fresh decision.
 
 **The cap is enforced by you, not by the harness.** Checked rather than
 assumed, on `feat/scan-two-legs`:
@@ -231,11 +312,25 @@ Three things, none of which requires a scan:
    cost, and the `report accepted:` line or the explicit rejection. Master §4
    wants actual logs retained rather than inferred, and asks specifically
    whether the 24 Nov 8:31 PM EST dog-trainer scan was a requested rerun.
-3. **Two environment variables, yes or no only** — are **both** `SUPABASE_URL`
-   and `SUPABASE_SERVICE_ROLE_KEY` set in Vercel production? **Never send the
-   values.** If either is missing, production leads are being written to a
-   git-ignored file on an ephemeral filesystem instead of the `leads` table,
-   which means a real lead can vanish on redeploy.
+3. ~~**Two environment variables, yes or no only**~~ — **ANSWERED 30 November
+   2026, and it is good news.** Read from Vercel presence-only, no decryption:
+
+   | Variable | production | preview |
+   |---|---|---|
+   | `SUPABASE_URL` | **present** | present |
+   | `SUPABASE_SERVICE_ROLE_KEY` | **present** | present |
+   | `NEXT_PUBLIC_SUPABASE_URL` | present | present |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | present | present |
+   | `ANTHROPIC_API_KEY` | present | present (one entry, both targets) |
+   | `WORKER_HEALTH_TOKEN` | present | — |
+
+   **Both variables the leads adapter needs are set in production**, so
+   `scan-store.ts` selects Supabase rather than the git-ignored JSON file.
+   **The risk that a real lead vanishes on redeploy does not exist.** This
+   closes SCAN-E-007, which has been BLOCKED since the log was opened.
+
+   No value was retrieved or displayed, and `decrypt` was not used.
+   `hiddenProductionEnvCount` was 0, so nothing was withheld from the listing.
 
 ---
 
