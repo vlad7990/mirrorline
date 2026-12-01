@@ -9,6 +9,50 @@ your terminal (`SCAN_IMPLEMENTATION.md` §7).
 `qypakxvxnjmsvxmxiynf`; production is `uvwedufzjldfahlqtisk` and is not a
 target for any evaluation.
 
+> ## ⚠ The preview target is **not** independently verified. Read before any run.
+>
+> The directive of 30 November 2026 §12 says to verify the preview project
+> independently rather than trust a ref copied from a previous session.
+> **I tried, and could not.** Recorded here as a negative result rather than
+> left as an assumption:
+>
+> | Checked | Result |
+> |---|---|
+> | Supabase projects visible to the connected account | `ywwadtpfwfyjzkhaimif`, `wqqfpyntdmhsiizttpti` (drinkcard), `hvxvwjamaoicqdygznsn` (spik-ai), `xipyqnltkbtywxqyxupf` (Mandate), `jiqkfqcanjpvqwumutbl` (stratum-alpha) — all in org `bfomdugfdcxxcneocihl` |
+> | `qypakxvxnjmsvxmxiynf` (claimed preview) | **not in that list** |
+> | `uvwedufzjldfahlqtisk` (claimed production) | **not in that list** |
+> | Where both refs actually come from | `docs/PROGRESS.md` §"Supabase projects" — prose written in an earlier session, not a live read |
+>
+> The likeliest explanation is benign: the Mirrorline projects sit in an
+> organisation this connection cannot see, and `mirrorline-preview` /
+> `mirrorline-production` are simply elsewhere. **But "likeliest" is not
+> verification, and the one thing §12 forbids is assuming an environment is
+> safe because a name looks right.**
+>
+> **Vlad: before approving anything that writes to a database, confirm from the
+> Supabase dashboard that `qypakxvxnjmsvxmxiynf` is the preview project.** One
+> glance settles it. EV-1 below runs a scan rather than a migration, so this
+> blocks no evaluation outright — but it does block any database push, and it
+> is why this file no longer states the ref as a settled fact.
+
+### Environment, verified this session
+
+Checked on 30 November 2026 in `~/Developer/mirrorline/mirrorline`, the
+worktree EV-1 runs from. **Presence only — no value was read or printed.**
+
+| Variable | Present in `apps/web/.env.local` |
+|---|---|
+| `ANTHROPIC_API_KEY` | yes |
+| `SUPABASE_URL` | yes |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes |
+| `NEXT_PUBLIC_SUPABASE_URL` | yes |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes |
+
+EV-1's prerequisites are therefore met, and the sample-mode trap described
+below does not apply. **The sibling worktrees have no `.env.local` at all** —
+run EV-1 from the path above and nowhere else, or it will quietly evaluate
+nothing and cost nothing, which looks like a pass.
+
 > **Read this first: the eval harness is not on `main`.** `pnpm eval:scan`,
 > `pnpm eval:scan:dog` and `apps/web/lib/niche-scan/scan-eval.live.test.ts`
 > exist **only on `feat/scan-two-legs` (PR #42)** — `main`'s `package.json` has
@@ -77,6 +121,40 @@ session.** What *is* measured: the per-request ceiling is $2
 (`SCAN_MAX_REQUEST_USD`), so three scans cannot exceed $6 even if every one
 runs to its cap. If a run reports materially more than that, stop — it is a
 finding, not a rounding error.
+
+### Proposed hard spending cap
+
+The directive asks for a cap rather than an estimate, because an estimate does
+not stop anything. Proposed, for your approval:
+
+| Run | Proposed hard cap | Why that number |
+|---|---|---|
+| `eval:scan:dog` | **$8** | $6 is the arithmetic ceiling (3 × the $2 per-request cap). $8 leaves one scan's headroom for a retry without leaving room for a runaway |
+| `eval:scan` | **$15** | The full set is larger than three and its size is not pinned here; $15 stops a loop long before it becomes expensive |
+
+**The cap is enforced by you, not by the harness.** Checked rather than
+assumed, on `feat/scan-two-legs`:
+
+- `SCAN_MAX_REQUEST_USD = 2` (`lib/niche-scan/scan.ts:134`) bounds **one
+  request**, passed as `maxRequestUsd` at `scan.ts:387`.
+- The harness **does** sum a run total — `scan-eval.live.test.ts:262` — but
+  only to **print it in the summary** at line 278. Nothing compares that total
+  against a ceiling, and nothing aborts on it.
+
+So the per-request cap is real and the run-level cap is not. Watch the reported
+per-case cost and **abort if the running total passes the figure above.** Worth
+naming rather than papering over: a genuine run-level budget would have to live
+in the harness, and today it does not.
+
+Set it explicitly if you would rather bound it lower:
+
+```bash
+SCAN_MAX_REQUEST_USD=1 pnpm eval:scan:dog   # halves the per-request ceiling
+```
+
+Lowering it changes what the eval measures — a scan cut off at its budget is a
+failure of a different kind — so prefer the default $2 unless you are
+deliberately probing the budget path.
 
 ### Acceptance criteria
 
