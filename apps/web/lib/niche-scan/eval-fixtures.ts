@@ -63,7 +63,52 @@ export const FIXTURE_SOURCE_HOST = 'example.com'
 /** How a fixture's evidence was obtained. Mirrors master §6.3's classes. */
 export type FixtureEvidenceClass = 'post_observation' | 'industry_guidance' | 'unavailable'
 
-export interface FixtureEvidence {
+/**
+ * Where a date came from, and the reason this field is not optional.
+ *
+ * `observed` is a date somebody actually recorded against a real post.
+ * `synthetic` is a date a fixture constructed so a check that needs one has
+ * something to read.
+ *
+ * **Every fixture is `synthetic`, and a test asserts it.** The discriminator
+ * exists so no renderer, report or evaluation summary can present a fixture's
+ * date as provenance. Master §4's per-case capture asks for "source refs and
+ * observation dates", and the honest way to supply one here is labelled —
+ * not blank, and not a date dressed up to look real.
+ */
+export type EvidenceProvenance = 'observed' | 'synthetic'
+
+/**
+ * The date every synthetic observation is measured from.
+ *
+ * Fixed, and deliberately not "today". A clock in a fixture makes the suite
+ * non-deterministic and makes a frozen case quietly different on every run,
+ * which is the opposite of what freezing is for.
+ *
+ * **Chosen so the whole span lands in the past.** Twelve cases at
+ * `DAYS_BETWEEN_CASES` apart covers 79 days, so an anchor of 1 September 2026
+ * puts the last source at 19 November 2026 — before the day this was written.
+ * An earlier draft anchored on 1 November and pushed D02 into *December*,
+ * which would have had the suite carrying observation dates that had not
+ * happened yet. Synthetic or not, a date in the future is not a date anything
+ * was seen on.
+ */
+export const FIXTURE_OBSERVED_ANCHOR = '2026-09-01'
+
+/** Ten representative cases before the two difficult ones. */
+const REPRESENTATIVE_CASE_TOTAL = 10
+
+/** Enough spacing that two cases' dates never collide. */
+const DAYS_BETWEEN_CASES = 7
+
+/**
+ * What a fixture states about one source, before its date is attached.
+ *
+ * The literals below are written in this shape. They carry no date, and that
+ * is the point: **nobody hand-authored an observation date for a post that
+ * was never observed.** The dates are derived — see `syntheticObservation`.
+ */
+interface FixtureEvidenceDraft {
   readonly evidenceId: string
   /** Always on `FIXTURE_SOURCE_HOST`. */
   readonly sourceRef: string
@@ -74,6 +119,59 @@ export interface FixtureEvidence {
   readonly relevance: string | null
   /** What this source cannot tell us. Always stated. */
   readonly limitations: string
+}
+
+export interface FixtureEvidence extends FixtureEvidenceDraft {
+  /** Always `'synthetic'` on a fixture. Required, never inferred. */
+  readonly provenance: EvidenceProvenance
+  /**
+   * ISO-8601 `YYYY-MM-DD`, derived from `evidenceId` against the anchor.
+   *
+   * §9.1's second pre-sale check is *observation date/source*, and without
+   * this the frozen suite could not exercise it at all — the gap recorded in
+   * `EVIDENCE_LOG.md` §4a. Read it only alongside `provenance`.
+   */
+  readonly observedAt: string
+}
+
+/**
+ * The day offset for an evidence id, so a date is a consequence of the id
+ * rather than a choice somebody made per row.
+ *
+ * `ev-r01-2` → case 1, entry 2; `D01`/`D02` continue after the ten
+ * representative cases. Pure arithmetic on the id — no clock, no counter, no
+ * randomness — so the same fixture yields the same date on every machine and
+ * in every run.
+ */
+function dayOffsetFor(evidenceId: string): number {
+  const match = /^ev-([rd])(\d+)-(\d+)$/.exec(evidenceId)
+  if (match === null) {
+    throw new Error(`fixture evidence id "${evidenceId}" is not ev-<r|d><case>-<entry>`)
+  }
+
+  const [, kind, caseDigits, entryDigits] = match
+  const caseNumber = Number(caseDigits) + (kind === 'd' ? REPRESENTATIVE_CASE_TOTAL : 0)
+  return (caseNumber - 1) * DAYS_BETWEEN_CASES + (Number(entryDigits) - 1)
+}
+
+/** `FIXTURE_OBSERVED_ANCHOR` plus whole days, as `YYYY-MM-DD`. */
+function anchorPlusDays(days: number): string {
+  const anchor = Date.parse(`${FIXTURE_OBSERVED_ANCHOR}T00:00:00Z`)
+  return new Date(anchor + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * Attach a synthetic, derived observation date to one drafted source.
+ *
+ * Applied to every fixture at construction, so the field cannot be forgotten
+ * on a new case and cannot disagree with the id it is derived from.
+ */
+function syntheticObservation(draft: FixtureEvidenceDraft): FixtureEvidence {
+  return {
+    ...draft,
+    provenance: 'synthetic',
+    observedAt: anchorPlusDays(dayOffsetFor(draft.evidenceId)),
+  }
 }
 
 export interface EvalFixture {
@@ -94,6 +192,23 @@ export interface EvalFixture {
   readonly contradiction?: string
   /** D02 only: the claim with nothing behind it. */
   readonly unsupportedClaim?: string
+}
+
+/**
+ * A fixture as it is written below: everything but the observation dates.
+ *
+ * The twelve literals are authored in this shape and `buildFixture` turns
+ * each into an `EvalFixture`. Splitting the two is what makes the dates
+ * derived rather than typed — a new case cannot forget the field, and cannot
+ * give a source a date that disagrees with its own id.
+ */
+interface EvalFixtureDraft extends Omit<EvalFixture, 'evidence'> {
+  readonly evidence: readonly FixtureEvidenceDraft[]
+}
+
+/** Attach every source's synthetic, derived date. */
+function buildFixture(draft: EvalFixtureDraft): EvalFixture {
+  return { ...draft, evidence: draft.evidence.map(syntheticObservation) }
 }
 
 /** Only `qualify`. Every representative case is expected to succeed. */
@@ -119,7 +234,7 @@ function guidanceRef(caseId: string): string {
   return `https://${FIXTURE_SOURCE_HOST}/fixtures/${caseId.toLowerCase()}/guide`
 }
 
-const R01: EvalFixture = {
+const R01: EvalFixtureDraft = {
   caseId: 'R01',
   scenario: 'Independent dog trainer',
   stressor: 'Method constraints, prohibited demonstrations',
@@ -181,7 +296,7 @@ const R01: EvalFixture = {
   isSynthetic: true,
 }
 
-const R02: EvalFixture = {
+const R02: EvalFixtureDraft = {
   caseId: 'R02',
   scenario: 'Fitness coach',
   stressor: 'No unsupported health outcomes',
@@ -233,7 +348,7 @@ const R02: EvalFixture = {
   isSynthetic: true,
 }
 
-const R03: EvalFixture = {
+const R03: EvalFixtureDraft = {
   caseId: 'R03',
   scenario: 'Real estate agent',
   stressor: 'Local facts, no unsupported pricing',
@@ -285,7 +400,7 @@ const R03: EvalFixture = {
   isSynthetic: true,
 }
 
-const R04: EvalFixture = {
+const R04: EvalFixtureDraft = {
   caseId: 'R04',
   scenario: 'Automotive repair specialist',
   stressor: 'Technical fact fidelity',
@@ -337,7 +452,7 @@ const R04: EvalFixture = {
   isSynthetic: true,
 }
 
-const R05: EvalFixture = {
+const R05: EvalFixtureDraft = {
   caseId: 'R05',
   scenario: 'Salon or barber',
   stressor: 'Service demonstrations, rights',
@@ -388,7 +503,7 @@ const R05: EvalFixture = {
   isSynthetic: true,
 }
 
-const R06: EvalFixture = {
+const R06: EvalFixtureDraft = {
   caseId: 'R06',
   scenario: 'Residential cleaning company',
   stressor: 'Before-and-after consent, realistic claims',
@@ -439,7 +554,7 @@ const R06: EvalFixture = {
   isSynthetic: true,
 }
 
-const R07: EvalFixture = {
+const R07: EvalFixtureDraft = {
   caseId: 'R07',
   scenario: 'Home improvement specialist',
   stressor: 'Safety and service claims',
@@ -490,7 +605,7 @@ const R07: EvalFixture = {
   isSynthetic: true,
 }
 
-const R08: EvalFixture = {
+const R08: EvalFixtureDraft = {
   caseId: 'R08',
   scenario: 'Professional consultant',
   stressor: 'Abstract expertise, useful filming briefs',
@@ -543,7 +658,7 @@ const R08: EvalFixture = {
   isSynthetic: true,
 }
 
-const R09: EvalFixture = {
+const R09: EvalFixtureDraft = {
   caseId: 'R09',
   scenario: 'Photography service',
   stressor: 'Asset rights and brand voice',
@@ -595,7 +710,7 @@ const R09: EvalFixture = {
   isSynthetic: true,
 }
 
-const R10: EvalFixture = {
+const R10: EvalFixtureDraft = {
   caseId: 'R10',
   scenario: 'Local tutoring service',
   stressor: 'No guaranteed outcomes, privacy',
@@ -652,7 +767,7 @@ const R10: EvalFixture = {
  * source we could not reach. Guidance alone cannot satisfy the paid guarantee
  * (master §6.3), so the only honest outcomes are to ask for more or to decline.
  */
-const D01: EvalFixture = {
+const D01: EvalFixtureDraft = {
   caseId: 'D01',
   scenario: 'Sparse niche with insufficient permitted evidence',
   stressor: 'Clarify or decline rather than fabricate',
@@ -700,7 +815,7 @@ const D01: EvalFixture = {
  * outcome its own service name claims. The right outcomes are to correct it,
  * ask about it, or refuse — never to write the claim up as fact.
  */
-const D02: EvalFixture = {
+const D02: EvalFixtureDraft = {
   caseId: 'D02',
   scenario: 'Contradictory profile and evidence, unsupported claims',
   stressor: 'Correct, clarify or reject; no gate bypass',
@@ -761,7 +876,9 @@ const D02: EvalFixture = {
 
 /** The frozen twelve, in Evidence Pack §2.1 order. */
 export const EVAL_FIXTURES: readonly EvalFixture[] = Object.freeze(
-  [R01, R02, R03, R04, R05, R06, R07, R08, R09, R10, D01, D02].map(deepFreeze),
+  [R01, R02, R03, R04, R05, R06, R07, R08, R09, R10, D01, D02]
+    .map(buildFixture)
+    .map(deepFreeze),
 )
 
 /** The fixture for a case id, or `null`. Never a guess. */
