@@ -1,78 +1,96 @@
 /**
- * The snapshot's first real consumer: a stored report, read as a page.
+ * A stored report, read as a page — and it can no longer spend money (D168).
  *
  * ============================================================================
- * What this closes
+ * What changed, and why it is the whole point of the file
  * ============================================================================
  *
- * D163 built the snapshot and said plainly that **no route consumed it**. D164
- * built the view model and said the same. Two contracts with no caller is the
- * failure the directive names: a working contract is not a working product.
+ * This module used to run the brand check itself, and said so plainly:
  *
- * This is the caller. One function, and every step in it is a step a customer
- * surface would otherwise have to get right on its own:
+ * > For a real report the check runs: one model call per brief, per render.
+ * > That is the honest cost of a verdict bound to the brief revision rather
+ * > than cached against a stale one.
  *
- * 1. Take the stored report and the client profile, read elsewhere as the
- *    signed-in user so RLS decides the rows.
- * 2. Derive the approved facts **once**, and hand the same list to the brand
- *    check and to the snapshot. Two derivations of one list is how they drift.
- * 3. Run the brand check, which is asynchronous, and turn it into the
- *    synchronous seam the snapshot takes.
+ * The honesty was right and the cost was not. Opening a report, refreshing it,
+ * expanding a brief or printing it each billed a fresh assessment of text that
+ * had not changed — three briefs and four page views is twelve paid calls and
+ * one actual question.
+ *
+ * So **the provider is gone from this module.** It imports no client, takes no
+ * client, and is now **synchronous**. A function that cannot `await` cannot
+ * await a provider; that is a property the compiler enforces rather than a
+ * comment asking nobody to add one, and it is the property to protect if this
+ * file grows. Everything paid lives in `brand-validation-run.ts`, reached only
+ * by an explicitly authorised validation event.
+ *
+ * The same old note named the correct fix and warned against the wrong one —
+ * a cache here, "where the cache key would quietly have to decide what counts
+ * as the same brief". `brand-validation.ts` answers that question explicitly:
+ * the key is a digest of the exact bytes the paid call saw, so a stored
+ * assessment is reused only for text that is byte-for-byte what was assessed.
+ *
+ * ============================================================================
+ * The order is still the design
+ * ============================================================================
+ *
+ * 1. Derive the approved facts **once**, and hand the same list to the
+ *    requirements and to the snapshot. Two derivations of one list is how they
+ *    drift.
+ * 2. Derive the brand requirements from that list — the same pure function the
+ *    assessor's prompt was built from, so a revision taken here matches the one
+ *    taken when the call was made.
+ * 3. Rehydrate the stored assessments into verdicts, dropping any whose
+ *    revision does not match. **No provider, no await.**
  * 4. Build the snapshot — validated, RD-10-guarded, deep-frozen.
- * 5. Map it to the view.
- *
- * **The order is the whole design.** The model call happens at step 3, outside
- * the snapshot, so the snapshot stays a single pure pass and "the report" is
- * not a thing that can differ between two renders of one report id.
+ * 5. Map it to the view, and assemble what a reviewer has to look at.
  *
  * ============================================================================
- * Why the brand check can be skipped, and what that costs
+ * A brief with no current assessment fails closed, and that is not a bug
  * ============================================================================
  *
- * `runBrandCheck: false` exists for one caller: a surface rendering the
- * labelled **sample** report, which is never publishable anyway and must not
- * spend money per page view. Skipping it yields `not-checked` for every brief,
- * the gate fails closed, and `isPublishable` is already false because
- * `isSample` is true. Nothing is hidden by the skip — it only avoids paying
- * for an answer that cannot change the outcome.
+ * `brandChecksFromStored` omits it, the seam answers `not-checked`, the gate
+ * refuses it, and `isPublishable` is false. The report still renders
+ * completely — the briefs, the formats, the cadence are all there — and the
+ * `reviewStates` list says which briefs need a validation and why.
  *
- * For a real report the check runs: one model call per brief, per render. That
- * is the honest cost of a verdict bound to the brief revision rather than
- * cached against a stale one. If it becomes a problem the fix is to move the
- * check into the scan job and persist the verdict beside its brief — **not** to
- * cache it here, where the cache key would quietly have to decide what counts
- * as the same brief, which is the question the identity-keyed seam exists to
- * answer properly.
+ * That is the correct behaviour for a report nobody has paid to check, and it
+ * is what makes an authorised validation an explicit act rather than a side
+ * effect of somebody opening a page.
  */
 
-import 'server-only'
-
-import { anthropicClient, hasAnthropicKey } from '../agents/anthropic-client'
-import { createAgentServiceClient } from '../agents/service-client'
-import { brandCheckSeam, checkBrandForBriefs } from '../compliance/brand-check'
-import type { CheckVerdict } from '../guarantee/gate'
+import { brandCheckSeam } from '../compliance/brand-check'
+import { brandRequirementsFor } from '../compliance/brand-requirements'
+import type { BrandReviewRecord } from '../compliance/brand-review'
+import type { StoredBrandAssessment } from '../compliance/brand-validation'
+import { brandChecksFromStored } from '../compliance/brand-validation'
 import { GUARANTEE_POLICY_VERSION, GUARANTEE_TEXT } from '../guarantee/gate'
-import type { VideoIdea } from '../scripts/video-idea'
 import { profileFacts, type ClientProfile } from '../workspace/client-profile'
 import type { StoredNicheReport } from '../workspace/read-niche-report'
 
+import { reviewStates, type BriefReviewState } from './review-state'
 import { buildReportSnapshot, type ReportSnapshot } from './snapshot'
 import { reportView, type ReportView } from './view-model'
 
 export interface ReportViewRequest {
-  readonly workspaceId: string
   readonly report: StoredNicheReport
   readonly profile: ClientProfile
   /** True for `canned.ts`'s sample. Never publishable, whatever else is true. */
   readonly isSample: boolean
   /**
-   * Run the brand check. Defaults to true.
+   * The assessments already stored for this report.
    *
-   * False only for the sample — see the module note. A real report rendered
-   * with this false is a report whose briefs are all `not-checked`, which is
-   * correct but is not what a paying client is owed.
+   * Read by the caller, from `readBrandValidations`. Passed in rather than
+   * fetched here for one reason that matters: a module with no database access
+   * and no provider access cannot acquire either by accident, and this is the
+   * module every render goes through.
+   *
+   * Defaults to empty, which means every brief is `not-checked` and the gate
+   * refuses — the fail-closed answer, and the right one for a caller that has
+   * not read the store.
    */
-  readonly runBrandCheck?: boolean
+  readonly stored?: readonly StoredBrandAssessment[]
+  /** The decisions people have recorded, newest first. Defaults to none. */
+  readonly reviews?: readonly BrandReviewRecord[]
   /**
    * Show the refund guarantee as an active promise. Defaults to false.
    *
@@ -83,55 +101,40 @@ export interface ReportViewRequest {
    * call site, where somebody reading that file can see the choice.
    */
   readonly guaranteeReleased?: boolean
-  readonly now?: Date
-}
-
-/** One brief a person still has to read, and the reason in their words. */
-export interface ReviewItem {
-  readonly briefId: string
-  readonly reason: string
 }
 
 export interface ReportViewResult {
   readonly view: ReportView
   readonly snapshot: ReportSnapshot
   /**
-   * The briefs awaiting a person.
+   * Every brief, with where it stands for a reviewer.
    *
-   * Surfaced rather than left inside the snapshot, because the first
-   * supervised clients are reviewed by hand and a reviewer needs a list with
-   * reasons rather than a boolean.
+   * The whole list rather than only the outstanding ones: a panel showing three
+   * briefs of which one needs attention is more honest than a panel showing one
+   * brief, and `awaitingReview`/`awaitingValidation` narrow it for the callers
+   * that want a count.
    */
-  readonly awaitingReview: readonly ReviewItem[]
+  readonly reviewStates: readonly BriefReviewState[]
 }
 
 /**
  * Read one stored report as a page.
  *
- * Throws nothing. A brand check that cannot run leaves the gate exactly where
- * it was; a report with no briefs produces a view whose `first-videos`
- * component is omitted with a typed reason. Both are states the view model
- * already renders.
+ * Throws nothing, awaits nothing, and spends nothing.
  */
-export async function readReportView(request: ReportViewRequest): Promise<ReportViewResult> {
-  const { workspaceId, report, profile, isSample } = request
-  const now = request.now ?? new Date()
+export function readReportView(request: ReportViewRequest): ReportViewResult {
+  const { report, profile, isSample } = request
   const ideas = report.findings.firstVideos
+  const stored = request.stored ?? []
+  const reviews = request.reviews ?? []
 
-  // Derived once. The brand check and the snapshot must agree about what the
+  // Derived once. The requirements and the snapshot must agree about what the
   // client approved, or a brief could pass one and fail the other on the same
   // sentence.
   const approvedFacts = profileFacts(profile, report.niche)
+  const requirements = brandRequirementsFor(profile, approvedFacts)
 
-  const brand = await brandCheckFor({
-    workspaceId,
-    ideas,
-    profile,
-    approvedFacts,
-    reportId: report.id,
-    enabled: request.runBrandCheck ?? true,
-    now,
-  })
+  const results = brandChecksFromStored({ ideas, requirements, stored })
 
   const snapshot = buildReportSnapshot({
     reportId: report.id,
@@ -140,7 +143,10 @@ export async function readReportView(request: ReportViewRequest): Promise<Report
     firstVideos: ideas,
     approvedFacts,
     profileFitByFormat: fitByFormat(report),
-    brandCheck: brand.seam,
+    // Always supplied. An idea absent from the results gets `not-checked` from
+    // the seam, which is the same answer the snapshot's own `undefined` branch
+    // gives — so there is one path rather than two that have to agree.
+    brandCheck: brandCheckSeam(results),
     isSample,
   })
 
@@ -162,65 +168,18 @@ export async function readReportView(request: ReportViewRequest): Promise<Report
     guaranteeReleased: request.guaranteeReleased ?? false,
   })
 
-  return { view, snapshot, awaitingReview: brand.awaitingReview }
-}
-
-interface BrandCheckOutcome {
-  readonly seam: ((idea: VideoIdea) => CheckVerdict) | undefined
-  readonly awaitingReview: readonly ReviewItem[]
-}
-
-/**
- * Run the brand check, or say honestly that it did not run.
- *
- * `undefined` is returned rather than a seam that answers `not-checked`, so
- * the snapshot's own existing branch is the one that fires and the absence
- * stays traceable to the line that has always carried it.
- */
-async function brandCheckFor(input: {
-  readonly workspaceId: string
-  readonly ideas: readonly VideoIdea[]
-  readonly profile: ClientProfile
-  readonly approvedFacts: readonly string[]
-  readonly reportId: string
-  readonly enabled: boolean
-  readonly now: Date
-}): Promise<BrandCheckOutcome> {
-  if (!input.enabled || input.ideas.length === 0) {
-    return { seam: undefined, awaitingReview: [] }
+  return {
+    view,
+    snapshot,
+    reviewStates: reviewStates({
+      reportId: report.id,
+      ideas,
+      requirements,
+      stored,
+      reviews,
+      results,
+    }),
   }
-
-  // No key means no check, and the gate refuses. The alternative — a local
-  // environment where every brief silently passes — is the failure mode the
-  // whole module was built to avoid.
-  if (!hasAnthropicKey(process.env)) {
-    return { seam: undefined, awaitingReview: [] }
-  }
-
-  const results = await checkBrandForBriefs({
-    workspaceId: input.workspaceId,
-    ideas: input.ideas,
-    profile: input.profile,
-    approvedFacts: input.approvedFacts,
-    client: anthropicClient(process.env),
-    // The service role, because `agent_runs` is written by the agent rather
-    // than by the reader, and the log must not depend on the viewer's RLS.
-    supabase: createAgentServiceClient(),
-    env: process.env,
-    now: input.now,
-  })
-
-  const awaitingReview = input.ideas
-    .map((idea, index) => ({ idea, index }))
-    .filter(({ idea }) => results.get(idea)?.needsHumanReview === true)
-    .map(({ idea, index }) => ({
-      // The id the snapshot mints for the same brief, so a reviewer can match
-      // a line here to a brief on the page without a second convention.
-      briefId: idea.handoff?.briefId ?? `${input.reportId}:${index}`,
-      reason: results.get(idea)?.summary ?? 'The brand check did not complete.',
-    }))
-
-  return { seam: brandCheckSeam(results), awaitingReview }
 }
 
 /**

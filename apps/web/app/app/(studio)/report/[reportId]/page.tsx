@@ -2,11 +2,21 @@ import { EmptyState } from '@mirrorline/ui'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { BriefReview } from '@/components/report/brief-review'
 import { ReportDocument } from '@/components/report/report-document'
+import {
+  brandRequirementsFor,
+  hasBrandData,
+  requirementsBrief,
+} from '@/lib/compliance/brand-requirements'
+import { readBrandReviews, readBrandValidations } from '@/lib/compliance/brand-store'
 import { readReportView } from '@/lib/report/read-report-view'
+import { profileFacts } from '@/lib/workspace/client-profile'
 import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 import { readClientProfile } from '@/lib/workspace/read-client-profile'
 import { readNicheReportById } from '@/lib/workspace/read-niche-report'
+
+import { requestBrandValidation, submitBrandReview } from './review-actions'
 
 /**
  * The $79 report, at a URL that names it.
@@ -38,14 +48,25 @@ import { readNicheReportById } from '@/lib/workspace/read-niche-report'
  * 3. **A report** — rendered.
  *
  * ============================================================================
- * Why it is dynamic, and why that is not a performance oversight
+ * Rendering this page is free (D168)
  * ============================================================================
  *
- * The brand check runs per render (see `read-report-view.ts`), so this page
- * cannot be cached without caching a compliance verdict against a brief that
- * may since have been edited. A stale `passed` is the one thing the brand-check
- * design exists to prevent, so the page is dynamic on purpose. If it needs to
- * get cheaper, the verdict moves into the scan job — not into a cache key here.
+ * It used not to be. The brand check ran inside `readReportView`, one model
+ * call per brief per render, so a refresh cost money and this note used to
+ * explain why that was the honest price of a fresh verdict.
+ *
+ * It no longer runs here. `readReportView` is **synchronous**, imports no
+ * provider, and is handed the stored assessments this function reads from
+ * `brand_validations` — reused only where the revision digest matches the brief
+ * byte for byte. A brief with no current assessment is `not-checked`, the gate
+ * refuses it, and the review panel says which briefs need checking and why.
+ *
+ * The paid call lives in `review-actions.ts` and happens when somebody presses
+ * a button that says so.
+ *
+ * It stays `force-dynamic` for a different and smaller reason: the page reads
+ * four per-user tables through RLS, and a cached render would be one user's
+ * rows served to the next.
  */
 
 export const metadata: Metadata = {
@@ -53,7 +74,7 @@ export const metadata: Metadata = {
   description: 'What is working in your niche, and the videos to film first.',
 }
 
-/** The brand check is a model call per brief; a cached page would cache it. */
+/** Per-user rows through RLS. A cached render would be somebody else's report. */
 export const dynamic = 'force-dynamic'
 
 export default async function ReportPage({
@@ -81,15 +102,44 @@ export default async function ReportPage({
 
   const profile = await readClientProfile()
 
-  const { view, snapshot } = await readReportView({
-    workspaceId: workspace.id,
+  // Read, never produced. A null read is the failure case and is treated as
+  // "nothing stored" rather than as an outage, because the report itself is
+  // readable either way — and every brief then shows as unchecked, which fails
+  // closed and is honest about what we know.
+  const [stored, reviews] = await Promise.all([
+    readBrandValidations(reportId),
+    readBrandReviews(reportId),
+  ])
+
+  const { view, snapshot, reviewStates } = readReportView({
     report: result.report,
     profile,
     // A report read from the client's own rows is never the canned sample. The
     // sample is labelled by whichever surface renders `SAMPLE_REPORT`, and it
     // has no stored id to arrive here under.
     isSample: false,
+    stored: stored ?? [],
+    reviews: reviews ?? [],
   })
 
-  return <ReportDocument snapshot={snapshot} timeZone={workspace.timezone} view={view} />
+  // The same derivation the assessor's prompt was built from, so the panel
+  // shows the reviewer the words the check was actually given rather than a
+  // second summary of the profile.
+  const requirements = brandRequirementsFor(profile, profileFacts(profile, result.report.niche))
+
+  return (
+    <div className="space-y-10">
+      <ReportDocument snapshot={snapshot} timeZone={workspace.timezone} view={view} />
+
+      {/* Below the report, and outside its print region: this is our working
+          surface, not part of the document a client would send on. */}
+      <BriefReview
+        onReview={submitBrandReview}
+        onValidate={requestBrandValidation}
+        reportId={reportId}
+        requirements={hasBrandData(requirements) ? requirementsBrief(requirements) : null}
+        states={reviewStates}
+      />
+    </div>
+  )
 }
