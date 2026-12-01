@@ -537,8 +537,9 @@ Read from the repository and from `.env.local` presence checks in this session.
 |---|---|---|
 | Repository / worktree | `/Users/vladb/Developer/mirrorline/mirrorline-brief` | `git worktree add`, this session |
 | Branch | `feat/brief-agent-fields` | `git branch --show-current` |
-| HEAD to evaluate | **`edae6376744d62cda8cf5fbea08dce5be3e1e1d6`** (`edae637`) | `git rev-parse HEAD` |
-| What that head is | `daa9eb0` (D162) + `b969a3a` (merge of `main`, conflict in `DECISIONS.md` resolved) + `edae637` (the harness assertions above) | `git log --oneline -3` |
+| HEAD to evaluate | **the branch tip.** Check it with `git rev-parse HEAD` and record whatever it prints in the PR comment | `git rev-parse HEAD` |
+| Last commit that changes executable code | **`edae6376744d62cda8cf5fbea08dce5be3e1e1d6`** (`edae637`) — everything after it on this branch is documentation, so the tip and `edae637` run identically | `git log --oneline` |
+| What that head is | `daa9eb0` (D162) + `b969a3a` (merge of `main`, conflict in `DECISIONS.md` resolved) + `edae637` (the harness assertions above) + this card | `git log --oneline -4` |
 | Mergeability | `daa9eb0` was **CONFLICTING** against `main`; `edae637` is not | `gh pr view 70`, then `git merge main` |
 | Working tree | **clean** at the time of writing — re-check before you run | `git status --porcelain` |
 | Command | `pnpm eval:scan:dog` | `package.json:22` |
@@ -582,7 +583,7 @@ grep -m1 '^SUPABASE_URL=' apps/web/.env.local | cut -d/ -f3 | cut -d. -f1
 ```bash
 cd ~/Developer/mirrorline/mirrorline-brief
 git branch --show-current     # expect feat/brief-agent-fields
-git rev-parse HEAD            # expect edae637…
+git rev-parse HEAD            # record this in the PR comment
 git status --porcelain        # expect empty
 pnpm install                  # already done this session; harmless to repeat
 pnpm eval:scan:dog
