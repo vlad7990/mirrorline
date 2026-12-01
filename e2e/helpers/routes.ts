@@ -253,8 +253,11 @@ const ALL_ROUTES: readonly RouteEntry[] = [
     area: 'marketing',
     // `getByRole('heading', { name })` matches on a substring, so the accent
     // phrase after the comma is not required here — but the comma is, because
-    // F3 reworded the headline and this table is what noticed.
-    h1: 'One flat price,',
+    // F3 reworded the headline and this table is what noticed. It noticed
+    // again at D160, when the v1.2 ladder made "one flat price, a month at a
+    // time" untrue: the free teaser and the one-off report are neither flat
+    // nor monthly.
+    h1: 'Four steps,',
   },
   {
     path: '/trust',
