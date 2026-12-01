@@ -176,7 +176,8 @@ docs/                Specs, plan, designs, decisions, progress
   statement of the gate was a paragraph inside
   `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md`. A governance rule that
   survives only in a document nobody reads before editing `scan.ts` is not a
-  governance rule.
+  governance rule. **PR #42 merged on 1 December 2026**, so `docs/DECISIONS.md`
+  now carries D134 itself and this bullet is no longer the only copy.
 - **Pull requests:** keep each under ~400 lines where practical. Merge your own when green, within the five exceptions in non-negotiable 11.
 - **Every end of day** (D114): post a short demo note in `docs/PROGRESS.md` — **what a user can now do**, with screenshots — then stop for Vlad's ten-minute review before continuing.
 - **Manage your own context** (D114): write the handoff at every milestone rather than trusting auto-compact to keep the right half.
