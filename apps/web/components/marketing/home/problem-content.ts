@@ -54,7 +54,7 @@ export const PROBLEM_CARDS: readonly ProblemCard[] = [
     title: '“I was still being charged after I cancelled.”',
     body: 'Credits that expire, pricing by the source minute, and files that left with the account.',
     answer:
-      'One flat price, cancel in one click, no credits anywhere, and you can export every file — including after you leave.',
+      'One flat price, cancel in one click, no prepaid credits to burn down, and you can export every file — including after you leave.',
   },
   {
     id: 'treadmill',
@@ -142,7 +142,8 @@ export const CONTRAST_ROWS: readonly ContrastRow[] = [
   {
     category: 'How you are billed',
     before: 'Credits by the source minute, charges after cancelling, files tied to the account.',
-    mirrorline: 'One flat price, cancel in one click, every file exportable and yours to keep.',
+    mirrorline:
+      'One flat price, cancel in one click, no prepaid credits, every file exportable and yours to keep.',
     problems: ['P3'],
   },
   {

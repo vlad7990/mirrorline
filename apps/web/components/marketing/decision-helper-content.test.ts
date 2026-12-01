@@ -51,7 +51,7 @@ describe('recommend', () => {
     const result = recommend({ footage: 'regular', cadence: 'daily', control: 'approve' })
 
     expect(result.isUs).toBe(true)
-    expect(result.planId).toBe('growth')
+    expect(result.planId).toBe('pilot')
   })
 
   it('names a plan that exists whenever it names one at all', () => {
@@ -95,8 +95,8 @@ describe('recommend', () => {
         'freelancer-control',
         'diy',
         'freelancer-volume',
-        'creator',
-        'growth',
+        'report',
+        'pilot',
       ]),
     )
   })

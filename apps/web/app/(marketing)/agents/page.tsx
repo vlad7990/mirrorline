@@ -285,7 +285,7 @@ export default function AgentsPage() {
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <ComingSoonLabel>Coming soon</ComingSoonLabel>
           <p className="m-0 max-w-[68ch] text-meta text-text-muted">
-            The learning loop that re-plans your week on its own, the self-serve Studio, LinkedIn
+            The learning loop that re-plans your week on its own, self-serve sign-up, LinkedIn
             publishing and the mobile app. Today the Performance Analyst writes the plan and a
             person puts it into effect with you.
           </p>

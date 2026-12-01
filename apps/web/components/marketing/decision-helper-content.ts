@@ -136,20 +136,20 @@ export function recommend(answers: DecisionAnswers): Recommendation {
 
   if (answers.cadence === 'weekly') {
     return {
-      id: 'creator',
-      title: 'Creator, if you want it off your plate.',
-      body: 'You have the footage and you want a steady few a week without doing the cutting. That is the smallest plan we actually sell. It is still worth asking whether an editor you already trust would do it for less.',
+      id: 'report',
+      title: 'Start with the report.',
+      body: 'You have the footage and you want a steady few a week without doing the cutting. The cheapest way to find out whether we are any good at that is the report: three formats found in your niche, each with a brief you could film this week. You keep the briefs either way.',
       isUs: true,
-      planId: 'creator',
+      planId: 'report',
     }
   }
 
   return {
-    id: 'growth',
+    id: 'pilot',
     title: 'This is what we are for.',
-    body: 'Daily posting on more than one platform, from footage you already have, with you approving rather than editing. That is the job the studio was built to do — and the pilot is two weeks, so you can find out cheaply.',
+    body: 'A daily cadence on more than one platform, from footage you already have, with you approving rather than editing. That is the job the studio was built to do — and the pilot is two weeks, so you can find out cheaply before committing to a month.',
     isUs: true,
-    planId: 'growth',
+    planId: 'pilot',
   }
 }
 

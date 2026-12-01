@@ -87,45 +87,66 @@ describe('our own figure', () => {
     }
   })
 
-  test('skips the plan nobody can buy', () => {
-    // Studio is a waitlist. A per-post price for it would be a number about
-    // something that does not happen.
-    const studio = PRICING_TIERS.find((tier) => tier.id === 'studio')
-    expect(studio, 'the Studio tier has gone').toBeDefined()
-    expect(studio ? perPostUsd(studio) : 0).toBeNull()
-    expect(perPostLadder().some((entry) => entry.name === 'Studio')).toBe(false)
+  test('skips every rung with no volume to divide', () => {
+    // Under the v1.2 ladder (D160) the pilot is the only rung with a video
+    // count: the teaser is free, the report is research rather than video, and
+    // the retainer's cadence is agreed per client. A per-video price for any of
+    // those would be a number about something nobody has agreed.
+    for (const tier of PRICING_TIERS) {
+      if (tier.id === 'pilot') continue
+      expect(perPostUsd(tier), tier.name).toBeNull()
+      expect(perPostLadder().some((entry) => entry.name === tier.name), tier.name).toBe(false)
+    }
   })
 
   test('the ladder runs cheapest first and the label matches its ends', () => {
     const ladder = perPostLadder()
-    expect(ladder.length).toBeGreaterThan(2)
+
+    // One rung has a figure today, so the label is the singular form rather
+    // than a range. The sort is still asserted, because adding a second priced
+    // rung must not need this test rewritten to stay honest.
+    expect(ladder.length).toBeGreaterThanOrEqual(1)
 
     const sorted = [...ladder].sort((a, b) => a.usd - b.usd)
     expect(ladder).toEqual(sorted)
-    expect(ourRangeLabel()).toBe(`$${sorted[0]?.usd} to $${sorted[sorted.length - 1]?.usd} a post`)
+
+    const cheapest = sorted[0]
+    const dearest = sorted[sorted.length - 1]
+    expect(ourRangeLabel()).toBe(
+      cheapest?.usd === dearest?.usd
+        ? `$${cheapest?.usd} a post`
+        : `$${cheapest?.usd} to $${dearest?.usd} a post`,
+    )
   })
 
-  test('the note names the plan its figure belongs to', () => {
-    const suggested = PRICING_TIERS.find((tier) => tier.isSuggested)
-    expect(suggested, 'no plan is marked as suggested').toBeDefined()
-    if (!suggested) return
+  test('the note names the rung its figure belongs to', () => {
+    // It reads the rung off the arithmetic rather than off `isSuggested`
+    // (D160): the suggested rung is the report, which has no videos to divide.
+    const priced = PRICING_TIERS.find((tier) => perPostUsd(tier) !== null)
+    expect(priced, 'no rung has a per-video figure').toBeDefined()
+    if (!priced) return
 
     const note = ourRowNote()
-    expect(note).toContain(suggested.name)
-    expect(note).toContain(`$${perPostUsd(suggested)}`)
+    expect(note).toContain(priced.name)
+    expect(note).toContain(`$${perPostUsd(priced)}`)
   })
 
-  test('admits the pilot is dearer per post rather than hiding it', () => {
+  test('admits the pilot is the dearest per video rather than hiding it', () => {
+    // There is no second priced rung left to undercut it, so the honest
+    // version of the old claim is that the pilot is the dearest *and why* —
+    // twelve videos is a small number to divide by.
     const pilot = PRICING_TIERS.find((tier) => tier.id === 'pilot')
-    const growth = PRICING_TIERS.find((tier) => tier.isSuggested)
-    expect(pilot && growth, 'the pilot or the suggested plan has gone').toBeTruthy()
-    if (!pilot || !growth) return
+    expect(pilot, 'the pilot has gone').toBeDefined()
+    if (!pilot) return
 
     const pilotPost = perPostUsd(pilot)
-    const growthPost = perPostUsd(growth)
     expect(pilotPost).not.toBeNull()
-    expect(growthPost).not.toBeNull()
-    expect(pilotPost ?? 0).toBeGreaterThan(growthPost ?? 0)
-    expect(ourRowNote().toLowerCase()).toContain('pilot')
+
+    const ladder = perPostLadder()
+    expect(Math.max(...ladder.map((entry) => entry.usd))).toBe(pilotPost)
+
+    const note = ourRowNote().toLowerCase()
+    expect(note).toContain('pilot')
+    expect(note).toContain('dearest')
   })
 })
