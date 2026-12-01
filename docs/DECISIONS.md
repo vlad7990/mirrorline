@@ -10869,3 +10869,143 @@ known cost rather than an architectural hole.
 
 A green suite here proves the gate *can* pass a complete brief. It proves
 nothing about whether the live agent writes one.
+
+## D163 — the guarantee is decided at delivery, on one frozen snapshot both surfaces share
+
+1 December 2026. D162 is allocated to the script-agent change on PR #70, which
+is eval-gated and merges separately; SCAN's range is D161–D169.
+
+### Why there is a snapshot at all
+
+Master §8 wants the report on screen and the same report as a PDF. The obvious
+implementation hands each surface the stored row and lets each decide what to
+show — and that is the bug before it is written. **Two renderers reading one
+row will eventually disagree about whether a brief qualifies, and the one that
+disagrees generously is the one that ships a report we cannot stand behind.**
+
+So `buildReportSnapshot` builds it once, validates it once, deep-freezes it,
+and hands it to both. A surface cannot reach a brief that did not go through
+there.
+
+The freeze is deep rather than shallow on purpose. A shallow freeze protects
+the top-level object and leaves every brief and every evidence row writable,
+and the PDF renderer is exactly the kind of code that normalises a date or
+truncates a title in place. Then the screen and the PDF differ through an
+object both of them read, and no test catches it because both see the mutation.
+
+### Why the guarantee moved to delivery time
+
+Two reasons, and the first is mechanical rather than philosophical.
+
+**The handoff identity needs the report id.** §7.1's handoff is what VIDEO uses
+to build a manifest after approval, so it must name a specific report and
+revision. `writeFirstVideos` runs *before* `writeReport` creates the row, and
+there is no scan-scoped id in scope either — so at write time there is nothing
+true to put in it. A random identifier would be an identity referencing
+nothing, which is worse than a null. `validation` follows it, because the
+completeness verdict is computed from the components *including* the handoff.
+
+**And the guarantee is a promise about a delivered report** (master §9.1).
+Deciding it at delivery means the verdict reflects the rules in force when the
+client reads the report, not whichever version of the gate happened to be
+deployed the day the scan ran. A report written last week is judged by this
+week's gate, which is the only version we could defend to anyone.
+
+### The completeness verdict is not circular, and here is how
+
+`validation` is one of the eleven components and it *contains* a completeness
+verdict. Asking `briefCompleteness` whether a brief is complete, in order to
+fill in the verdict it will then read, is a loop.
+
+Broken by measuring the other ten: an idea carrying its handoff is
+complete-but-for-validation when `validation` is the only thing absent.
+Attaching the record then makes it complete, and the verdict inside it
+describes the ten it was computed from.
+
+### Four verdicts, one new real producer, one honest gap
+
+- **completeness** — computed here, as above.
+- **originality** — already on the idea; `screenIdeas` only ever stores a
+  passing one.
+- **fact** — **re-verified at delivery**, which is a new producer rather than
+  an assumption. A stored idea passed the fact check once, but "it passed when
+  it was written" is a different claim from "it is grounded in the profile this
+  client has now". A client who corrected their price list must not keep a
+  brief citing the old one.
+- **brand** — **`not-checked`, and there is no producer.** This is the named
+  remaining blocker for gate E-02.
+
+### Why there is no brand check, which is a decision rather than an omission
+
+The obvious deterministic implementation looks for an avoid-list term in the
+brief's text. It gets the semantics wrong in a way that matters: a force-free
+trainer's avoid-list contains "prong collars", and a myth-busting video *about*
+prong collars is exactly the content they should be making. A substring match
+cannot tell "use a prong collar" from "never use a prong collar", so it would
+refuse good briefs while looking rigorous.
+
+**Writing a weak checker to make the gate pass would be worse than having
+none.** So there is none, the gate refuses every brief with
+`brand-check-not-run`, and `ReportSnapshotInput.brandCheck` is the seam a real
+one plugs into. Only an actual checker may supply it — a caller passing
+`() => 'passed'` is claiming a check that never ran, which is the one thing
+`CheckVerdict` deliberately has no value for.
+
+`snapshot.test.ts` asserts both halves at once: the default path refuses with
+`brand-check-not-run` **and nothing else**, and a supplied checker makes the
+guarantee pass with three distinct formats. Either assertion alone would be
+misleading — the first would look like a broken gate, the second like a
+working product.
+
+### RD-10 is enforced on the snapshot, because that is what both surfaces share
+
+`synthetic-guard.ts` detects three things: the explicit `provenance:
+'synthetic'` marker, RFC-2606 reserved hosts (`example.com`, `*.example`,
+`localhost`) and the sample phrases `canned.ts` uses. A snapshot is publishable
+only when the guarantee passed, nothing synthetic is in it, **and** it is not
+the sample — three independent conditions, any one of which blocks both
+surfaces.
+
+The guard exists because we made our fixtures *more* realistic. Adding
+`provenance` and `observedAt` to `eval-fixtures.ts` correctly closed §9.1's
+observation-date gap, and created a hazard that did not exist before: **a
+derived date is indistinguishable from a real one once it is a string in a
+column.** `2026-09-14` reads the same whether a scan saw the post that day or
+`anchorPlusDays` computed it. So the defence has to be structural rather than
+"the dates look wrong".
+
+Two deliberate limits, both asserted as passing tests so they stay known:
+
+- **It does not flag an observation date on its own.** A date is not evidence
+  of anything by itself; `observedAt` is only ever read alongside `provenance`.
+- **It cannot catch a plausible invented URL.** Nothing about
+  `https://instagram.com/p/xyz` is structurally wrong. Grounding (D161) is what
+  refuses a reference we cannot match to a source we hold. Both gates are
+  needed and neither substitutes for the other — and a reader who believed this
+  one covered fabricated citations would skip the one that does.
+
+The guard is tested against `canned.ts`'s **actual** exported sample rather
+than an imitation. A detector tested only on fixtures written to be detected
+proves nothing about the artefact it exists to catch.
+
+### A limitation found while testing, not designed in
+
+The delivery-time fact re-check catches a changed **number** and not a changed
+**place name**: `factIsGrounded` is strict about every number asserted and uses
+token coverage for words, so a claim saying "Austin" still passes against a
+profile saying "Portland" — one swapped word in five clears the bar.
+
+That leniency is D133's, and it is correct there: naive containment refused
+three of a real client's own facts. But it means the re-check protects prices
+and counts rather than geography, and a client who moved city needs a rescan
+rather than a reread. Asserted as a passing test rather than left to be
+discovered.
+
+### Caller verification
+
+`buildReportSnapshot` is the **first production-shaped consumer of
+`checkGuarantee`** — before it, `from-briefs.ts` was imported by its own test
+and nothing else. But it is not yet wired to a route: **no screen and no PDF
+calls it in this change**, and that is recorded rather than implied. Gate E-02
+stays **NOT_RUN**, for two separate reasons now — no scan has been through a
+snapshot, and the brand check has no producer.
