@@ -17,12 +17,17 @@
  * ============================================================================
  *
  * `playwright.config.ts` pins `ANTHROPIC_API_KEY` empty for the server it
- * starts, so the brand check cannot run: `readReportView` supplies no seam,
- * the gate reports `brand-check-not-run`, and the guarantee section reads
- * "Needs review". **That is the assertion, not a limitation.** A keyless
- * environment where the guarantee said "passed" would be exactly the failure
- * D165 was written to prevent, and this is the only place it can be observed
- * end to end.
+ * starts, so the brand check cannot run: `readReportView` supplies no seam and
+ * the gate reports `brand-check-not-run`. **That is a property of the suite
+ * rather than a limitation** — a keyless environment in which a brief
+ * qualified would be exactly the failure D165 was written to prevent, and the
+ * snapshot's refusal is asserted directly in `read-report-view.test.ts`.
+ *
+ * What is asserted *here* about the guarantee is its **absence**. The promise
+ * is held until the commercial release is authorised, so the route renders that
+ * section as `commercially-held` and the refund clause must appear nowhere on
+ * the page. That is the half a unit test cannot observe: a unit test checks a
+ * component's state, and this checks the document a client would read.
  *
  * The seeded report therefore carries findings and no briefs: with no key
  * there are no briefs to write, and formats plus cadence plus an honest empty
@@ -147,10 +152,10 @@ test('a stored report renders as a document, and says what it does not claim', a
   }
 })
 
-test('with no API key the guarantee says needs review, never passed', async ({ browser }) => {
-  // The assertion that can be made nowhere else. The server under test has no
-  // `ANTHROPIC_API_KEY`, so the brand check cannot run, so the gate must
-  // refuse. A "passed" here would mean an unchecked brief had qualified.
+test('the refund promise is nowhere on the rendered report', async ({ browser }) => {
+  // The assertion that can be made nowhere else: not that the component is
+  // omitted — a unit test proves that — but that the sentence is absent from
+  // the document a client would read, print or forward.
   const config = supabaseConfig()
   test.skip(config === null, 'No Supabase keys in apps/web/.env.local')
   if (config === null) return
@@ -163,9 +168,24 @@ test('with no API key the guarantee says needs review, never passed', async ({ b
 
     await page.goto(`/app/report/${report.id}`)
 
-    await expect(page.getByRole('heading', { name: 'What this report promises' })).toBeVisible()
-    await expect(page.getByText('Needs review')).toBeVisible()
-    await expect(page.getByText(/0 of 3 distinct formats qualify/)).toBeVisible()
+    // The page did load — otherwise the absences below are vacuous.
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(report.niche)
+
+    await expect(
+      page.getByRole('heading', { name: 'What this report promises' }),
+    ).toHaveCount(0)
+
+    const body = (await page.textContent('body')) ?? ''
+
+    // The refund clause, in any wording. Checked against the whole body rather
+    // than a section, because the failure mode is a *new* surface printing it.
+    expect(body).not.toContain('refund your $79')
+    expect(body).not.toContain('$79')
+
+    // And the hold is not announced. `commercially-held` is excluded from the
+    // material omissions, so the client is told nothing about our release
+    // schedule — an absence that explained itself would be a roadmap.
+    expect(body).not.toContain('Not published yet.')
   } finally {
     await context.close()
   }

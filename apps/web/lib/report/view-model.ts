@@ -273,6 +273,36 @@ export interface ReportViewInput {
    * way for that hold to end.
    */
   readonly offerLadderReleased?: boolean
+  /**
+   * Whether the refund guarantee may be shown as an active promise.
+   *
+   * **Defaults to false, and that is the decision rather than a precaution.**
+   * The wording in `guarantee/gate.ts` is approved and the gate that enforces
+   * it runs on every report — but publishing the sentence is a separate act
+   * from enforcing it, and the public release of it is held (PR #60). A report
+   * that printed "or we will refund your $79" before refunds exist would be
+   * making a commercial promise nothing downstream can keep yet.
+   *
+   * It is the **same mechanism as `offerLadderReleased`** and deliberately so:
+   * one release flag per held commercial surface, both omitting with
+   * `commercially-held`, neither inventing a second kind of switch.
+   *
+   * Three things are unaffected by holding it, and each matters:
+   *
+   * - `GUARANTEE_TEXT` is untouched. The constant stays canonical, and nothing
+   *   downstream starts paraphrasing it because the section is absent.
+   * - **The gate still runs.** `snapshot.guarantee` is computed either way, so
+   *   `isPublishable` still fails closed on a report that would not qualify.
+   *   Holding the promise never relaxes the promise.
+   * - The omission is `commercially-held`, which `materialOmissions` excludes,
+   *   so a client is not told about our own release schedule.
+   *
+   * Pass `true` for local development, a labelled fixture demonstration,
+   * internal review, or an authorised preview — the surfaces the owner's
+   * directive permits. That is one argument at one call site, which is why no
+   * environment switch exists for it.
+   */
+  readonly guaranteeReleased?: boolean
 }
 
 export interface ReportView {
@@ -340,16 +370,21 @@ export function reportView(input: ReportViewInput): ReportView {
   const formatCardsComponent: Component<readonly FormatCardData[]> =
     cards.length === 0 ? omit('format-cards', 'nothing-found') : render('format-cards', cards)
 
-  const guarantee: Component<GuaranteeData> = render('guarantee', {
-    text: input.guaranteeText,
-    policyVersion: input.guaranteePolicyVersion,
-    passed: snapshot.guarantee.guaranteePassed,
-    qualifyingFormatCount: snapshot.guarantee.qualifyingFormatCount,
-    required: GUARANTEE_FORMATS_REQUIRED,
-    failures: snapshot.guarantee.briefs.flatMap((brief) =>
-      brief.failures.map((failure) => `${brief.briefId}: ${failure}`),
-    ),
-  })
+  // Held by default. The gate above still decided; this only decides whether
+  // the client is shown the promise it decided about.
+  const guarantee: Component<GuaranteeData> =
+    input.guaranteeReleased === true
+      ? render('guarantee', {
+          text: input.guaranteeText,
+          policyVersion: input.guaranteePolicyVersion,
+          passed: snapshot.guarantee.guaranteePassed,
+          qualifyingFormatCount: snapshot.guarantee.qualifyingFormatCount,
+          required: GUARANTEE_FORMATS_REQUIRED,
+          failures: snapshot.guarantee.briefs.flatMap((brief) =>
+            brief.failures.map((failure) => `${brief.briefId}: ${failure}`),
+          ),
+        })
+      : omit('guarantee', 'commercially-held')
 
   const firstVideos: Component<FirstVideosData> =
     snapshot.briefs.length === 0
