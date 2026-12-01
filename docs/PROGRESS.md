@@ -9367,3 +9367,90 @@ neither AI-GENERATION (D140–D149) nor VIDEO (D150–D159). `CLAUDE.md` now
 records D170–D189 as the live block with both spent blocks preserved. **D170 is
 taken** by the preview-ledger decision above; D171 is the lowest free number.
 No decision was renumbered and none was removed.
+
+## 1 December, night — the repair is off, PR #44 is the route
+
+You ruled out the ledger repair, and on better grounds than the proposal:
+marking `20261125183653` reverted while `video_assets`, `transcripts`,
+`renders`, their indexes, policies and `approve_render(...)` **remain applied**
+leaves the ledger disagreeing with the database in the other direction. That is
+a second drift with a tidier log. **Nothing was repaired, dropped, reset,
+relaxed or automated.** Recorded as **D171**; D170's diagnosis stands, D170's
+remedy is marked superseded.
+
+### Merging #44 needs no repair at all, and the arithmetic says so
+
+| | |
+|---|---|
+| Newest migration on `main` | `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the whole repo | **exactly two** — #44 and #79 |
+
+When #44 merges, `main`'s tree **equals preview's ledger exactly**, and #79 —
+updated from `main` — then holds everything preview holds plus its own one
+migration to push. That is precisely what `db push` requires. #79 unblocks with
+no repair, no flag, no exception, and **no third migration exists anywhere to
+re-block it.**
+
+### What integrating #44 actually costs — measured, not guessed
+
+`git merge-tree` against `origin/main`, touching no worktree: **three
+conflicts, one of them code.** `docs/DECISIONS.md` and `docs/PROGRESS.md` are
+append-at-the-end. The real one is `services/worker/src/index.ts`, where `main`
+added D135's graceful draining and #44 added `WORKER_KINDS`/`render-cuts`
+dispatch — **orthogonal, so the resolution is the union, not a choice.** No
+decision-number collision (#44 uses D150/D151; no `D15x` on `main`). The
+migration file itself does not conflict. 11 ahead, **93 behind**, checks green
+but six days stale.
+
+That is a conflict resolution and a gate re-run, **not substantial additional
+development** — so the smaller alternatives (a foundational migration-only PR,
+or isolated preview validation) are not proposed. Neither would proceed without
+your explicit approval anyway.
+
+Two things I flagged to VIDEO rather than decided: #44 adds
+`.github/workflows/migrate-preview.yml`, a **second** preview-migration
+mechanism that does not exist on `main` and overlaps `preview-schema`; and it
+adds `tus-js-client` plus a `licence-check` allowance for `combine-errors`,
+which non-negotiable 10 governs.
+
+**The coordination instruction is written:**
+[`docs/coordination/VIDEO_PR44_INTEGRATION.md`](coordination/VIDEO_PR44_INTEGRATION.md).
+It states plainly that #44 is not to be merged merely to unblock SCAN, that it
+merges only through Vlad's `migrate-production` label, and that SCAN has
+modified nothing VIDEO owns. One honest gap: there is no artefact in the tree
+named "Canonical Video Manifest" — the document #44's code cites is
+`docs/plan/V5_VIDEO_PIPELINE_PLAN.md §3.3` — so the instruction asks VIDEO to
+name it rather than assuming.
+
+### Shared-preview governance — the smallest reliable fix
+
+Assessed in D171. A **serialized migration queue does not fix it** (the problem
+is persistence after the job ends, not interleaving). **Dependency-aware
+integration helps only partly.** **Isolated per-PR databases fix it properly
+but need new infrastructure**, which you excluded.
+
+Recommended, and not implemented — you asked for a recommendation and the CI
+architecture is not being redesigned autonomously:
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, print which branch and PR owns it. Finding that `20261125183653`
+   was #44's took a hand sweep of every remote branch; it is a `git ls-tree`
+   across `git branch -r`. Purely additive, weakens nothing.
+2. **One migration-bearing PR open at a time**, recorded beside the
+   decision-range rule in `CLAUDE.md`. The repo has had two ever, so it costs
+   nothing and removes the lock by construction.
+
+### The CI trigger worry is closed — it was me, not the repo
+
+You asked me to investigate why PR events from this credential were not
+starting workflows. **They are.** My earlier claim was wrong and I have already
+corrected it: #83's push created `pull_request` run `46766338568` normally, and
+#83 then went green on all required checks and **merged at 23:08:01Z**. The
+33-minute gap was a transient delay in run creation on GitHub's side — no run
+of any kind was created repo-wide between 22:28:59Z and 23:02Z. Nothing was
+weakened, no check was forced, no permission expanded and no token created.
+
+The one durable lesson: a `workflow_dispatch` run's checks **never attach to a
+PR's rollup**, so dispatch is a diagnostic and not a route past a required
+check.
