@@ -136,11 +136,16 @@ export interface ReportSnapshotInput {
    * rigorous doing it.
    *
    * Writing a weak checker to make the gate pass would be worse than having
-   * none, so there is none, and the gate refuses every brief with
-   * `brand-check-not-run` until a real one exists. This parameter is where it
-   * plugs in. **Only an actual checker may supply it** — a caller passing
-   * `() => 'passed'` is claiming a check that never ran, which is the one
-   * thing `CheckVerdict` has no value for.
+   * none — so rather than a substring match, the real one reads meaning:
+   * `lib/compliance/brand-check.ts` (D165) classifies what a brief *does*
+   * about each prohibited term it mentions, and `brandCheckSeam` produces the
+   * function this parameter takes.
+   *
+   * **Omitted still means `not-checked`**, and that is the whole point of the
+   * seam: with no API key, with an empty brand profile, or for the sample,
+   * the gate refuses. **Only an actual checker may supply this** — a caller
+   * passing `() => 'passed'` is claiming a check that never ran, which is the
+   * one thing `CheckVerdict` has no value for.
    */
   readonly brandCheck?: (idea: VideoIdea) => CheckVerdict
   /**
