@@ -11009,3 +11009,113 @@ and nothing else. But it is not yet wired to a route: **no screen and no PDF
 calls it in this change**, and that is recorded rather than implied. Gate E-02
 stays **NOT_RUN**, for two separate reasons now — no scan has been through a
 snapshot, and the brand check has no producer.
+
+## D164 — five of the sample report's eleven components cannot be built, so they are omitted with a reason rather than filled with an estimate
+
+1 December 2026.
+
+### The conflict
+
+`MirrorLine Niche Scan — Sample Report.html` is the mandatory visual,
+structural and functional reference, and it carries its own build spec naming
+eleven components in order. Checked against what the pipeline actually
+produces, **five of them have no data behind them:**
+
+| Component | Needs | What we hold |
+|---|---|---|
+| Cover's **Opportunity Score (0–100)** | a scoring model | **nothing.** `opportunityScore` appears nowhere in the repo |
+| **Scan metrics** | top-quartile median views, posting-gap multiple | **nothing.** Both need account-level aggregates the scan never collects |
+| **Winner list** ×5 | 5 accounts with followers, average views, cadence | **nothing.** `TrendExample` describes a *post*; we do not enumerate accounts |
+| **Gap analysis** ×5 | the client's values against a benchmark | **nothing real.** The client side would come from `@mirrorline/mock` and `SAMPLE_NOW`; the benchmark side does not exist |
+| **First *ten*** briefs | 10 complete briefs | **three.** `IDEAS_KEPT = 3`, which is also exactly what the guarantee promises |
+
+The sample is a *designed* artefact. Its numbers were written to show what the
+page looks like full — which is the right way to design a page and the wrong
+way to decide what a scan measures.
+
+### What decided it
+
+**Master v1.2 §8.1, which is the controlling source on report scope and
+anticipates this exactly:** *"Retain the target report's order and design
+language, **omitting deferred sections instead of showing invented numbers or
+empty faux-analytics**… Report v1 is an actionable content plan, not a
+quantitative competitive audit."* Its own V1 component table lists **six**
+components, not eleven.
+
+So the sample governs **order and design language**; §8.1 governs **scope**.
+Where they disagree, the section is omitted and the omission is recorded. No
+spec was overridden — the higher one was applied, per CLAUDE.md's precedence
+rule.
+
+Non-negotiable 7 and RD-10 point the same way. A faked opportunity score is not
+a harmless placeholder: it is the most quotable number on the page, and the
+first thing a client would repeat to somebody else. A gap analysis built from
+mock client numbers against an invented benchmark is a fabricated result twice
+over, on the one page we would show a lawyer.
+
+### Omitted with a reason, not simply absent
+
+`view-model.ts` returns every one of the eleven, each either `rendered` with
+data or `omitted` with a typed reason:
+
+- `not-measured` — the product does not compute this at all.
+- `account-aggregates-absent` — the scan observes posts, not accounts.
+- `client-baseline-unavailable` — would need the client's own connected numbers.
+- `nothing-found` — real and deliberate: *this* scan found nothing here.
+- `commercially-held` — built but not released (the offer ladder, PR #56).
+
+Two reasons for typing it rather than shortening the list. A surface handed a
+short list cannot tell *"this scan found no posting patterns"* from *"this
+product does not measure cadence"*, and those deserve different words in front
+of a client. And an omission with a machine-readable reason is reviewable: when
+a scoring model does land, the compiler points at every place that assumed it
+was missing.
+
+The distinction between `account-aggregates-absent` and `nothing-found` is the
+one that matters most. The winner list is **not** "no winners found" — we never
+look. Reporting it as "none found" would be a false statement about the niche
+rather than a true one about the product.
+
+What a surface must never do is render an omitted component with a zero, a dash
+or a skeleton. `15 §8` already says it better than this entry could: *"It is
+not wrong empty. It is wrong full."*
+
+### What is built, from real data
+
+Cover (no score), scan **counts** (posts observed, sources consulted, plus the
+scan's own thin-evidence caveat when it set one), key findings with their
+`posts`/`guidance` basis and any brand risk, format cards with fit and the
+reason behind the fit, the guarantee **verbatim from the constant**, the briefs
+with their actual count, the posting-cadence findings, and the compliance
+disclosures from constants.
+
+Three smaller refusals inside those:
+
+- **Key findings are not padded to three.** Fewer than three comes back as
+  fewer than three; topping up from topics the scan did not treat as findings
+  would be inventing a finding.
+- **Beat timelines carry no timestamps.** The sample shows timestamped beats;
+  the scan stores beats as plain strings with no timings, so the card shows
+  strings. Asserted negatively in the tests.
+- **The offer ladder defaults to held.** The report must render completely
+  without it, because a report that silently priced itself from a held source
+  would be the worst possible way for that hold to end.
+
+### The guarantee and the disclosures come from constants
+
+Build note 4 of the sample's spec: the Chapter 9 wording and the authenticity
+copy are legal-sensitive and must be rendered from constants rather than
+editable text. `GUARANTEE_TEXT` already matches the sample's required sentence
+exactly, so the view passes it through untouched and the test compares against
+the exported constant rather than a copy typed into the test file.
+
+**The guarantee renders even when it did not pass.** The gate's verdict changes
+the words around it, never whether it appears — a report that hid its own
+guarantee on failing is the version we could not defend.
+
+### What this does not do
+
+It draws nothing. This is the layer both the screen and the PDF read, so that
+neither decides for itself what belongs on the page; the components themselves
+are the next change. **No route consumes it yet**, which is recorded here
+rather than implied.
