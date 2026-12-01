@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   EVAL_FIXTURES,
+  FIXTURE_OBSERVED_ANCHOR,
   FIXTURE_SOURCE_HOST,
   fixtureFor,
   supportingObservations,
@@ -197,5 +198,89 @@ describe('the fixtures are frozen data', () => {
       expect(Object.isFrozen(fixture.evidence)).toBe(true)
       expect(Object.isFrozen(fixture.profile)).toBe(true)
     }
+  })
+})
+
+/**
+ * The observation date, and the conditions it was approved under.
+ *
+ * §9.1's second pre-sale check is *observation date/source*. Until this field
+ * existed the frozen suite could not exercise it at all, and the only two ways
+ * to add one were to invent a plausible date per post — which is fabricating
+ * provenance — or to derive one and label it. These assertions hold the second
+ * option in place.
+ */
+describe('every observation date is synthetic, derived and deterministic', () => {
+  test('every source carries a date and says that date is synthetic', () => {
+    // The pair matters more than either half. A date without the label can be
+    // rendered as provenance; a label without a date leaves §9.1's check with
+    // nothing to read.
+    for (const fixture of EVAL_FIXTURES) {
+      for (const evidence of fixture.evidence) {
+        expect(evidence.provenance, evidence.evidenceId).toBe('synthetic')
+        expect(evidence.observedAt, evidence.evidenceId).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      }
+    }
+  })
+
+  test('no source is ever marked as actually observed', () => {
+    // Every fixture is synthetic, so an `observed` here would be a fixture
+    // claiming a real sighting. This is what stops a future case adding one.
+    const observed = EVAL_FIXTURES.flatMap((fixture) =>
+      fixture.evidence.filter((evidence) => evidence.provenance === 'observed'),
+    )
+
+    expect(observed).toEqual([])
+  })
+
+  test('the dates are derived from the ids, not chosen per row', () => {
+    // Spot-checked against written-out values rather than recomputed, because
+    // recomputing the formula here would only assert it equals itself.
+    const first = fixtureFor('R01')?.evidence
+
+    expect(first?.[0]?.observedAt).toBe(FIXTURE_OBSERVED_ANCHOR)
+    expect(first?.[0]?.observedAt).toBe('2026-09-01')
+    expect(first?.[1]?.observedAt).toBe('2026-09-02')
+    expect(fixtureFor('R02')?.evidence[0]?.observedAt).toBe('2026-09-08')
+  })
+
+  test('the two difficult cases continue the sequence after the ten', () => {
+    // D01 is the eleventh case and D02 the twelfth, a week apart.
+    expect(fixtureFor('D01')?.evidence[0]?.observedAt).toBe('2026-11-10')
+    expect(fixtureFor('D02')?.evidence[0]?.observedAt).toBe('2026-11-17')
+  })
+
+  test('no two sources within a case share a date', () => {
+    // Not cosmetic: a pre-sale check that counts dated observations must not
+    // be able to count one date twice.
+    for (const fixture of EVAL_FIXTURES) {
+      const dates = fixture.evidence.map((evidence) => evidence.observedAt)
+      expect(new Set(dates).size, fixture.caseId).toBe(dates.length)
+    }
+  })
+
+  test('no date is in the future, and none precedes the anchor', () => {
+    // The span was sized to land entirely in the past. An earlier draft
+    // anchored a month later and pushed D02 into December — a synthetic date
+    // for something that had not happened yet. This is what caught it.
+    const today = new Date().toISOString().slice(0, 10)
+
+    for (const fixture of EVAL_FIXTURES) {
+      for (const evidence of fixture.evidence) {
+        expect(evidence.observedAt >= FIXTURE_OBSERVED_ANCHOR, evidence.evidenceId).toBe(true)
+        expect(evidence.observedAt <= today, evidence.evidenceId).toBe(true)
+      }
+    }
+  })
+
+  test('reading the suite twice gives the same dates', () => {
+    // Determinism asserted rather than assumed. If a clock ever crept into
+    // the derivation, this is what would notice.
+    const read = () =>
+      EVAL_FIXTURES.flatMap((fixture) =>
+        fixture.evidence.map((evidence) => `${evidence.evidenceId}:${evidence.observedAt}`),
+      )
+
+    expect(read()).toEqual(read())
   })
 })

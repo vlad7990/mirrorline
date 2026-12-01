@@ -150,20 +150,31 @@ cap.
 
 ### 4a. Two gaps found on 30 November, and why neither was quietly fixed
 
-**The fixtures record no observation date.** `FixtureEvidence` carries
-`evidenceId`, `sourceRef`, `classification`, `formatDescription`, `relevance`
-and `limitations` — and no date. §4 above requires "source refs **and
-observation dates**" per case, and §9.1's second pre-sale check is
-*observation date/source*. So that check cannot be exercised against this
-suite at all: a runner would have to either skip it or invent a date.
+**~~The fixtures record no observation date.~~ CLOSED 30 November 2026** —
+approved by Vlad and implemented. `FixtureEvidence` now carries `observedAt`
+(ISO-8601 `YYYY-MM-DD`) and `provenance`, so §9.1's *observation date/source*
+check can be exercised against the suite.
 
-The obvious fix is to add the field. I have not, and the reason is the freeze.
-§9.2 requires the scenarios frozen *before* testing precisely so that a
-disappointing result cannot be answered by adjusting the inputs. Amending a
-frozen suite before it has ever run is a smaller version of the same move, and
-it should be Vlad's call rather than a commit. **It is a one-field change the
-moment he says so**, and the suite has never run, so nothing is invalidated by
-doing it now rather than later.
+It was held for approval rather than fixed quietly, because §9.2 freezes the
+scenarios *before* testing so a disappointing result cannot be answered by
+adjusting the inputs — and amending a frozen suite is a smaller version of
+that move. The suite had never run, so nothing was invalidated by adding it.
+
+Five integrity conditions came with the approval, and each is asserted:
+
+| Condition | How it is held |
+|---|---|
+| Synthetic fixtures explicitly identified | `provenance: 'synthetic'` is **required**, not optional; a test asserts no source is ever `'observed'` |
+| No fabricated historical dates | **Nobody authored a date.** The literals are written as `FixtureEvidenceDraft`, with no date field; `observedAt` is derived from `evidenceId` at construction |
+| Deterministic | Pure arithmetic on the id against a fixed anchor — no clock, no counter, no randomness. A test reads the suite twice and compares |
+| Not representable as live research | The `provenance` discriminator sits beside every date, so a renderer cannot show one without the other |
+| Real evidence keeps its genuine date | `EvidenceProvenance` has an `'observed'` member for exactly that, unused by fixtures |
+
+**Anchor `2026-09-01`, chosen so the whole span lands in the past.** Twelve
+cases seven days apart covers 79 days, ending 19 November 2026. An earlier
+draft anchored on 1 November and pushed D02 into **December** — a synthetic
+observation date for something that had not happened yet. A test now asserts
+no date is in the future, which is what caught it.
 
 **A fixture-mode runner would not test what it appears to.** The fixtures hold
 *inputs* — niche, profile, evidence — and no canned model output. A runner
