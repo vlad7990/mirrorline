@@ -662,6 +662,12 @@ export async function runNicheScan(request: ScanRequest): Promise<ScanOutcome> {
     profile,
     formats: parsed.findings.topFormats,
     examples: parsed.findings.examples,
+    // The citable set (D161). Rule 8 of `SCRIPT_SYSTEM` tells the agent to
+    // copy a brief's `sourceRef` from the lists it is given, and grounding
+    // drops anything it cannot match — so what is passed here decides what a
+    // brief is *able* to cite. Omitting the guides would not have been unsafe,
+    // only needlessly narrow.
+    sources: parsed.findings.sourcesUsed,
     client,
     supabase,
     env,

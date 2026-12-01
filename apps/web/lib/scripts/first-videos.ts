@@ -39,9 +39,16 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { APIConnectionError, APIError, RateLimitError } from '../agents/anthropic-client'
 import { checkAgentSpend, recordRun } from '../agents/ledger'
 import { NO_USAGE, type EnvLike, type Usage } from '../copilot/spend'
-import type { FormatFinding, TrendExample } from '../niche-scan/report'
+import type { FormatFinding, ReportSource, TrendExample } from '../niche-scan/report'
 import type { ComparisonCorpus } from '../originality/gate'
 import { profileBrief, profileFacts, type ClientProfile } from '../workspace/client-profile'
+
+import {
+  groundEvidence,
+  groundFactRefs,
+  restrictionsFor,
+  type HeldSource,
+} from './brief-grounding'
 import {
   outcomeLines,
   parseVideoIdeas,
@@ -107,7 +114,34 @@ const IDEAS_REQUESTED = 4
 
 const IDEAS_KEPT = 3
 
-const IDEA_SCHEMA = {
+/**
+ * The four §7.1 components the agent writes, and the three it never sees.
+ *
+ * Master §7.1 wants eleven components on a ready-to-film brief.
+ * `brief-fields.ts` gave all seven of the missing ones a field; this schema is
+ * where **four** of them start being asked for:
+ *
+ * - `objective` — what the video is for, and who it is for.
+ * - `evidence` — which of the observations below supports *this* format.
+ * - `creativeDirection` — length, pacing, captions, tone.
+ * - `clientFacts` — which approved profile facts the claims rest on, plus the
+ *   CTA.
+ *
+ * The other three are **deliberately absent from this schema**. `restrictions`
+ * is derived from the profile below — a model asked to restate a constraint it
+ * is simultaneously being constrained by will paraphrase it, and a paraphrased
+ * avoid-list is weaker than the client's own. `validation` is our verdicts; a
+ * brief does not grade itself. `handoff` is an identity that references the
+ * report row, which does not exist until after this runs, so it is minted at
+ * delivery time instead (D161).
+ *
+ * `evidence` is the one field here that can manufacture a lie, and nothing in
+ * this schema prevents it: a model will produce a plausible URL on request.
+ * `groundEvidence` is what refuses it, after the fact, against the sources we
+ * actually hold. The schema does not ask for `classification` at all, for the
+ * same reason — we read the class off our own record of the matched source.
+ */
+export const IDEA_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['ideas'],
@@ -117,7 +151,18 @@ const IDEA_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['title', 'formatName', 'hook', 'beats', 'footage', 'fact'],
+        required: [
+          'title',
+          'formatName',
+          'hook',
+          'beats',
+          'footage',
+          'fact',
+          'objective',
+          'evidence',
+          'creativeDirection',
+          'clientFacts',
+        ],
         properties: {
           title: { type: 'string' },
           formatName: { type: 'string' },
@@ -133,6 +178,46 @@ const IDEA_SCHEMA = {
           },
           footage: { type: 'array', items: { type: 'string' } },
           fact: { type: 'string' },
+          objective: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['goal', 'audience'],
+            properties: { goal: { type: 'string' }, audience: { type: 'string' } },
+          },
+          evidence: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['sourceRef', 'relevance'],
+              properties: {
+                sourceRef: { type: 'string' },
+                relevance: { type: 'string' },
+                limitations: { type: 'string' },
+              },
+            },
+          },
+          creativeDirection: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['targetSeconds', 'pacing', 'captionStyle', 'brandTone'],
+            properties: {
+              targetSeconds: { type: 'integer' },
+              pacing: { type: 'string' },
+              captionStyle: { type: 'string' },
+              brandTone: { type: 'string' },
+              bRoll: { type: 'string' },
+            },
+          },
+          clientFacts: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['factRefs', 'cta'],
+            properties: {
+              factRefs: { type: 'array', items: { type: 'string' } },
+              cta: { type: 'string' },
+            },
+          },
         },
       },
     },
@@ -149,7 +234,11 @@ Hard rules. These are not style preferences:
 3. Never suggest anything the client's "never recommend" list rules out, and never suggest a technique that contradicts their stated method. If a format only works with a method they do not use, build it a different way or skip it.
 4. Four beats, labelled Hook, Setup, Payoff and Call to action, in that order.
 5. The footage list is what the client has to point a camera at. Plain instructions, in their world, not film-school jargon.
-6. Write in their voice: a person who works this way, talking to the people they serve. No hype, no guarantees, no "secrets nobody tells you".`
+6. Write in their voice: a person who works this way, talking to the people they serve. No hype, no guarantees, no "secrets nobody tells you".
+7. "objective" says what this one video is for, in business terms, and who it is addressed to. Not "get views" — what it should make a viewer do, and which viewer.
+8. "evidence" is where each idea shows its working. Every entry's "sourceRef" MUST be copied exactly from the EXAMPLES or SOURCES given to you below. Never write a URL that is not in those lists, never guess one, and never reconstruct one from memory — a reference we cannot match to a source we hold is discarded, and an idea with none left is withheld from the report. "relevance" argues why that specific source supports this format for THIS client. "limitations" says what it does not establish; one honest line, or leave it out. If no source given to you supports an idea, return an empty list rather than filling it.
+9. "creativeDirection" is how it is cut: "targetSeconds" a whole number of seconds; "pacing", "captionStyle" and "brandTone" one short line each. "bRoll" only if an illustrative shot genuinely helps — leave it out otherwise, and never suggest footage the client does not own.
+10. "clientFacts" lists in "factRefs" the profile facts the idea's claims rest on, each in the words the profile uses, and gives the approved "cta". A claim with no fact behind it is the thing that gets an idea refused, so put the facts there rather than hoping.`
 
 export interface FirstVideosRequest {
   readonly workspaceId: string
@@ -157,6 +246,16 @@ export interface FirstVideosRequest {
   readonly profile: ClientProfile
   readonly formats: readonly FormatFinding[]
   readonly examples: readonly TrendExample[]
+  /**
+   * The published guidance the scan consulted, if any.
+   *
+   * Optional and defaulting to empty, because it is only citable context: a
+   * guide can never make a brief qualify (`evidence-guidance-only`), so a
+   * caller that omits it loses nothing the gate would have rewarded. It is
+   * here so the report can show the guidance a brief leaned on, and so the
+   * agent has somewhere legitimate to point when the niche is thin.
+   */
+  readonly sources?: readonly ReportSource[]
   readonly client: Anthropic
   readonly supabase: Parameters<typeof recordRun>[0]
   readonly env: EnvLike
@@ -267,10 +366,25 @@ function comparisonCorpora(
   ]
 }
 
-function userPrompt(
+/**
+ * Build the prompt, including **the sources the model is allowed to cite**.
+ *
+ * The example and source lists are new, and they are not decoration. Rule 8
+ * tells the agent to copy `sourceRef` exactly from the lists below — and
+ * before this existed the lists were not in the prompt at all, so the agent
+ * had two options: return no evidence, or invent a plausible URL. Asking for a
+ * citation without supplying the citable set is how a fabricated reference
+ * gets written in good faith.
+ *
+ * The URLs are grouped under headings the rule names verbatim (`EXAMPLES`,
+ * `SOURCES`), so the instruction and the data use the same words.
+ */
+export function userPrompt(
   niche: string,
   profile: ClientProfile,
   formats: readonly FormatFinding[],
+  examples: readonly TrendExample[],
+  sources: readonly ReportSource[],
 ): string {
   const recipes = formats
     .map(
@@ -279,6 +393,29 @@ function userPrompt(
     )
     .join('\n')
 
+  // Only the fields that help an argument about relevance. No view counts: a
+  // brief's evidence has to say why a pattern suits this client, and a number
+  // invites "it got 41,000 views" as the whole relevance line.
+  const exampleLines = examples
+    .map(
+      (example) =>
+        `- ${example.url}\n  ${example.platform} · format: ${example.formatName} · hook: ${example.hookType} · why: ${example.whyItWorks}`,
+    )
+    .join('\n')
+
+  const sourceLines = sources.map((source) => `- ${source.url}\n  ${source.title}`).join('\n')
+
+  const evidenceBlock = [
+    exampleLines.length > 0
+      ? `EXAMPLES — posts actually observed in this niche. These are the only post observations you may cite:\n${exampleLines}`
+      : 'EXAMPLES: none were found for this niche. Return an empty "evidence" list rather than citing anything.',
+    sourceLines.length > 0
+      ? `SOURCES — published guidance consulted. Citable, but it is an opinion rather than proof a format is working:\n${sourceLines}`
+      : null,
+  ]
+    .filter((block): block is string => block !== null)
+    .join('\n\n')
+
   return `The niche: ${niche}
 
 The client:
@@ -286,6 +423,8 @@ ${profileBrief(profile)}
 
 Formats working in this niche right now:
 ${recipes}
+
+${evidenceBlock}
 
 Write ${IDEAS_REQUESTED} video ideas this client could film this week, each built on one of those formats. Use a different format for each idea where you can.`
 }
@@ -300,6 +439,7 @@ Write ${IDEAS_REQUESTED} video ideas this client could film this week, each buil
  */
 export async function writeFirstVideos(request: FirstVideosRequest): Promise<FirstVideosOutcome> {
   const { workspaceId, niche, profile, formats, examples, client, supabase, env, now } = request
+  const sources = request.sources ?? []
 
   const facts = profileFacts(profile, niche)
   if (facts.length === 0) {
@@ -317,7 +457,7 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
 
   const firstTurn: Anthropic.MessageParam = {
     role: 'user',
-    content: userPrompt(niche, profile, usable),
+    content: userPrompt(niche, profile, usable, examples, sources),
   }
 
   let promptTokens: number
@@ -400,13 +540,72 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
     facts,
   })
 
-  const kept = screened.kept.slice(0, IDEAS_KEPT)
+  const screenedKept = screened.kept.slice(0, IDEAS_KEPT)
+
+  /*
+   * Ground what the model claimed, and derive what it was never asked (D161).
+   *
+   * This runs after screening rather than before, so an idea the originality
+   * or fact gate already refused is not grounded for nothing.
+   *
+   * **The evidence step is RD-10's enforcement point in the production path.**
+   * Rule 8 tells the agent to copy `sourceRef` from the lists in the prompt,
+   * and the prompt now contains them — but an instruction is a request, and
+   * this is the check. A reference we cannot match to a source we hold is
+   * dropped, never flagged: a flagged citation still renders as a citation,
+   * and the flag is one attribute a PDF template can lose.
+   *
+   * `validation` and `handoff` are deliberately left null here. The handoff is
+   * an identity that references the report row, which `writeReport` has not
+   * created yet, and `validation` includes a completeness verdict that depends
+   * on the handoff. Both are minted at delivery time, where the report id
+   * exists.
+   */
+  const held: readonly HeldSource[] = [
+    ...examples.map((example) => ({ url: example.url, kind: 'post' as const })),
+    ...sources.map((source) => ({ url: source.url, kind: source.kind })),
+  ]
+
+  const restrictions = restrictionsFor(profile)
+  const groundingLines: string[] = []
+
+  const kept = screenedKept.map((idea) => {
+    const evidence = idea.evidence === null ? null : groundEvidence(idea.evidence, held)
+    const clientFacts =
+      idea.clientFacts === null ? null : groundFactRefs(idea.clientFacts, facts)
+
+    if (evidence !== null && evidence.dropped.length > 0) {
+      // Named, not counted. An unmatched reference is the single most
+      // important thing to be able to read back out of a run log, because it
+      // is the shape a fabricated citation arrives in.
+      for (const ref of evidence.dropped) {
+        groundingLines.push(`"${idea.title}" cited a source we do not hold: ${ref.sourceRef}`)
+      }
+    }
+
+    if (clientFacts !== null && clientFacts.dropped.length > 0) {
+      for (const ref of clientFacts.dropped) {
+        groundingLines.push(`"${idea.title}" cited a fact not in the profile: ${ref}`)
+      }
+    }
+
+    return {
+      ...idea,
+      evidence: evidence === null ? null : evidence.kept,
+      clientFacts: clientFacts === null ? null : clientFacts.clientFacts,
+      restrictions,
+    }
+  })
 
   // Every idea's fate, not just a count of the refusals (D131). Logged, never
   // silent: a gate whose refusals are invisible is the predecessor project's
   // gate (§V3), and a log that says "3 refused" without saying which three is
   // only one step better than silence.
   for (const line of outcomeLines(drafted, screened, kept)) {
+    console.warn(`[first-videos] ${line}`)
+  }
+
+  for (const line of groundingLines) {
     console.warn(`[first-videos] ${line}`)
   }
 

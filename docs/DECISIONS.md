@@ -10869,3 +10869,80 @@ known cost rather than an architectural hole.
 
 A green suite here proves the gate *can* pass a complete brief. It proves
 nothing about whether the live agent writes one.
+
+## D162 — asking for a citation without supplying the citable set is how a fabrication gets written in good faith
+
+1 December 2026. The other half of D161, and it is eval-gated.
+
+### What this change does
+
+`first-videos.ts` now asks the script agent for the four model-written §7.1
+components — `objective`, `evidence`, `creativeDirection`, `clientFacts` — in
+`IDEA_SCHEMA`, with four new rules in `SCRIPT_SYSTEM` explaining each. The
+pipeline then grounds the evidence and the fact references, derives
+`restrictions` from the profile, and logs every reference it dropped by name.
+
+`scan.ts` passes `findings.sourcesUsed` through, so a brief can cite the
+guidance the scan consulted as well as the posts it observed.
+
+Both files are in D134's gated set, so **this cannot merge without an
+owner-run `pnpm eval:scan:dog`.**
+
+### The bug this found, which is the actual decision
+
+Rule 8 was written first: *"Every entry's `sourceRef` MUST be copied exactly
+from the EXAMPLES or SOURCES given to you below."* Then `userPrompt` was read,
+and **the prompt contained neither list.** It passed the niche, the profile and
+the format beats, and no URLs at all.
+
+An agent given that instruction has exactly two options: return an empty
+evidence list, or write a plausible URL. The second is a fabricated citation,
+produced in good faith by a model trying to comply. It would have passed every
+hermetic test we have, because nothing hermetic looks at the prompt, and it
+would have shown up in a live eval only as evidence that grounding discards —
+which reads as the grounder working rather than as the prompt being wrong.
+
+So the rule is now: **an instruction to cite must be accompanied by the
+citable set, in the same prompt, under the heading the instruction names.**
+`first-videos.test.ts` asserts both halves — that every supplied URL appears in
+the prompt, and that `SCRIPT_SYSTEM` and the prompt use the same words
+(`EXAMPLES`, `SOURCES`) so the rule cannot drift away from the data it points
+at.
+
+When there is nothing to cite the prompt says so in words — "none were found
+for this niche. Return an empty `evidence` list rather than citing anything" —
+rather than printing an empty heading. A heading with nothing under it reads as
+"cite from here" with nothing there, which is the state most likely to produce
+an invention.
+
+### Two things deliberately kept out of the prompt
+
+- **View counts.** The examples are listed with platform, format, hook type and
+  why-it-works, and **not** with views. A number invites "it got 41,000 views"
+  as the whole relevance line, and the gate is asking whether the pattern suits
+  *this* client.
+- **The evidence classification.** `IDEA_SCHEMA` does not ask for it. The class
+  is read off our own record of the matched source, in both directions, so a
+  model cannot promote an agency guide into `post_observation` — the one class
+  the gate counts toward a qualifying brief.
+
+### Where `validation` and `handoff` are minted, and why not here
+
+Neither is derived at write time, and that is forced rather than chosen: the
+handoff identity references the report row, and `writeReport` has not created
+it when `writeFirstVideos` runs. There is no scan-scoped id in scope either.
+Minting a random identifier would produce an identity that references nothing.
+
+So both are delivery-time facts, derived where the report id exists. That also
+puts the guarantee verdict at delivery, which is where master §9.1 attaches it,
+and gives both report surfaces — the screen and the PDF — one validated
+snapshot to render from instead of two chances to disagree.
+
+### What the eval has to show
+
+Beyond the existing bar, this change is only worth merging if the agent fills
+the four components with **grounded** content. The things to read off the run:
+how many evidence references survived grounding versus how many were dropped,
+and whether `briefCompleteness` reports anything other than `validation` and
+`handoff` as absent. A run where every reference is dropped is a failure of
+this change even if the scan itself passes 3/3.
