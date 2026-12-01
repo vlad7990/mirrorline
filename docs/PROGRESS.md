@@ -9068,3 +9068,65 @@ preview secrets → #79 → E-02. I will not run any of it unprompted.
 D167 (guarantee release control), D168 (validate once per revision + human
 review), D169 (the printed report) take the last three. **D160–D169 is now
 fully used.** The next decision needs a new range from you.
+
+## 1 December 2026, late evening — the preview secrets were the easy half
+
+### The secrets work. The project does not.
+
+You configured the three preview secrets at 21:19, 22:18 and 22:19 UTC, so
+PR #79's original CI run — started **15:09:46Z**, six hours earlier — had been
+judging credentials that did not exist yet. I reran run **46675772699** in full
+at 22:33 on the same head, `cd4cbe1`.
+
+**The credentials are correct and they point where you said.** The guard logged
+`Preview ref ends ...iynf, and is not the production ref`, the CLI named the
+project `mirrorline-preview`, `supabase link` finished, and the additive-only
+gate passed inside the job. Three independent confirmations of the target, none
+of which required reading a secret: `supabase/config.toml:17` declares
+`project_id = "qypakxvxnjmsvxmxiynf"`, the guard's own suffix check, and the
+CLI's own output.
+
+Then `supabase migration list --remote` failed:
+
+```
+IPv6 is not supported on your current network
+Run supabase link --project-ref *** to setup IPv4 connection.
+```
+
+GitHub runners are IPv4-only — Supabase names GitHub Actions in its own list of
+IPv4-only platforms — and `db.<ref>.supabase.co` is IPv6 unless the project has
+the **dedicated IPv4 add-on**. *Production schema check* succeeded on `main` at
+22:28:59Z, five minutes earlier, running the identical three steps against
+production. Same code, different project: **production has IPv4 reachability
+and `mirrorline-preview` does not.**
+
+`e2e` declares `needs: preview-schema`, so it skipped, and PR #79's two new
+browser tests have still never run. They were skipped, not passed, and I am not
+going to describe them as evidence.
+
+### Needs Vlad — one decision, two options
+
+| | Remedy | Cost | Fidelity |
+|---|---|---|---|
+| **A** (recommended) | Enable the IPv4 add-on on `qypakxvxnjmsvxmxiynf` | **$4/month**, not covered by the Spend Cap | preview then connects exactly as production does |
+| **B** | Route the `preview-schema` job through the Supavisor session pooler (IPv4 on every tier) via `--db-url` | $0 | preview would validate over a path production never uses |
+
+I did not choose. A is new recurring spend; B rewires how a database credential
+is assembled on every pull request and would build a URL containing the
+database password, which lands close enough to non-negotiable 11's secrets
+exception that it should be your call either way. Neither weakens a control —
+under both, the ref guard, additive gate, dry run, push and drift check all
+still run. **Nothing was bypassed to make a check go green.**
+
+Full diagnosis, with the rollback and RLS assessment:
+[`docs/evidence/preview/PR79_PREVIEW_SCHEMA.md`](evidence/preview/PR79_PREVIEW_SCHEMA.md).
+
+### Decision numbers — D170–D189 allocated to SCAN
+
+You allocated the block today. I verified it unused before writing it down:
+the highest number in use anywhere is D169, and no `D17x` or `D18x` token
+exists in `docs/`, in any source file, or in any of the seven worktrees —
+so it collides with neither AI-GENERATION (D140–D149) nor VIDEO (D150–D159).
+`CLAUDE.md` now records D170–D189 as the live block with both spent blocks
+preserved. **D170 is the lowest free number.** No decision was renumbered and
+none was removed.
