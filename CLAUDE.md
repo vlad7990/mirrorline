@@ -157,11 +157,34 @@ docs/                Specs, plan, designs, decisions, progress
   Rebuild from clean before calling a failure pre-existing, and treat "I have
   been running builds in this directory" as a confound to remove rather than
   background noise.
+- **The scan eval gates the scan** (D134, 24 November 2026). **Before merging
+  any change to the scan or the script agents, run `pnpm eval:scan` on preview
+  and put its summary in the pull request** — the success rate, and per case
+  the time, the searches and the cost. The files it covers are
+  `niche-scan/research.ts`, `write-leg.ts`, `notes.ts`, `scan.ts`, `report.ts`,
+  `scripts/first-videos.ts` and `scripts/fact-check.ts`. It costs about five
+  dollars a run and it exists because three live production scans produced one
+  report and no test said so — the hermetic suite cannot, because what broke
+  was the model's behaviour rather than our parser. `pnpm eval:scan:dog` runs
+  the reviewed dog-trainer profile three times, which is the bar for a change
+  to the legs themselves.
+
+  **Restored 30 November 2026.** This bullet was dropped when PR #48
+  restructured this file for ML-MASTER v1.2, which left the rule written
+  nowhere on `main`: D134 itself is on PR #42's unmerged branch, so
+  `docs/DECISIONS.md` here does not contain it either. The only surviving
+  statement of the gate was a paragraph inside
+  `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md`. A governance rule that
+  survives only in a document nobody reads before editing `scan.ts` is not a
+  governance rule.
 - **Pull requests:** keep each under ~400 lines where practical. Merge your own when green, within the five exceptions in non-negotiable 11.
 - **Every end of day** (D114): post a short demo note in `docs/PROGRESS.md` — **what a user can now do**, with screenshots — then stop for Vlad's ten-minute review before continuing.
 - **Manage your own context** (D114): write the handoff at every milestone rather than trusting auto-compact to keep the right half.
 - **Decision numbers are assigned by range, one range per session** (set 25 November 2026). Three sessions run in parallel on three worktrees and none can see the others' branches, so "read `docs/DECISIONS.md` and take the next number" picks a number somebody else has already taken. It did: the AI-GENERATION session wrote D137 while SCAN's PR #42 was already using it.
-  - **SCAN** (`lib/niche-scan`, the script agent): **D132–D139**
+  - **SCAN** (`lib/niche-scan`, the script agent): **D160–D169**. The original
+    D132–D139 block is **spent** — D132–D138 are on PR #42's branch and D139
+    is the architecture decision — and Vlad allocated the new block on
+    30 November. D160 is taken (the v1.2 offer ladder); D161–D169 are free.
   - **AI-GENERATION** (`lib/generation`, the generators): **D140–D149**
   - **VIDEO PIPELINE** (cutting, captions, render, storage): **D150–D159**
 
