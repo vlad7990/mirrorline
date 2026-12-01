@@ -11415,3 +11415,135 @@ what it searches for.
 PR #60's public release stays held. This grants no authorisation to publish the
 promise anywhere — it builds the switch and leaves it off. Turning it on is the
 owner's decision and is one of the four things to stop for.
+
+---
+
+## D168 — validate once per revision, render for ever; and a human review that cannot outlive what it reviewed
+
+**1 December 2026.** Two problems with one cause, so one decision.
+
+### The first problem: reading a report cost money
+
+`read-report-view.ts` ran the brand check inside the render, and said so in its
+own comment — *"one model call per brief, per render. That is the honest cost of
+a verdict bound to the brief revision rather than cached against a stale one."*
+The honesty was right and the cost was not. Three briefs and four page views is
+twelve paid calls and one actual question. Opening, refreshing, expanding a
+brief or printing all billed an assessment of text that had not changed.
+
+The same comment named the correct fix and warned against the wrong one:
+
+> If it becomes a problem the fix is to move the check into the scan job and
+> persist the verdict beside its brief — **not** to cache it here, where the
+> cache key would quietly have to decide what counts as the same brief, which
+> is the question the identity-keyed seam exists to answer properly.
+
+That warning is the reason this took a module rather than a `useMemo`.
+
+### The revision is a digest of what was sent, not a key invented beside it
+
+The assessor is sent exactly two things, so there are exactly two ways its
+answer can go stale, and each gets its own SHA-256 digest:
+
+| Digest | Over | Stale when |
+|---|---|---|
+| `briefRevision` | `briefAsText(idea)` | the brief's text changes |
+| `brandRevision` | `requirementsBrief(requirements)` | the client's method, boundaries or services change |
+
+Plus `policyVersion`: our own question changed. Three legs, kept separate on
+purpose — collapsing them into one hash of the prompt would be simpler and
+strictly worse, because a reviewer looking at a stale verdict needs to know
+*which* moved. "This brief was edited" and "you changed your stated method" are
+different sentences leading to different actions.
+
+Digesting the **prompt material** rather than the objects is what stops the
+binding being too tight: `handoff` is minted at delivery and the assessor never
+sees it, so adding one does not invalidate a sound assessment.
+
+### Only the paid half is stored
+
+A row holds the **assessment** — the model's reply — and nothing else.
+`objectiveViolations` and `brandVerdictFrom` are recomputed on every read. Two
+properties come free:
+
+- Tightening our own non-negotiables takes effect immediately, with no paid call
+  and no backfill.
+- A stored row cannot hold a verdict the current code disagrees with. There is
+  no second source of truth for what `passed` means.
+
+And `assessment jsonb **not null**`, so a failure is **unstorable**: a stored
+null would freeze a transient provider error into a permanent "not checked" and
+every later read would fail closed with nobody having decided to retry.
+
+### The containment is structural, not a comment
+
+`readReportView` is now **synchronous** and imports no provider. A function that
+cannot `await` cannot await a provider. `read-report-view.test.ts` asserts it by
+walking the real import graph — the instrument `copilot/server-only.test.ts`
+built — and asserts the validation runner *can* reach the chokepoint, so the
+absence means something rather than matching a typo in a path.
+
+A behavioural test ("it did not call the provider in this scenario") proves one
+path on one day. The graph assertion proves there is no path, including the one
+somebody adds next month.
+
+### The second problem: `needsHumanReview` had no consumer
+
+D165 computed the flag and nothing rendered it. The first supervised clients are
+reviewed by hand, so the supervision requirement was resting on a boolean no
+screen read — and a flag nobody reads is a flag that can be wrong without
+anybody noticing.
+
+Four states, kept apart because they are four different actions:
+`unvalidated` (nothing was ever paid for), `stale` (paid for, then something
+moved — and *what* moved is named), `needs-review` (checked, not passing, nobody
+has decided), `settled`.
+
+### Approval is revision-bound by the schema, not by diligence
+
+`brand_reviews` references `brand_validations` by its **whole revision key**
+through a composite foreign key. Two consequences, both structural:
+
+- A review of a brief nobody validated is **unrepresentable**. "A person
+  approved it" can never stand in for "the check ran" — D126's rule, in the
+  schema instead of in a reviewer's judgement.
+- Edit the brief, change the profile or bump the policy and the new revision has
+  no validation and therefore no review. **No stale approval survives a
+  change**, and nothing had to remember to invalidate it.
+
+`drafts_approved_passed` is the precedent: a rule that must hold from anywhere,
+including from us, belongs in a constraint.
+
+### What an approval deliberately does not do
+
+It does not produce a `passed` verdict and it does not touch the guarantee gate.
+No column in `brand_reviews` feeds `CheckVerdict`, `snapshot.guarantee` or
+`isPublishable`. A brief whose assessment is `uncertain` is still `uncertain`
+after a person accepts it; what the row records is that a person read it.
+
+That is the bypass the directive forbids and the one the predecessor project's
+gate died of, so `review-state.test.ts` asserts it directly: the same brief, with
+and without an approval, has the same verdict and the same failures.
+
+### Idempotency is the unique constraint, not application code
+
+`(report_id, brief_revision, brand_revision, policy_version)` is unique. A second
+validation of an unchanged brief is not an error to handle — it is a row that
+cannot exist. Two concurrent validations race to the same key and one loses at
+the database, which is the only layer where that race can be settled. Above it,
+`unvalidatedBriefs` makes the race rare rather than normal, and
+`checkAgentSpend` still refuses before any call is made. Remove any one and the
+other two hold.
+
+### What it costs to read a validated report now
+
+Nothing. Not a token, not a token count, not a ledger read —
+`brand-validation-run.test.ts` asserts all three on a second run. That is the
+test that would have failed before this change, every time, on every page view.
+
+### What this gives up, stated rather than discovered later
+
+A brief with no stored assessment renders as `not-checked`, so a report nobody
+has validated shows no brand verdict and is not publishable. That is correct —
+and it means the verdict now appears only after somebody presses a button that
+says what it costs. Before, it appeared by surprise and billed for it.

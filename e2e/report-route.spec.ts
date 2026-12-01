@@ -191,6 +191,83 @@ test('the refund promise is nowhere on the rendered report', async ({ browser })
   }
 })
 
+test('the review panel lists the brief, unchecked, and names the cost', async ({ browser }) => {
+  // D168's screen. The server under test has no `ANTHROPIC_API_KEY`, and the
+  // store starts empty, so the honest state of a seeded brief is "not checked"
+  // — which is exactly the state a reviewer has to be able to see and act on.
+  const config = supabaseConfig()
+  test.skip(config === null, 'No Supabase keys in apps/web/.env.local')
+  if (config === null) return
+
+  const { page, context, runId, userId } = await signedIn(browser, config)
+
+  try {
+    const report = await seedNicheReport(config, { userId, runId, withBrief: true })
+    if (report === null) return
+
+    await page.goto(`/app/report/${report.id}`)
+
+    const panel = page.getByRole('region', { name: 'What a person still has to read' })
+    await expect(panel).toBeVisible()
+
+    // The brief is listed, and listed as unchecked rather than as passed. A
+    // keyless environment showing a clean verdict is the failure the whole
+    // fail-closed design exists to prevent.
+    await expect(panel.getByText('The recall correction')).toBeVisible()
+    await expect(panel.getByText('Not checked')).toBeVisible()
+    await expect(panel.getByText(/has not been brand-checked yet/)).toBeVisible()
+
+    // The cost is on the page before the button, not after it.
+    await expect(panel.getByText(/Running the check costs money/)).toBeVisible()
+
+    // The client-facing document above it must not have inherited a verdict.
+    const body = (await page.textContent('body')) ?? ''
+    expect(body).not.toContain('refund your $79')
+
+    await page.screenshot({
+      fullPage: true,
+      path: path.join(SHOTS, 'report-review--1440--light.png'),
+    })
+
+    await page.setViewportSize({ width: 390, height: 1400 })
+    await page.screenshot({
+      fullPage: true,
+      path: path.join(SHOTS, 'report-review--390--light.png'),
+    })
+  } finally {
+    await context.close()
+  }
+})
+
+test('pressing the check with no key refuses, and spends nothing', async ({ browser }) => {
+  // The negative half, end to end: the paid path is reachable only by pressing
+  // the button, and pressing it in a keyless environment says so plainly rather
+  // than failing silently or pretending to have checked.
+  const config = supabaseConfig()
+  test.skip(config === null, 'No Supabase keys in apps/web/.env.local')
+  if (config === null) return
+
+  const { page, context, runId, userId } = await signedIn(browser, config)
+
+  try {
+    const report = await seedNicheReport(config, { userId, runId, withBrief: true })
+    if (report === null) return
+
+    await page.goto(`/app/report/${report.id}`)
+
+    const panel = page.getByRole('region', { name: 'What a person still has to read' })
+    await panel.getByRole('button', { name: /^Check/ }).click()
+
+    await expect(panel.getByText(/no API key in this environment/)).toBeVisible()
+
+    // Still unchecked afterwards. A refusal that left the brief looking checked
+    // would be the worst of both outcomes.
+    await expect(panel.getByText('Not checked')).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
 test('a report id this workspace may not see is a 404, not a permission error', async ({
   browser,
 }) => {

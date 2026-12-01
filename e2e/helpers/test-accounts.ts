@@ -1060,9 +1060,45 @@ export interface SeededNicheReport {
  * Everything is removed by the workspace cascade, the same way every other
  * seeded row in this file is.
  */
+/**
+ * One brief, in the shape `parseVideoIdea` accepts.
+ *
+ * Its required fields are `title`, `formatName`, `hook`, `fact` and **at least
+ * three beats** — fewer than three is "not a recipe, it is a sentence", so a
+ * shorter fixture would simply vanish from the report with nothing to explain
+ * why.
+ *
+ * The `fact` is one of the seeded profile's own services, so `factIsGrounded`
+ * accepts it and the brief is not refused for a reason unrelated to the test.
+ */
+const SEEDED_BRIEF = {
+  title: 'The recall correction',
+  formatName: 'The correction',
+  hook: 'Your dog ignores you at the park.',
+  beats: [
+    { label: 'Hook', text: 'Your dog ignores you at the park.' },
+    { label: 'Setup', text: 'Most owners repeat the cue, louder.' },
+    { label: 'Payoff', text: 'Reward the turn, not the arrival.' },
+    { label: 'Call to action', text: 'Try it on one walk this week.' },
+  ],
+  footage: ['Wide at the park, phone on a fence post'],
+  fact: 'Private reactive-dog sessions, $150 per session',
+} as const
+
 export async function seedNicheReport(
   config: SupabaseTestConfig,
-  options: { readonly userId: string; readonly runId: string },
+  options: {
+    readonly userId: string
+    readonly runId: string
+    /**
+     * Seed one brief, so the review panel has something to list.
+     *
+     * Defaults to false: with no briefs the report renders its formats and its
+     * cadence and omits the brief section, which is the state the document
+     * screenshots were taken in and is worth keeping stable.
+     */
+    readonly withBrief?: boolean
+  },
 ): Promise<SeededNicheReport | null> {
   const workspaceId = await findOwnedWorkspaceId(config, options.userId)
   if (workspaceId === null) return null
@@ -1133,7 +1169,7 @@ export async function seedNicheReport(
             kind: 'guide',
           },
         ],
-        first_videos: [],
+        first_videos: options.withBrief === true ? [SEEDED_BRIEF] : [],
       },
     ]),
   })
