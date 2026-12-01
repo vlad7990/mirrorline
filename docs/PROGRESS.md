@@ -9325,25 +9325,37 @@ with no Mirrorline project.
 migration workflow.** Either would have made the red check green by removing
 the thing that reports preview and the tree disagreeing.
 
-### Needs Vlad — PR #83 cannot collect its own checks
+### PR #83 took 23 minutes to get a CI run, and that was a red herring
 
-CI **never triggered** for `docs/preview-schema-ipv6`. `ci.yml` runs on
-`pull_request:` unfiltered and fires for every other branch, but #83 has only
-the two Vercel checks, so its required `verify`/`pipeline`/`e2e` never arrived
-and armed auto-merge cannot fire. No Actions run has been *created* repo-wide
-since 22:28:59Z, while a `workflow_dispatch` I fired at 23:02 started
-immediately — which is the behaviour `ci.yml`'s own comment documents:
-*"events triggered by the `GITHUB_TOKEN` … will not create a new workflow
-run."* My PR-open and push events are no longer starting runs; dispatch and
-rerun still do.
+For a while #83 had only its two Vercel checks: opened 22:42, pushed to, and no
+Actions run existed for `docs/preview-schema-ipv6` — while **no run had been
+created repo-wide since 22:28:59Z**. A `workflow_dispatch` I fired at 23:02 ran
+immediately, so Actions itself was alive.
 
-**A dispatch run does not help.** Run `46765853459` finished `changes` ✅
-`verify` ✅ `pipeline` ✅ `preview-schema` ❌ `e2e` skipped, and **its checks
-did not attach to #83's rollup at all** — the PR still shows only Vercel. Two
-things are needed: something that triggers CI as you (the *Update branch*
-button on #83, or close-and-reopen), and the ledger repair above, because
-`workflow_dispatch` has no base to diff, so `changes` falls back to "run
-everything" and hits the same drift even on a documentation-only branch.
+I guessed at `ci.yml`'s documented `GITHUB_TOKEN` rule — *"events triggered by
+the `GITHUB_TOKEN` … will not create a new workflow run"* — as the cause.
+**That guess was wrong, and is recorded here only because I had already written
+it down.** The very next push, at 23:05, created a `pull_request` run
+(`46766338568`) normally. Nothing is wrong with the trigger; those 33 minutes
+were a transient delay in run creation on GitHub's side. No change was made to
+`ci.yml`, and none was needed.
+
+Two things learned that *are* durable:
+
+- **A `workflow_dispatch` run cannot stand in for a PR's required checks.** Run
+  `46765853459` finished `changes` ✅ `verify` ✅ `pipeline` ✅
+  `preview-schema` ❌ `e2e` skipped, and **its checks never attached to #83's
+  rollup** — the PR still showed only Vercel. Dispatch is a diagnostic, not a
+  route past a required check.
+- **`workflow_dispatch` has no base to diff**, so `changes` falls back to
+  "running everything" and a documentation-only branch gets the full
+  `preview-schema` treatment — which is how that dispatch hit the same ledger
+  drift. On a real `pull_request` event the same branch is correctly classified
+  `code=false` and the job no-ops.
+
+#83 was also genuinely `CONFLICTING` for a while — `main` moved under it when
+#82 merged, and both touched `docs/PROGRESS.md`. Resolved by merging `main` in
+and keeping both sections in date order; #83 is now `MERGEABLE`.
 
 ### Decision numbers — D170–D189 allocated to SCAN
 
