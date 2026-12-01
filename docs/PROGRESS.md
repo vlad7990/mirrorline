@@ -8560,3 +8560,121 @@ EV-1's execution card, the verified preview reference
 spending projections and the interrupted-run cleanup procedure are all in
 `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` and survive this checkpoint
 unchanged.
+
+---
+
+# SCAN · EV-1 accepted, and the wall in front of the $79 report came down
+
+**1 December 2026.** D161, D163 and D164 landed; D162 is written and waits on
+an eval.
+
+## What a user can now do — nothing, and that is the honest answer
+
+**No screen changed today, so there are no screenshots.** Every change was
+below the surface, and a demo note that implied otherwise would be the kind of
+claim this file exists to prevent.
+
+What became *possible* is the thing worth recording:
+
+**Before today, the $79 report could not be delivered to anybody, ever.**
+`briefCompleteness` reported `isComplete: false` for every brief that had ever
+been produced — not because any brief was bad, but because seven of master
+§7.1's eleven components had no field on `VideoIdea` to live in. So
+`checkGuarantee` returned `brief-incomplete` for every brief and the gate
+failed closed on every report. Correct behaviour, and a wall.
+
+The wall is down. The gate now passes a complete brief, through the real
+adapter, with **nothing overridden** — the test that proves it used to force
+`isComplete: true` by hand and admitted as much in a comment.
+
+## EV-1 — accepted, with the one thing that needed checking
+
+Vlad ran `pnpm eval:scan:dog` on `6577237`: **3/3, 569s, $1.74**, `withheld=0`
+in all three runs. Every acceptance criterion fixed *before* the run was met.
+Recorded as **SCAN-E-011** — live preview evidence, not fixture, not
+production.
+
+One thing was not taken on trust. `6577237` was **41 commits behind `main`**,
+so integrating #42 moved the head off the evaluated commit. `main`'s changes
+inside D134's seven gated paths turned out to be **purely additive** — six new
+files, 2408 insertions, **zero deletions and zero modifications** — and none of
+the seven gated runtime files was touched. The behaviour EV-1 measured is
+byte-identical after the merge, so the evidence still describes what merged.
+
+Gate **E-01**'s limitation is lifted for the bounds the run actually exercised,
+and left standing for the three it could not reach (`not-an-object`,
+`nothing-substantive`, duplicate-claim).
+
+## Merged
+
+| | |
+|---|---|
+| **#42** | the two-leg scan, the fact-check fix, the stall watchdog (D132–D138) — unblocked by EV-1 |
+| **#69** | the seven missing §7.1 brief components, and the three that must never be asked of a model (D161) |
+| **#71** | one frozen snapshot both report surfaces share, and RD-10 enforced on it (D163) |
+| **#72** | the sample report's eleven components mapped onto what a scan can prove (D164) — armed, awaiting CI |
+
+## The five engineering gates
+
+Run on every head before it was pushed. Final: `lint` clean · `typecheck` Done
+(4 packages) · **`test` 1896 passed / 98 files** · `build` passed ·
+`licence-check` 443 packages allowed, GSAP scope clean.
+
+Test baseline, reconciled rather than asserted: **1,575 / 86** →
+#42 **+147 / +7** → 1,722 / 93 → #69 **+82 / +2** → 1,804 / 95 →
+#71 **+59 / +2** → 1,863 / 97 → #72 **+33 / +1** → **1,896 / 98**. No prior
+coverage was dropped; the four test files whose `VideoIdea` builders needed the
+new fields were given them as `null`, so every earlier assertion still
+describes an incomplete brief and still holds.
+
+## Two findings that were bugs, not features
+
+**The script agent was being asked to cite sources it could not see.**
+`SCRIPT_SYSTEM` rule 8 says copy every `sourceRef` from "the EXAMPLES or
+SOURCES given to you below" — and `userPrompt` contained neither list. An agent
+given that has two options: return no evidence, or write a plausible URL. The
+second is a fabricated citation produced in good faith, it would pass every
+hermetic test we have, and in a live eval it would look like *grounding
+working* rather than the prompt being wrong. Fixed on #70, with a test
+asserting the instruction and the data use the same words.
+
+**Five of the sample report's eleven components have no data behind them.**
+Opportunity score; scan metrics' top-quartile median and posting-gap multiple;
+the five-account winner list; the gap analysis; and `FirstTen`'s ten briefs
+against our three. Building them means inventing a score, a quartile, five
+accounts and a client baseline — and the client side of the gap analysis would
+have come from `@mirrorline/mock`. Master §8.1 already decided it: omit
+deferred sections rather than show invented numbers. D164.
+
+## Held, and why
+
+- **#56** (price ladder) and **#60** (published guarantee) — commercial
+  readiness. Untouched. The report renders completely without the ladder, on
+  purpose.
+- **#70** (the script agent writes the four components) — **D134 eval.** Draft,
+  auto-merge deliberately not armed.
+
+## Outstanding, in the order they unblock
+
+1. **The eval on #70.** The exact command, scope, cost projection and
+   acceptance criteria are in the PR. Three criteria are specific to that
+   change, chiefly: *a run where every evidence reference is dropped is a
+   failure of #70 even if the scan passes 3/3.*
+2. **A brand check, or a decision not to have one.** `brand` is `not-checked`,
+   so the gate refuses every brief with `brand-check-not-run` and **the
+   guarantee cannot pass in production**. A deterministic avoid-list match was
+   considered and rejected: it cannot tell "use a prong collar" from "never use
+   a prong collar", so it would refuse exactly the content a force-free trainer
+   should be making. `brandCheck` is the seam. This is a product decision.
+3. **The report components and the PDF**, both from the view model. Not gated.
+   The *complete-report* screenshots depend on (1), because until the agent
+   fills the four components there is nothing to render in those sections.
+
+## Gate E-02, honestly
+
+Still **NOT_RUN**, and the reason changed. The schema blocker is gone.
+`buildReportSnapshot` is the first production-shaped consumer of
+`checkGuarantee` — before it, `from-briefs.ts` was imported by its own test and
+nothing else. But **no route calls the snapshot**, so no scan has been through
+it end to end, and the brand check has no producer. Two distinct blockers,
+neither of them the schema.
