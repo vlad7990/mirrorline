@@ -9130,3 +9130,75 @@ so it collides with neither AI-GENERATION (D140–D149) nor VIDEO (D150–D159).
 `CLAUDE.md` now records D170–D189 as the live block with both spent blocks
 preserved. **D170 is the lowest free number.** No decision was renumbered and
 none was removed.
+
+## 1 December, later — the IPv4 add-on worked, and PR #44 is sitting on preview
+
+### Your $4 did what it promised
+
+`db.qypakxvxnjmsvxmxiynf.supabase.co` now answers with an **A record
+(`100.29.255.91`) and no AAAA**, and `supabase migration list --remote`
+succeeded against preview for the first time — a full table, printed in the
+log. Link, the additive gate, and the list all pass.
+
+**One correction I owe you.** I told you production had IPv4 and preview did
+not. The production half was wrong: `db.uvwedufzjldfahlqtisk.supabase.co` has
+**no A record at all**, and *Production schema check* still connects for real
+(full table, names `mirrorline-production`, and it is not passing vacuously —
+I checked the gate variable is `true` and that the drift script exits 1 on
+empty input). So production reaches its database by some other IPv4-capable
+route, most likely the pooler. The preview diagnosis was right and the add-on
+fixed it; but it may not have been strictly *necessary*, and preview and
+production now connect by different routes rather than the same one. Keeping or
+dropping the $4 is yours to decide with that in hand.
+
+### The second failure is PR #44, not #79
+
+`db push --dry-run` then refused:
+
+```
+Remote migration versions not found in local migrations directory.
+  supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653_video_pipeline.sql` lives on **one** branch:
+`feat/video-v5-slice-1` — **PR #44**, open since 25 November, currently
+conflicting against `main`. Its CI applied it to preview. I confirmed that
+against preview directly, status codes only: `video_assets`, `transcripts`,
+`renders` → **200**; `brand_validations`, `brand_reviews` → **404**.
+
+So `preview-schema` pushes every PR's migrations into **one shared** database,
+and `db push` refuses while the remote ledger holds a version the tree lacks.
+The first PR whose migration lands in preview blocks every other open PR until
+it merges. #44 has held that spot for six days; #79 inherited it as a red check
+that looks like its own fault. Written up as **D170**.
+
+### Needs Vlad — two commands, preview only
+
+```bash
+supabase link --project-ref qypakxvxnjmsvxmxiynf
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Names preview explicitly; production never addressed. `--status reverted`
+deletes **no** table, column or row — one ledger row, and the three video
+tables stay. Safe to leave them because #44's migration is idempotent
+throughout (`if not exists`, `create or replace function`,
+`drop policy if exists`), so when #44 is rebased its own run re-applies it
+cleanly and the row comes back. Then rerun #79's checks.
+
+I cannot run it: the preview access token and DB password are GitHub secrets
+only, and the Supabase CLI logged in on this machine is a different account
+with no Mirrorline project.
+
+**I did not relax the drift check, and I did not add an auto-repair step to the
+migration workflow.** Either would have made the red check green by removing
+the thing that reports preview and the tree disagreeing.
+
+### Also: PR #83 is stuck, and not on its merits
+
+CI **never triggered** for `docs/preview-schema-ipv6`. `ci.yml` runs on
+`pull_request:` unfiltered and fires for every other branch — #82's docs branch
+got a run minutes earlier — but #83 has only the two Vercel checks. Its
+required `verify`/`pipeline`/`e2e` never arrived, so armed auto-merge cannot
+fire. This commit should re-trigger it; if it does not, that is a CI defect
+worth its own look rather than something to force past.

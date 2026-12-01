@@ -173,11 +173,152 @@ includes `brand-validation.test.ts`, `brand-validation-run.test.ts`,
 proof, which remains outstanding, and the RLS policies above have **not** been
 exercised against a real database on this head.
 
+---
+
+# Part two — the add-on worked, and uncovered a second, unrelated failure
+
+Added later the same evening, after Vlad chose remedy A and enabled the IPv4
+add-on on `qypakxvxnjmsvxmxiynf`.
+
+## Correction to Part one
+
+Part one said *"production has IPv4 reachability and `mirrorline-preview` does
+not."* **The production half of that was wrong.**
+
+```
+dig +short A    db.uvwedufzjldfahlqtisk.supabase.co   →  (nothing)
+dig +short AAAA db.uvwedufzjldfahlqtisk.supabase.co   →  2600:1f10:4d85:4405:0:88df:7b64:c084
+```
+
+Production has **no A record**, yet *Production schema check* genuinely
+connects: its log prints a complete migration table and names
+`mirrorline-production`. It is not passing vacuously either — the gate variable
+`PRODUCTION_MIGRATIONS_ENABLED` is `true`, and `scripts/migration-drift.mjs`
+exits 1 on empty input, which was verified by running it with empty stdin. So
+production reaches its database from an IPv4-only runner by **some route other
+than a dedicated IPv4 address** — the Supavisor pooler being the obvious
+candidate.
+
+What Part one got right is the part that mattered: preview's *direct* endpoint
+was IPv6-only, and that is what blocked it.
+
+```
+dig +short A    db.qypakxvxnjmsvxmxiynf.supabase.co   →  100.29.255.91
+dig +short AAAA db.qypakxvxnjmsvxmxiynf.supabase.co   →  (nothing)
+```
+
+The add-on is live and did exactly what it promises — the AAAA record is gone,
+an A record is there, and `supabase migration list --remote` succeeded against
+preview for the first time.
+
+**But the add-on may not have been strictly necessary.** Preview and production
+now reach their databases by *different* routes, which is less alike than
+before rather than more. Whether the $4/month stays is Vlad's call with that
+correction in hand; nothing here depends on it either way now that it is on.
+
+## What the IPv4 add-on fixed
+
+Run **46675772699** rerun, job **143061841850**, head `cd4cbe1` unchanged:
+
+| Step | Before | After |
+|---|---|---|
+| `supabase link` | ✅ | ✅ |
+| additive-only gate | ✅ | ✅ |
+| `supabase migration list --remote` | ❌ `IPv6 is not supported` | ✅ **full table printed** |
+| `supabase db push --remote --dry-run` | never reached | ❌ **new failure, below** |
+
+## The second failure — real drift, from another open pull request
+
+```
+DRY RUN: migrations will *not* be pushed to the database.
+Remote migration versions not found in local migrations directory.
+
+  supabase migration repair --status reverted 20261125183653 --remote
+```
+
+The migration list shows it plainly — one remote-only row, and our own
+migration unapplied:
+
+```
+ Local            | Remote           | Time (UTC)
+ ` `              | `20261125183653` | `2026-11-25 18:36:53`
+ `20261201150000` | ` `              | `2026-12-01 15:00:00`
+```
+
+`20261125183653` exists in exactly one place in this repository:
+`origin/feat/video-v5-slice-1` → `supabase/migrations/20261125183653_video_pipeline.sql`
+— **PR #44**, the VIDEO PIPELINE slice, open since 25 November and currently
+`CONFLICTING` against `main`.
+
+Verified directly against preview with the service-role key, status codes only,
+no row data read:
+
+| Table | Preview | Means |
+|---|---|---|
+| `video_assets` | **HTTP 200** | PR #44's migration **was applied** to preview |
+| `transcripts` | **HTTP 200** | ″ |
+| `renders` | **HTTP 200** | ″ |
+| `brand_validations` | **HTTP 404** | PR #79's migration has **never** been applied |
+| `brand_reviews` | **HTTP 404** | ″ |
+| `niche_reports` | **HTTP 200** | pre-existing, for contrast |
+
+### Why this is structural, not a one-off
+
+`preview-schema` runs `db push --remote --yes` on **every** pull request
+against **one** preview database. `db push` refuses while the remote ledger
+holds a version the tree lacks — correctly, because that is real drift. So the
+first pull request whose migration reaches preview **blocks every other open
+pull request** until it merges. PR #44 has held that position since
+25 November; #79 inherited the symptom as an unrelated-looking red check.
+
+Full reasoning, and the decision taken, in **D170**.
+
 ## Status
 
-**BLOCKED**, pending the owner's choice of remedy A or B.
+**BLOCKED** on a preview ledger repair that only Vlad can run.
 
-Still outstanding, and honestly outstanding:
+### What Vlad runs — preview only, two commands
+
+```bash
+supabase link --project-ref qypakxvxnjmsvxmxiynf
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+- It names the **preview** ref explicitly. Production is never addressed.
+- `--status reverted` **deletes no table, column or row.** It removes one row
+  from preview's migration ledger. The three video tables stay exactly where
+  they are.
+- It is safe to leave those tables because **PR #44's migration is
+  idempotent** — `if not exists` on all three tables and all five indexes,
+  `create or replace function`, `drop policy if exists` before each
+  `create policy`. When #44 is rebased, its own `preview-schema` re-applies it
+  without error and the ledger row returns.
+- Then rerun PR #79's checks. Nothing else needs to change.
+
+**Claude cannot run it:** the preview access token and database password exist
+only as GitHub Actions secrets, and the locally authenticated Supabase CLI is
+signed into a different account with no Mirrorline project in it.
+
+### What was explicitly *not* done
+
+- No `migrate-production` label; no auto-merge on #79.
+- **The drift check was not relaxed.** Dropping it, or passing a flag that
+  tolerates remote-only versions, would have turned this red check green by
+  deleting the only mechanism that reports preview and the tree disagreeing.
+- **No automatic repair step was added to the migration workflow.** A step that
+  deletes ledger rows whenever they are inconvenient is the same hole wearing a
+  friendlier face.
+- Production credentials, production configuration and the migration workflow
+  are untouched.
+
+---
+
+## Status of Part one's question
+
+Resolved: remedy **A** was chosen by Vlad and is in effect.
+
+Where each acceptance item stands after the IPv4 add-on — superseded by the
+table at the very end of this file, kept here as the Part-one snapshot:
 
 - preview database connection — ❌ failed (IPv6)
 - preview migration execution — ❌ never ran
@@ -188,3 +329,26 @@ Still outstanding, and honestly outstanding:
 PR #79 carries a migration, so it is not auto-mergeable in any case: it merges
 only by Vlad adding `migrate-production`, and that label checks the head's
 checks are green. It cannot be applied while `preview-schema` is red.
+
+---
+
+# Acceptance evidence — every item, as it actually stands
+
+Head `cd4cbe1797550937ef5fa4cb983dbc6ca69b86c1`, run **46675772699**,
+`preview-schema` job **143061841850**.
+
+| # | Asked for | Status | Evidence |
+|---|---|---|---|
+| 1 | IPv4 connectivity and resolution for preview | ✅ **verified** | `dig A` → `100.29.255.91`; `dig AAAA` → empty. The add-on swapped the record as documented |
+| 2 | Rerun #79's required checks on the existing secrets | ✅ **done** | run `46675772699` rerun in full; secrets unchanged, none read |
+| 3 | Migration targets `mirrorline-preview` exclusively | ✅ **verified 4 ways** | `config.toml:17` = `qypakxvxnjmsvxmxiynf`; guard logged `ends ...iynf, and is not the production ref`; CLI printed `Target: project mirrorline-preview`; the ref-equality guard would have aborted otherwise |
+| 4 | Execute the authorised preview migration workflow | ✅ **executed** | unmodified `preview-schema`; reached link → list → dry-run |
+| 5 | Migration execution, schema validation, drift checks | ❌ **blocked** | `db push --dry-run` refused: remote holds `20261125183653`, absent from the tree. `brand_validations`/`brand_reviews` → **404** on preview |
+| 6 | The two previously skipped browser tests | ❌ **still skipped** | `e2e` declares `needs: preview-schema`; skipped again. **Not passed** |
+| 7 | Live workspace isolation, RLS, revision-bound validation | ❌ **not live-verified** | the tables do not exist on preview yet. Static/unit evidence only — see the Part-one table |
+| 8 | Repeated reads / PDF generation buy no extra validation | ❌ **not live-verified** | the protecting `unique (report_id, brief_revision, brand_revision, policy_version)` is real in the migration source but **unapplied** on preview |
+| 9 | Migration acceptance evidence + rollback assessment | ✅ **provided** | Part one's rollback/recovery section and RLS table; additive-only gate passed in `verify` **and** in `preview-schema` |
+| 10 | PR #83 merged, D170–D189 registered | ⚠️ **partly** | the allocation is registered in `CLAUDE.md`; **#83 has not merged** — CI never triggered for its branch, so its required checks never arrived and auto-merge cannot fire |
+
+Items 5–8 share **one** cause and **one** fix: the ledger repair above. None of
+them was marked green by relaxing anything.

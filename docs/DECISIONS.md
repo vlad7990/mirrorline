@@ -11494,3 +11494,105 @@ the first time anybody changed one. **No new dependency.**
 `docs/screens-built/report.pdf` — 215 kB, generated from a seeded preview
 report through the route — and `report-print--cover.png`. Both regenerate on
 every chromium e2e run.
+
+## D170 — the shared preview database is one mutable ledger, so an unmerged pull request's migration blocks every other pull request
+
+**1 December 2026.** Decided while validating PR #79 on preview after Vlad
+enabled the IPv4 add-on.
+
+### What happened
+
+The IPv4 add-on worked. `db.qypakxvxnjmsvxmxiynf.supabase.co` now resolves to
+an **A record and no AAAA**, `supabase link` finished, and
+`supabase migration list --remote` printed a full table for the first time.
+`preview-schema` still failed, on something else entirely:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Preview's `supabase_migrations.schema_migrations` ledger holds
+**`20261125183653`**, which exists in exactly one place in this repository:
+`origin/feat/video-v5-slice-1` — **PR #44**, the VIDEO PIPELINE slice, still
+open and currently `CONFLICTING` against `main`.
+
+Confirmed directly against preview with the service-role key, status codes
+only:
+
+| Table | Preview | Means |
+|---|---|---|
+| `video_assets`, `transcripts`, `renders` | **200** | PR #44's migration **was applied** to preview |
+| `brand_validations`, `brand_reviews` | **404** | PR #79's migration has **never** been applied |
+
+### Why this is structural rather than a mishap
+
+`preview-schema` runs `supabase db push --remote --yes` on **every** pull
+request, against **one** preview database. `db push` refuses to run when the
+remote ledger holds a version the local tree lacks — correctly, because that
+is real drift. So the first pull request whose migration reaches preview
+**blocks every other open pull request's `db push`** until it merges into
+`main`. PR #44 has been open since 25 November. Every migration-carrying pull
+request opened since then has been standing behind it, and the symptom arrived
+as an unrelated-looking red check on #79.
+
+This is D111's lesson again, one level up: `.next`, `node_modules` and the
+preview database all survive a `git checkout`, and the preview database also
+survives a *branch* — it is shared mutable state that no pull request owns.
+
+### The decision
+
+1. **Repair the ledger, do not widen the gate.** The remedy is
+   `supabase migration repair --status reverted 20261125183653 --remote`
+   against **preview only**. That removes the ledger row and leaves the three
+   video tables in place, which is safe here *because PR #44's migration is
+   idempotent* — `if not exists` on all three tables and all five indexes,
+   `create or replace function`, and `drop policy if exists` before each
+   `create policy`. When #44 is rebased and its own `preview-schema` runs, the
+   push re-applies it without error and the ledger row returns.
+2. **`--status reverted` is not `db reset`, and neither is a licence to drop
+   anything.** No table, column or row is deleted by the repair. Nothing in
+   production is touched; the repair names the preview ref explicitly.
+3. **The gate is not relaxed.** It would have been easy to make this green by
+   dropping the drift check or passing a flag that tolerates remote-only
+   versions. That would delete the only mechanism that tells us preview and the
+   tree disagree, which is the one thing `preview-schema` exists to say.
+4. **Claude does not run the repair.** The preview access token and database
+   password exist only as GitHub Actions secrets; the locally authenticated
+   Supabase CLI is signed into a different account with no Mirrorline project.
+   Vlad runs it, or dispatches it. Adding an automatic repair step to the
+   migration workflow is explicitly **rejected**: a step that silently deletes
+   ledger rows whenever they are inconvenient is the same hole as item 3 with a
+   friendlier face.
+5. **A database per pull request is the real fix, and it is deferred.**
+   Supabase branching would give each pull request its own schema and remove
+   the shared ledger entirely. That is a change to how every pull request is
+   validated and it is not being made inside a validation run. Recorded here so
+   the next person hitting this finds the reason rather than the symptom.
+
+### Correction to what was written earlier today
+
+The first write-up of this failure said *"production has IPv4 reachability and
+`mirrorline-preview` does not."* **That was wrong about production.**
+`db.uvwedufzjldfahlqtisk.supabase.co` resolves to an **AAAA record only** — no
+A record — and yet *Production schema check* genuinely connects and prints a
+full migration table naming `mirrorline-production`. So production reaches its
+database from an IPv4-only runner by some route other than a dedicated IPv4
+address, the Supavisor pooler being the obvious candidate.
+
+Two consequences worth stating rather than burying:
+
+- The diagnosis that mattered was still right — preview's direct endpoint was
+  IPv6-only and the add-on fixed it, which the DNS change and the first
+  successful `migration list` both prove.
+- But **the add-on may not have been strictly necessary**, if whatever route
+  production uses could have been made to work for preview. Preview and
+  production now reach their databases by *different* routes, which is less
+  alike than before, not more. Whether to keep the $4/month is Vlad's call with
+  that correction in hand.
+
+### Evidence
+
+Run **46675772699**, job **143061841850**, head
+`cd4cbe1797550937ef5fa4cb983dbc6ca69b86c1`. Full write-up in
+`docs/evidence/preview/PR79_PREVIEW_SCHEMA.md`.
