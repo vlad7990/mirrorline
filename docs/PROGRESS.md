@@ -9068,3 +9068,174 @@ preview secrets → #79 → E-02. I will not run any of it unprompted.
 D167 (guarantee release control), D168 (validate once per revision + human
 review), D169 (the printed report) take the last three. **D160–D169 is now
 fully used.** The next decision needs a new range from you.
+
+---
+
+## SCAN context checkpoint — 1 December 2026, end of session
+
+Written at the owner's request before a context transition. Nothing below
+started new work.
+
+### Verified state
+
+| | |
+|---|---|
+| `main` | **`e0f1aa6`** (merge of #80) |
+| Working tree | **clean** — 0 modified, 0 stashes, no merge/rebase/cherry-pick in progress |
+| Worktrees | 7, all clean: `mirrorline` (main), `-brief` `554bab3`, `-gen` `a25ba69`, `-guarantee` `0f6cf02`, `-handoff` `111a40e`, `-qual` `fa2c2d2`, `-video` `6aac84f` |
+
+### Merged this session — preserved on `main`
+
+- **#78 · D167** — the guarantee is enforced on every report and promised on
+  none. `guaranteeReleased` defaults false, omits as `commercially-held`, the
+  same mechanism as the offer ladder. The constant is untouched, the gate still
+  runs, the omission is not disclosed. Three layers of visibility test,
+  including a sweep of every file under `app/(marketing)` and `app/(auth)`.
+- **#80 · D169** — the printed report. Two defects: every `<details>` printed
+  collapsed (losing each brief's shot list, creative direction, restrictions
+  and evidence links) and the PDF opened on screen markup because D122's ink
+  cover was wired to a different component. Plus a third found only by reading
+  the output: the screen cover's metadata repeated under the printed cover.
+  Evidence: `docs/screens-built/report.pdf` and `report-print--cover.png`,
+  regenerated on every chromium e2e run.
+- **#81** — the afternoon note.
+
+A regression I introduced and CI caught: `PrintCover` duplicated the trading
+name in the DOM, tripping a neighbouring spec's strict-mode locator. Fixed with
+`filter({ visible: true })`, **not** `.first()` — the print cover is first in
+DOM order, so `.first()` would have asserted the hidden element and gone green
+while proving nothing.
+
+### ⚠ PR #79 — the migration PR, and the thing the next session must know first
+
+**The owner has configured all three Supabase preview repository secrets.**
+Confirmed present by name and timestamp, values never read:
+
+| Secret | Added |
+|---|---|
+| `SUPABASE_PREVIEW_PROJECT_REF` | 2026-12-01T21:19:32Z |
+| `SUPABASE_PREVIEW_ACCESS_TOKEN` | 2026-12-01T22:18:12Z |
+| `SUPABASE_PREVIEW_DB_PASSWORD` | 2026-12-01T22:19:59Z |
+
+**Their functionality is unverified, and #79's CI result is stale.** That run
+(`46675772699`) was created at **15:09:46Z** — roughly six hours *before* the
+first secret existed. So its red `preview-schema` and skipped `e2e` describe
+the old world and prove nothing about the new one.
+
+The consequence matters: the `migrate-production` label reads the **current**
+check state, so labelling #79 today would be refused on a stale failure. A
+fresh run has to happen first. **This session did not trigger one, because the
+directive said not to rerun CI.**
+
+Current #79 checks, all from the stale run: `verify` ✅ · `pipeline` ✅ ·
+`changes` ✅ · `Vercel` ✅ · `preview-schema` ❌ · `e2e` skipped. Auto-merge is
+**not** armed and must not be.
+
+#### What #79 still has to satisfy
+
+1. A **fresh** CI run with `verify`, `pipeline` and `e2e` green.
+2. `preview-schema` applying `20261201150000_brand_validations.sql` to preview
+   for the first time. **The migration has never been executed anywhere** — no
+   Docker and no local Postgres on this machine, so it is verified by reading
+   only. The structural risk was checked: the composite foreign key references
+   exactly the four columns of `brand_validations_one_per_revision`, in the
+   same order, which is what Postgres requires. `migration-safety` reports it
+   additive.
+3. Its **two new browser tests have never run**, for the same reason:
+   - `the review panel lists the brief, unchecked, and names the cost` — the
+     panel renders as a `region`, the seeded brief shows **Not checked**, the
+     cost sentence appears *before* the button, and the client-facing document
+     above still contains no refund clause.
+   - `pressing the check with no key refuses, and spends nothing` — the
+     refusal names the missing key and the brief is **still** unchecked
+     afterwards.
+   Locators were verified statically: `Card` forwards `as="section"` and
+   `aria-labelledby`, so the `region` role is real, and `StatusChip` renders
+   its children.
+4. It merges by the owner's **`migrate-production` label and by nothing else**
+   — never the Merge button, never auto-merge, never `gh pr merge`.
+
+### EV-4 on PR #70 — unchanged and still awaiting the owner's run
+
+Card: `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` on `feat/brief-agent-fields`.
+
+| | |
+|---|---|
+| Worktree | `~/Developer/mirrorline/mirrorline-brief` |
+| Branch / HEAD | `feat/brief-agent-fields` / **`554bab3`** (last code-changing commit `edae637`; the two after it are documentation) |
+| `.env.local` | **absent** — must be symlinked from the main worktree, and the command must refuse rather than overwrite |
+| Preview project | `qypakxvxnjmsvxmxiynf`, never `uvwedufzjldfahlqtisk` |
+| Command | `pnpm eval:scan:dog` (3 × dog-trainers) |
+| Expected / ceiling / cap | ~$1.75 · $6 arithmetic · **$8, enforced by the owner watching, not by the harness** |
+
+**Seven acceptance criteria. All must hold; any one failing is a failed run.**
+
+1. **3 of 3** repeats produce a report.
+2. Reports accepted, not rejected for `placeholder-text` or
+   `nothing-substantive` (`withheld=0`).
+3. **The four §7.1 components are actually written** — `briefs: 3/3 complete`,
+   no `missing:` line.
+4. **≥ 1 evidence reference survives grounding, per case.**
+5. **≥ 1 profile fact survives grounding, per case.**
+6. **No invented URL reaches the report** — read every `[first-videos] …
+   dropped` warning even on a pass.
+7. Existing quality and originality checks still hold.
+
+**A run passing 1, 2 and 7 but failing 3, 4 or 5 is a failed run** — the scan
+works and the brief is hollow, which is the exact case the card exists to
+catch. A `complete` status does not override it. **Do not rerun a failure
+automatically**; diagnose first, and the rerun is a fresh spend decision.
+
+### Governance preserved
+
+- **D134** — the scan eval gates the scan. Before merging any change to
+  `niche-scan/research.ts`, `write-leg.ts`, `notes.ts`, `scan.ts`, `report.ts`,
+  `scripts/first-videos.ts` or `scripts/fact-check.ts`, run `pnpm eval:scan` on
+  preview and put its summary in the PR. ~$5 a run.
+  `pnpm eval:scan:dog` ×3 is the bar for a change to the legs themselves.
+- **D114** — own green PRs may be auto-merged, with five exceptions reserved
+  for the owner: **migrations, payments, auth, account deletion, secrets**.
+  Never push to `main`. Never force-push `main`; `--force-with-lease` only, and
+  only on one's own branch.
+- **D130** — a PR carrying a migration merges by the label and by nothing else.
+
+### Commercial holds — unchanged, untouched
+
+- **#56** — the four-rung priced ladder. Held on commercial readiness. The
+  report renders completely without it (`commercially-held`, not disclosed).
+- **#60** — the published guarantee. Held. D167 built the switch and left it
+  **off**; turning it on is the owner's decision.
+
+No public commercial release, no live purchasing, no refunds, no production
+payment operations.
+
+### Gate E-02 — NOT_RUN, and what is still owed
+
+Both original blockers are gone — the snapshot has a caller, the brand check
+has a producer and (in #79) a persisted store — and the review interface
+exists. It stays **NOT_RUN** because no scan has been through the whole path
+live. Marking it passed because #74, #75 and #79 merged would be the error the
+directive names.
+
+Its integrated run must demonstrate, in one pass: live evidence-backed
+research · complete filming briefs · valid evidence references · contextual
+brand validation · applicable human review · guarantee eligibility · immutable
+snapshot creation · customer-facing report rendering · professional PDF
+generation.
+
+**Order it unblocks in:** EV-4 → #70 merged → a fresh green CI on #79 → the
+`migrate-production` label on #79 → E-02. Rough cost when it runs: one live
+scan (~$2 at the per-request cap) plus one brand check per brief at
+`BRAND_MAX_REQUEST_USD` $0.05. The owner-run card will be written once #70 and
+#79 are on `main` — writing it now would name a SHA that does not exist yet.
+
+### Decision numbers — SCAN's range is exhausted
+
+**D160–D169 is fully spent.** D167, D168 and D169 took the last three.
+**The next decision requires a new range from the owner.** Do not borrow from
+AI-GENERATION (D140–D149) or VIDEO (D150–D159); a borrowed number is the same
+collision with more confidence.
+
+### Other workstreams' open PRs, for awareness only
+
+#44 and #46 (VIDEO), #47 (AI-GENERATION). Not this session's, not touched.
