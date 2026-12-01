@@ -11341,3 +11341,77 @@ string. 1,988 tests across 104 files; the route is in the build as
 report row and that spec is the next change. Gate-green is not the same as
 seen, and `CLAUDE.md`'s verify-every-screen rule is unsatisfied until it is.
 Stated here rather than left for a reviewer to assume.
+
+---
+
+## D167 — the guarantee is enforced on every report and promised on none, until the commercial release is authorised
+
+**1 December 2026.** The studio report rendered the approved guarantee sentence
+unconditionally. The gate behind it — master §9.1, `guarantee/gate.ts` — is
+correct and is untouched by this decision. What was missing is a **release
+control**: the offer ladder has had one since D164 (`offerLadderReleased` →
+`commercially-held`), and the guarantee had none.
+
+### What was actually exposed, measured rather than assumed
+
+Less than the directive feared, and worth writing down precisely so the next
+reader does not re-derive it:
+
+- The report route is **not publicly reachable**. `/app/*` sits behind the
+  middleware matcher, `getOwnedWorkspace()`'s owner-membership check, and RLS
+  on `niche_reports`.
+- The public `/niche-scan/sample` page renders **no guarantee at all**. Its
+  figures are invented and labelled; the promise is not among them.
+- `GUARANTEE_TEXT` was imported by exactly three non-test modules: the gate
+  that defines it, the view model, and the report renderer.
+
+So the exposure closed here is an **unguarded commercial promise shown to
+signed-in account holders**, not a public leak. Saying otherwise would overstate
+the fix.
+
+### The decision
+
+`guaranteeReleased` on `ReportViewInput`, defaulting to **false**, omitting the
+section with the existing `commercially-held` reason. One flag per held
+commercial surface, both using the same mechanism. The alternatives were worse:
+
+- **An environment switch** would be a second release-control architecture, and
+  the directive rules that out. A boolean at a call site is readable by whoever
+  opens that file; an env var is readable by whoever remembers it exists.
+- **A single "commercial" flag** covering both the ladder and the guarantee
+  would make the next release decision all-or-nothing. They are separate
+  approvals and they get separate switches.
+- **Removing the section** would lose the position in the sample's order, which
+  §8.1 says to retain.
+
+### Three properties the flag must never acquire
+
+1. **It does not touch the constant.** Softening the wording would be the wrong
+   fix and would leave a weaker sentence behind once released.
+2. **It does not hold the gate.** `snapshot.guarantee` is computed either way,
+   so `isPublishable` still fails closed on a report that would not qualify.
+   Holding what we say never relaxes what we check.
+3. **It does not disclose itself.** `commercially-held` is excluded from
+   `materialOmissions`, so a client reading their own report is told nothing
+   about our release schedule. An absence that explained itself would be a
+   roadmap.
+
+### Why a sweep rather than a review
+
+The hold is one boolean, and one boolean is easy to flip by accident — a new
+surface importing the constant because it looked like the right one to reach
+for would be a live commercial promise nobody decided to make.
+`guarantee/visibility.test.ts` therefore sweeps every file under
+`app/(marketing)` and `app/(auth)` for the clause and for an import of the
+constant, comments stripped, in the shape `banned-phrases.test.ts` established
+and for its stated reason: a review catches what a reviewer looks at.
+
+Its fourth test is the one worth keeping: it asserts the constant still carries
+the clause the sweep searches for, so the sweep cannot be satisfied by weakening
+what it searches for.
+
+### What this does not decide
+
+PR #60's public release stays held. This grants no authorisation to publish the
+promise anywhere — it builds the switch and leaves it off. Turning it on is the
+owner's decision and is one of the four things to stop for.
