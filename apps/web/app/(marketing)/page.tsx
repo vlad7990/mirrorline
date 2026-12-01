@@ -740,24 +740,41 @@ export default function LandingPage() {
             not carry. It is the line that does the work here: the price only
             means something once you know which plan is yours. */}
         <dl className="m-0 mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-          {SELLABLE_TIERS.map((tier) => (
-            <div key={tier.id} className="flex flex-col gap-1 bg-surface p-5">
-              <dt className="text-label font-semibold text-text">{tier.name}</dt>
-              <dd className="m-0 flex flex-col gap-1.5">
-                <span className="flex items-baseline gap-1.5">
-                  <span className="machine text-title text-text">${perDayUsd(tier)}</span>
-                  <span className="text-meta text-text-muted">
-                    a day · <span className="machine">{tier.price}</span> {tier.period}
-                  </span>
-                </span>
-                <span className="text-meta text-text-muted">{tier.bestFor}</span>
-              </dd>
-            </div>
-          ))}
+          {SELLABLE_TIERS.map((tier) => {
+            /**
+             * Only a `total` price divides into a day (see `perDayUsd`). The
+             * other three rungs print the price itself instead of a derived
+             * one — a free page, a one-off and a band have no daily rate, and
+             * this used to render `$null a day` for all three.
+             */
+            const perDay = perDayUsd(tier)
+
+            return (
+              <div key={tier.id} className="flex flex-col gap-1 bg-surface p-5">
+                <dt className="text-label font-semibold text-text">{tier.name}</dt>
+                <dd className="m-0 flex flex-col gap-1.5">
+                  {perDay === null ? (
+                    <span className="flex items-baseline gap-1.5">
+                      <span className="machine text-title text-text">{tier.price}</span>
+                      <span className="text-meta text-text-muted">{tier.period}</span>
+                    </span>
+                  ) : (
+                    <span className="flex items-baseline gap-1.5">
+                      <span className="machine text-title text-text">${perDay}</span>
+                      <span className="text-meta text-text-muted">
+                        a day · <span className="machine">{tier.price}</span> {tier.period}
+                      </span>
+                    </span>
+                  )}
+                  <span className="text-meta text-text-muted">{tier.bestFor}</span>
+                </dd>
+              </div>
+            )
+          })}
         </dl>
         <p className="mt-4 mb-0 text-meta text-text-muted">
-          Studio, at <span className="machine">$79</span> a month for an individual starting from
-          zero, is not open yet. It takes a waitlist and nothing else.
+          Start with the report if you would rather see the plan before the production. The pricing
+          page sets out how it counts towards a pilot.
         </p>
       </Section>
 

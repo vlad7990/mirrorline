@@ -7,21 +7,30 @@
  * rather than pretending to take money. The shape is what a real integration
  * drops into: swap `unavailable` for a session URL and nothing else changes.
  *
- * Three actions, from 09 §11 and 14 §3:
- * - **checkout** — Pilot and Creator, the two a person can buy outright.
- * - **book** — Growth and Scale. These are sold on a call, so a booking
- *   placeholder is honest where a checkout button would not be.
- * - **waitlist** — Studio, which is not open. Nothing may imply otherwise.
+ * Three actions, from master §2.1 and 14 §3:
+ * - **email** — the free teaser. No card, and nothing to charge; the only
+ *   thing asked for is an address to send the page to.
+ * - **checkout** — the report and the Pilot, the two with a single price a
+ *   person could pay outright.
+ * - **book** — the retainer. §2.1 leaves its volume, cadence and commercial
+ *   terms "to be agreed", so a call is the honest action and a checkout button
+ *   would be selling something we have not yet specified.
+ *
+ * **Changed with the v1.2 ladder (D160).** `waitlist` is gone with the Studio
+ * plan that was the only thing using it: nothing on the approved ladder is
+ * waitlisted, and leaving a branch that said "Studio is not open yet" would
+ * keep superseded copy one argument away from a page.
  */
 
-export type PlanAction = 'checkout' | 'book' | 'waitlist'
+export type PlanAction = 'email' | 'checkout' | 'book'
 
-/** 09 §11. Pilot and Creator are the self-serve pair. */
-const CHECKOUT_PLANS = new Set(['pilot', 'creator'])
-const WAITLIST_PLANS = new Set(['studio'])
+/** The rungs with one price a person could pay. Master §2.1. */
+const CHECKOUT_PLANS = new Set(['report', 'pilot'])
+/** The free rung. An email address, not a payment. */
+const EMAIL_PLANS = new Set(['teaser'])
 
 export function planAction(planId: string): PlanAction {
-  if (WAITLIST_PLANS.has(planId)) return 'waitlist'
+  if (EMAIL_PLANS.has(planId)) return 'email'
   if (CHECKOUT_PLANS.has(planId)) return 'checkout'
   return 'book'
 }
@@ -51,15 +60,15 @@ export interface ActionCopy {
 
 export function actionCopy(planId: string, mode: CheckoutMode): ActionCopy {
   switch (planAction(planId)) {
-    case 'waitlist':
+    case 'email':
       return {
-        label: 'Join the waitlist',
-        note: 'Studio is not open yet. Joining the waitlist costs nothing and takes no card.',
+        label: 'Get the free page',
+        note: 'We send it to your email. There is nothing to pay and no card to enter.',
       }
     case 'book':
       return {
         label: 'Book a call',
-        note: 'These plans are set up on a call, so we can agree the cadence and the rule packs first.',
+        note: 'The retainer is set up on a call, so we can agree the volume, the cadence and the terms in writing first.',
       }
     case 'checkout':
     default:

@@ -56,7 +56,7 @@ export function LongFormAddon() {
           </>
         }
         headingClassName="text-site-h2"
-        lead="Every plan posts the shorts. This publishes the recording they were cut from, to the channel they point at. It is the only add-on there is, and it is not open yet."
+        lead="The shorts are cut from a recording you already have. This publishes that recording too, to the channel the shorts point at. It is the only add-on there is, and it is not open yet."
       />
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-12">
