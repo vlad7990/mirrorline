@@ -28,6 +28,7 @@ import {
   REPORT_COMPONENTS,
   formatCards,
   keyFindings,
+  materialOmissions,
   omittedComponents,
   platformsObserved,
   renderedIds,
@@ -491,5 +492,39 @@ describe('what a surface is told to draw', () => {
       'gap-analysis',
       'offer-ladder',
     ])
+  })
+})
+
+describe('what the client is told about an absence', () => {
+  it('discloses the two that change how the page should be read', () => {
+    // A reader who expected "who is winning" and "you versus the top quartile"
+    // needs to know why neither is here. Both are material.
+    expect(materialOmissions(view()).map((component) => component.id)).toEqual([
+      'winner-list',
+      'gap-analysis',
+    ])
+  })
+
+  it('does not tell a client about our own price list', () => {
+    // `commercially-held` is a fact about what we have published rather than
+    // about this research. A client reading their report has no use for it,
+    // and listing it would turn the disclosure into a roadmap.
+    expect(materialOmissions(view()).map((component) => component.id)).not.toContain('offer-ladder')
+  })
+
+  it('keeps every omission internally, including the one it does not disclose', () => {
+    // The typed reasons are the audit record. Disclosure is a narrower question
+    // than recording, and this is the line between them.
+    expect(omittedComponents(view())).toHaveLength(3)
+    expect(materialOmissions(view())).toHaveLength(2)
+  })
+
+  it('each disclosed omission reads as a sentence, not as a code', () => {
+    for (const omission of materialOmissions(view())) {
+      expect(omission.note.length).toBeGreaterThan(0)
+      // The reason code is for us. Leaking it onto the page is the
+      // "developer-oriented omission diagnostic" this is written to avoid.
+      expect(omission.note).not.toContain(omission.reason)
+    }
   })
 })

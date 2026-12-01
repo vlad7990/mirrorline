@@ -11226,3 +11226,118 @@ is where "a 503 became a pass" lives. The model's accuracy is a live question
 and belongs in an eval. `lib/compliance/*` is **not** in D134's gated set, so
 this merges without one; the eval is worth adding when the report route gives
 it somewhere real to run.
+
+## D166 — the report has a route, and the snapshot finally has a caller
+
+1 December 2026. The companion to D163 and D164, both of which recorded in
+their own words that nothing consumed what they built.
+
+### The gap this closes, named plainly
+
+D163 built the frozen snapshot and wrote "**No route consumes it yet**". D164
+built the view model and said the same. Two contracts with no caller is not
+half a feature — it is zero of one, and it is the distinction between a
+working contract and a working product.
+
+`lib/report/read-report-view.ts` is the caller. Five steps, in an order that is
+the whole design:
+
+1. Take the stored report and the profile, read as the signed-in user so RLS
+   decides the rows.
+2. Derive the approved facts **once** and hand the same list to the brand check
+   and to the snapshot. Two derivations of one list is how they drift, and a
+   brief could then pass one check and fail the other on the same sentence.
+3. Run the brand check (D165), which is asynchronous.
+4. Build the snapshot — validated, RD-10-guarded, deep-frozen.
+5. Map it to the view.
+
+**The model call happens at step 3, outside the snapshot.** The snapshot stays
+a single pure synchronous pass, so "the report" cannot differ between two
+renders of one report id. That is also why the seam is synchronous and why the
+page is `force-dynamic`: a cached page would cache a compliance verdict against
+a brief that may since have been edited, and a stale `passed` is the one thing
+D165 exists to prevent. If it needs to get cheaper the verdict moves into the
+scan job, **not** into a cache key here.
+
+### What the page shows, and the four things it refuses to
+
+Structure from the mandatory sample report; content from D164's rules. Rendered:
+the cover, the research counts with their definitions, the findings with their
+basis, the format cards with fit bars and beats, the guarantee verbatim from the
+constant, the briefs with every §7.1 component they carry, the cadence, the
+compliance notes.
+
+Absent, and not as an oversight: **no opportunity score, no winner table, no gap
+analysis, no priced ladder.** The renderer contains no rule about any of that —
+every branch is `component.state === 'rendered'`, and the rules are in the pure,
+tested view model that the printed copy reads through the same function. There
+is no code path in the renderer that can draw a section the view model omitted,
+or invent a number for one.
+
+### `materialOmissions`, which is a new rule rather than a new component
+
+Every omission stays recorded internally — that is what the typed reasons are
+for. But a client-facing page listing all of them would be a roadmap, and one
+listing none would be quietly thinner than the sample it was sold from.
+
+The line is whether the absence changes how the rest of the page should be
+read. `account-aggregates-absent`, `client-baseline-unavailable`,
+`not-measured` and `nothing-found` all do, and are disclosed in one short
+"What this report does not claim" block. `commercially-held` does not: it is a
+fact about our price list, not about this research. A function rather than a
+per-surface judgement, so the screen and the PDF cannot disagree about what the
+client was told.
+
+### The count is three, and the heading says three
+
+The sample's section is "Your first 10 shorts". We produce three. The heading
+says three, because padding a list to reach a number would make every other
+number in the report untrustworthy. Ten stays the product target.
+
+### The PDF is the print stylesheet, and that is not laziness
+
+`data-print-region` plus the existing `PrintButton`. `print-button.tsx` already
+carries the argument: a PDF library lays the document out a second time with a
+second engine, and the two drift the first time anybody changes one. The
+browser's typesetter agrees with the screen by construction and is already
+installed. **No new dependency**, which the directive asks for directly.
+
+### Two conflicts resolved rather than papered over
+
+**Typography.** The sample sets Archivo, DM Serif Display and JetBrains Mono.
+`CLAUDE.md`'s standing amendment says Geist stays, and the design lock outranks
+a reference on how things look. The palette needed no compromise: the sample's
+gold and ink *are* the design system's `--color-gold*` and `--color-ink*`, so
+the tokens are used rather than the hex values restated.
+
+**The week plan.** The sample draws a filled 30-day calendar. This draws a week
+of weekday names and **no dates**, because a month of dates we chose would be an
+opportunity score by another name. The studio's Calendar is the real scheduler
+and it schedules *posts*; a brief is not a post, so placing one there would
+create a row promising a post nothing can fulfil. The planner says it is a
+suggestion and points at the Calendar.
+
+### Duplication admitted rather than hidden
+
+`components/trends/first-videos.tsx` renders the same briefs on the Niche Scan
+screen from raw ideas. This is a second surface over related data, which is the
+exact shape D121 and D131 both fixed. They are kept apart because they read
+different things — stored findings versus the frozen snapshot, and only the
+snapshot has brief ids, the absent list and D161's fields. The right end state
+is the studio screen linking here rather than re-rendering; that is the next
+change, written down so it is not a silent assumption.
+
+### What is proved, and what is not
+
+Proved: `read-report-view.test.ts` asserts the join — `brand-check-not-run`
+leaves the gate when the check runs, comes back when there is no API key,
+comes back for an empty profile, one `agent_runs` row is logged per brief, the
+sample spends nothing, and `scannedAt` is returned byte-identical to the stored
+string. 1,988 tests across 104 files; the route is in the build as
+`ƒ /app/report/[reportId]`.
+
+**Not proved: nobody has looked at it.** No Playwright screenshot at 1440px or
+390px has been taken, because the route needs a signed-in user and a seeded
+report row and that spec is the next change. Gate-green is not the same as
+seen, and `CLAUDE.md`'s verify-every-screen rule is unsatisfied until it is.
+Stated here rather than left for a reviewer to assume.

@@ -1,0 +1,304 @@
+'use client'
+
+import { AiLabel, Card, Eyebrow, StoryboardFrames } from '@mirrorline/ui'
+import { useState, type ReactNode } from 'react'
+
+import { storyboardFromBeats } from '@/components/trends/trend-beats'
+import type { SnapshotBrief } from '@/lib/report/snapshot'
+import type { FirstVideosData } from '@/lib/report/view-model'
+
+/**
+ * "Your first videos — ready to film", with a filter and the full brief.
+ *
+ * ============================================================================
+ * The count is the real count
+ * ============================================================================
+ *
+ * The sample report's section is "Your first 10 shorts". We produce three, and
+ * the heading here says three, because padding a list to reach a number is the
+ * one thing that would make every other number in the report untrustworthy.
+ * Ten remains the product target; it is not a reason to duplicate an idea.
+ *
+ * What is said instead is what a client actually needs to know: how many
+ * complete, distinct, evidence-backed briefs they have, and that the guarantee
+ * stands on at least three of them.
+ *
+ * ============================================================================
+ * Its relationship to `trends/first-videos.tsx`, said out loud
+ * ============================================================================
+ *
+ * That component renders the same briefs on the Niche Scan screen, from raw
+ * `VideoIdea[]`, with the honest count and the withheld list (D131). **This is
+ * a second surface over related data, which is a real duplication risk** — the
+ * shape D121 and D131 both fixed was one set of findings rendered twice and
+ * disagreeing.
+ *
+ * They are kept apart for now because they read different things: that one
+ * reads what the scan stored, this one reads the validated, deep-frozen
+ * snapshot, and only the snapshot carries brief ids, the absent-component list
+ * and the §7.1 fields D161 added. The right end state is the studio screen
+ * linking to this document rather than re-rendering it, and that is the next
+ * change rather than a silent assumption.
+ *
+ * ============================================================================
+ * Filtering, and why it filters by format and nothing else
+ * ============================================================================
+ *
+ * By format name, taken from the briefs themselves. No platform filter and no
+ * time window, because we measure neither per brief — D121 removed exactly
+ * that kind of control from the Niche Scan screen for being furniture. A
+ * filter whose options come from the data can never offer one that matches
+ * nothing.
+ *
+ * ============================================================================
+ * `<details>` rather than a toggle
+ * ============================================================================
+ *
+ * The filming notes expand through a native `<details>`: it works before
+ * hydration, it is keyboard-operable without us writing any of that, and the
+ * print stylesheet can force it open. A JavaScript accordion prints
+ * collapsed, which would put a brief on paper with its shot list missing.
+ */
+
+const ALL = 'all'
+
+export function ReportBriefs({ data }: { readonly data: FirstVideosData }) {
+  const formats = [...new Set(data.briefs.map((brief) => brief.idea.formatName))]
+  const [format, setFormat] = useState<string>(ALL)
+
+  const shown =
+    format === ALL ? data.briefs : data.briefs.filter((brief) => brief.idea.formatName === format)
+
+  return (
+    <section aria-labelledby="briefs-heading" className="space-y-4">
+      <header className="space-y-1">
+        <Eyebrow>Ready to film</Eyebrow>
+        <h2 className="text-title text-text" id="briefs-heading">
+          {data.produced === 1 ? 'Your first video' : `Your first ${data.produced} videos`}
+        </h2>
+        <p className="m-0 text-body text-text-muted">
+          {data.produced} complete {data.produced === 1 ? 'brief' : 'briefs'}, each built from a
+          format this scan found and each resting on a fact from your own profile. The guarantee
+          stands on {data.guaranteeRequires} distinct formats.
+        </p>
+      </header>
+
+      {formats.length > 1 ? (
+        <div className="flex flex-wrap items-center gap-2" data-print-hide>
+          <span className="text-meta text-text-muted">Format</span>
+          <FilterChip active={format === ALL} label="All" onSelect={() => setFormat(ALL)} />
+          {formats.map((name) => (
+            <FilterChip
+              active={format === name}
+              key={name}
+              label={name}
+              onSelect={() => setFormat(name)}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <ol className="m-0 list-none space-y-4 p-0">
+        {shown.map((brief, index) => (
+          <li key={brief.briefId}>
+            <BriefCard brief={brief} position={index + 1} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function FilterChip({
+  active,
+  label,
+  onSelect,
+}: {
+  readonly active: boolean
+  readonly label: string
+  readonly onSelect: () => void
+}) {
+  return (
+    <button
+      aria-pressed={active}
+      className={
+        active
+          ? 'rounded-full border border-ink bg-ink px-3 py-1.5 text-meta text-on-ink'
+          : 'rounded-full border border-border bg-surface px-3 py-1.5 text-meta text-text-muted'
+      }
+      onClick={onSelect}
+      type="button"
+    >
+      {label}
+    </button>
+  )
+}
+
+/**
+ * One brief, with every §7.1 component it carries.
+ *
+ * Absent components are left out rather than drawn as an empty row. A brief
+ * written before a field existed has nulls in it, and a labelled blank reads
+ * as "we had nothing to say about your objective" rather than as "this brief
+ * predates the field". The absent list is named once, at the bottom, in the
+ * client's words.
+ */
+function BriefCard({
+  brief,
+  position,
+}: {
+  readonly brief: SnapshotBrief
+  readonly position: number
+}) {
+  const { idea } = brief
+
+  return (
+    <Card as="article" className="space-y-4">
+      <header className="space-y-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="m-0 text-subtitle text-text">
+            <span className="machine me-2 text-text-muted">{position}</span>
+            {idea.title}
+          </h3>
+          <span className="shrink-0 rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
+            {idea.formatName}
+          </span>
+        </div>
+        <p className="m-0 text-body text-text">
+          <span className="text-meta text-text-muted">Hook · </span>
+          {idea.hook}
+        </p>
+      </header>
+
+      {/*
+        The storyboard is decoration and the words are the brief, so the frames
+        are print-hidden and the beats are listed underneath — the same split
+        `niche-report-panel.tsx` made, for its reason: on paper the frames are
+        four filled near-black rectangles per brief, a page of toner spent on
+        something the reader already has in words.
+      */}
+      <StoryboardFrames
+        beats={storyboardFromBeats(idea.beats.map((beat) => beat.label))}
+        data-print-hide
+        label={`Beats of ${idea.title}`}
+      />
+      <ol className="m-0 list-none space-y-2 p-0">
+        {idea.beats.map((beat, index) => (
+          <li key={`${beat.label}-${index}`}>
+            <span className="text-meta text-text-muted">{beat.label} · </span>
+            <span className="text-body text-text">{beat.text}</span>
+          </li>
+        ))}
+      </ol>
+
+      <dl className="m-0 space-y-3">
+        {idea.objective === null ? null : (
+          <>
+            <Field label="What it is for">{idea.objective.goal}</Field>
+            <Field label="Who it is for">{idea.objective.audience}</Field>
+          </>
+        )}
+        <Field label="The fact it rests on">{idea.fact}</Field>
+        {idea.clientFacts === null ? null : (
+          <Field label="Call to action">{idea.clientFacts.cta}</Field>
+        )}
+      </dl>
+
+      <details className="rounded-md border border-border bg-surface-subtle p-4">
+        <summary className="cursor-pointer text-meta font-medium text-text">
+          Filming notes, shot list and evidence
+        </summary>
+        <div className="mt-3 space-y-3">
+          <FilmingNotes brief={brief} />
+        </div>
+      </details>
+    </Card>
+  )
+}
+
+function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
+  const { idea } = brief
+  const evidence = idea.evidence ?? []
+
+  return (
+    <>
+      <div>
+        <Eyebrow>What to film</Eyebrow>
+        <ul className="m-0 mt-1 list-disc space-y-1 ps-5 text-body text-text">
+          {idea.footage.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </div>
+
+      {idea.creativeDirection === null ? null : (
+        <div>
+          <Eyebrow>How to cut it</Eyebrow>
+          <dl className="m-0 mt-1 space-y-2">
+            <Field label="Length">About {idea.creativeDirection.targetSeconds} seconds</Field>
+            <Field label="Pacing">{idea.creativeDirection.pacing}</Field>
+            <Field label="Captions">{idea.creativeDirection.captionStyle}</Field>
+            <Field label="Tone">{idea.creativeDirection.brandTone}</Field>
+            {idea.creativeDirection.bRoll === null ? null : (
+              <Field label="Optional B-roll">
+                {idea.creativeDirection.bRoll}
+                {/* Non-negotiable 4. A suggestion that could be generated is
+                    labelled where it is suggested, not in a footnote. */}
+                <AiLabel className="ms-2">Label it if generated</AiLabel>
+              </Field>
+            )}
+          </dl>
+        </div>
+      )}
+
+      {idea.restrictions === null ? null : (
+        <div>
+          <Eyebrow>What this brief rules out</Eyebrow>
+          <dl className="m-0 mt-1 space-y-2">
+            {idea.restrictions.avoid.length === 0 ? null : (
+              <Field label="Never recommend">{idea.restrictions.avoid.join(' · ')}</Field>
+            )}
+            <Field label="Consent">{idea.restrictions.consent}</Field>
+            <Field label="AI disclosure">{idea.restrictions.aiDisclosure}</Field>
+          </dl>
+        </div>
+      )}
+
+      {evidence.length === 0 ? null : (
+        <div>
+          <Eyebrow>Why this format, and where it came from</Eyebrow>
+          <ul className="m-0 mt-1 list-none space-y-2 p-0">
+            {evidence.map((entry) => (
+              <li className="text-meta text-text-muted" key={entry.sourceRef}>
+                <p className="m-0 text-body text-text">{entry.relevance}</p>
+                {/* A link out and nothing else — no thumbnail, no embed. We
+                    hold the pointer, never the work (non-negotiable 1, D115). */}
+                <a href={entry.sourceRef} rel="noreferrer noopener" target="_blank">
+                  {entry.sourceRef}
+                </a>
+                {entry.limitations === null ? null : (
+                  <p className="m-0">What it does not establish: {entry.limitations}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {brief.absent.length === 0 ? null : (
+        <p className="m-0 text-meta text-text-muted">
+          Still to be filled in on this brief: {brief.absent.join(', ')}.
+        </p>
+      )}
+    </>
+  )
+}
+
+function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-meta text-text-muted">{label}</dt>
+      <dd className="m-0 text-body text-text">{children}</dd>
+    </div>
+  )
+}
