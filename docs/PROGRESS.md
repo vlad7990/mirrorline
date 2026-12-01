@@ -7851,3 +7851,101 @@ its first link is a command only Vlad can run.
   "what accounts like yours run at" rather than as a plan deliverable, so
   changing them would alter those pages' argument rather than correct a price.
   Worth Vlad's view.
+
+---
+
+# SCAN · 30 November 2026, closing — what was reachable, and where it stops
+
+Supersedes the section above on PR state; its findings still stand.
+
+## COMPLETED (merged)
+
+| PR | What | Commit |
+|---|---|---|
+| #49 | The guarantee gate, pure and failing closed | `692e29e` |
+| #57 | Eval instructions: the unverified preview target, the operational cap | `b2d4014` |
+| #59 | Mid-session handoff | `a324edb` |
+| #58 | The gate's first caller, and the finding that it refuses everything | `27d54be` |
+| #61 | The pre-sale qualification record | `84ae1ae` |
+
+**#62** (evidence-log refresh) is green with auto-merge armed.
+
+## EVIDENCE
+
+`1,568 tests / 86 files` on `main` after #61. Every branch ran `lint`,
+`typecheck`, `test`, `build` and `licence-check` to exit 0. Screenshots at
+1440 px and 390 px for `/`, `/pricing` and `/individuals`; the guarantee
+verified rendering verbatim against a production build.
+
+**Baseline reconciled**, as the directive asked: `main`+#49 was **1,526 / 84**.
+The reported 1,500/83 predates #49's 29 tests; 1,561 is PR #42's branch with
+its own unmerged additions. No coverage was discarded.
+
+## The theme of the session: things that existed but were not reachable
+
+Three, found by checking rather than by reading:
+
+1. **The guarantee gate had no caller.** `grep checkGuarantee` returned its own
+   definition and nothing else. #58 wired it.
+2. **The guarantee was never shown to anyone.** `GUARANTEE_TEXT` lived in
+   `gate.ts` and its test. #60 publishes it from the single constant.
+3. **The frozen 10+2 fixtures have no runner.** `eval-fixtures` is imported by
+   nothing but its own test.
+
+Each looked complete from its PR description and its passing tests. That is
+the failure mode the directive warns about, and the check that caught all
+three is cheap: **grep for a caller.**
+
+## BLOCKED
+
+**The $79 report is not deliverable.** Seven of master §7.1's eleven brief
+components — objective, evidence, creative-direction, client-facts,
+restrictions, validation, handoff — have no field on `VideoIdea`, so
+`briefCompleteness` is structurally false and the gate fails closed on every
+report. Asserted in `from-briefs.test.ts`, so the day the last field lands a
+test says so.
+
+Fixing it means editing `scripts/first-videos.ts`, which is inside D134's
+eval-gated list, whose eval exists only on #42 and has never run.
+
+**EV-1 → #42 → the schema → the guarantee.** One chain, and its first link is
+a command only Vlad can run.
+
+## APPROVAL NEEDED
+
+1. **#56** — the four-rung ladder. Green including e2e. Held because merging
+   deploys a public price change. Contains one judgement that is mine rather
+   than the directive's: Creator ($499/mo) was not named as superseded and I
+   removed it anyway (D160).
+2. **#60** — the published guarantee and the reconciled refunds page. Green.
+   Held because it publishes refund terms.
+3. **EV-1** — `pnpm eval:scan:dog`, 3/3, ~$5, proposed caps $8 and $15.
+4. **An observation-date field on the frozen fixtures — yes or no.** §9.1's
+   second pre-sale check is *observation date/source* and `FixtureEvidence`
+   records no date, so that check cannot be exercised. One field. Not done
+   unilaterally because §9.2 freezes the scenarios before testing, and
+   amending a frozen suite is a small version of moving the goalposts.
+5. **The preview project ref.** `qypakxvxnjmsvxmxiynf` appears in none of the
+   five Supabase projects this connection can see. Probably another
+   organisation; §12 says do not assume. Blocks database pushes only.
+6. **Production env vars** — `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+   set in Vercel production? Yes or no, never the values.
+
+## NEXT
+
+1. Land #56, #60, #62.
+2. EV-1, then #42 — which brings the eval harness to `main`.
+3. Extend `VideoIdea` with the seven missing components. Eval-gated, so it
+   follows 2. This is the critical path.
+4. §8's report surface — filtering, expandable instructions, weekly planning,
+   the PDF, the immutable snapshot. The studio report components are not in
+   D134's list, so this runs in parallel with 3.
+
+## A trap recorded for whoever picks this up
+
+**A fixture-mode 10+2 runner is not a cheap EV-2.** The fixtures hold inputs
+and no canned model output, so a runner over them can exercise the evidence
+rules and the §9.1 checks — worth having — and can say nothing about scan
+acceptance, brief completeness or the guarantee. Building one and reporting
+"9 of 10" would be the most plausible-looking wrong claim available right now.
+Written up in `EVIDENCE_LOG.md` §4a.
