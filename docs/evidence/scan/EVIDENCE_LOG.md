@@ -99,6 +99,50 @@ the browser/viewport with each.
 | RD-07 | PDF fidelity — same validated snapshot, all weeks and filming notes visible, nothing clipped | **NOT_RUN** |
 | RD-08 | Access and integrity — authorised workspace only, escaped text, snapshot hash unchanged after a later scan | **NOT_RUN** |
 | RD-09 | Customer usability — operator demonstrates interpreting findings, choosing a format, following filming instructions, booking the walkthrough | **NOT_RUN** |
+| **RD-10** | **No synthetic leakage into customer output.** Mandatory before paid release, added 30 November 2026 | **NOT_RUN** |
+
+### RD-10 — the one the observation date created
+
+**Mandatory before paid release. It does not exist yet, and it must before a
+report is ever sold.**
+
+Adding `observedAt` and `provenance` to the fixtures (#66) made §9.1's
+*observation date/source* check runnable. It also created a hazard that did
+not exist while the field was missing: **there are now dates in the codebase
+that look exactly like observation dates and are not.** `2026-09-14` reads as
+provenance on a PDF. Nothing today stops one reaching a customer, because
+nothing renders a report from a fixture yet — which is precisely why the test
+has to be written before something does.
+
+What RD-10 must prove, on the **rendered report and the generated PDF**, not
+on the data layer:
+
+1. **No fixture source reaches customer output.** No `example.com` reference,
+   no `ev-r01-1`-shaped evidence id, no fixture case id (`R01`…`D02`) anywhere
+   a client can read.
+2. **No synthetic date is rendered as an observation date.** Any evidence
+   whose `provenance` is `'synthetic'` is either omitted from customer output
+   or labelled as sample — never printed beside a source as though somebody
+   saw a post that day.
+3. **The check is on provenance, not on the value.** A test that merely
+   forbids the literal anchor would pass the moment the anchor changed. It
+   must assert the *rule*: synthetic provenance never renders as real.
+4. **Both surfaces, and the shared snapshot.** §8 requires the report and the
+   PDF to come from one immutable validated snapshot, so RD-10 covers both and
+   asserts they agree — a leak fixed in one and not the other is the failure
+   this is shaped to catch.
+5. **Sample output stays labelled.** `/niche-scan/sample` may legitimately
+   show fixture-like content; it must carry its "Sample report" label, and the
+   test asserts the label rather than exempting the route.
+
+**Why it is recorded now rather than written now.** The renderer it would test
+does not exist — the report cannot be produced at all until `VideoIdea` carries
+the seven missing §7.1 components. A test written against an absent renderer
+would be a test of nothing that nevertheless reports green. It is logged here
+as a release blocker so the work lands with the renderer rather than after it.
+
+**Owner's instruction, 30 November 2026:** this acceptance test is mandatory
+and is not optional for paid release.
 
 ---
 
