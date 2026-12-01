@@ -9239,3 +9239,131 @@ collision with more confidence.
 ### Other workstreams' open PRs, for awareness only
 
 #44 and #46 (VIDEO), #47 (AI-GENERATION). Not this session's, not touched.
+
+> Amended the same evening: **#44 turned out to matter very much** to this
+> session, through the shared preview database rather than through any file.
+> See below.
+
+## 1 December 2026, late evening — the preview secrets were the easy half
+
+### The secrets work
+
+You configured the three preview secrets at 21:19, 22:18 and 22:19 UTC, so
+PR #79's original CI run — started **15:09:46Z**, six hours earlier — had been
+judging credentials that did not exist yet. I reran run **46675772699** in full
+on the same head, `cd4cbe1`.
+
+**The credentials are correct and they point where you said.** The guard logged
+`Preview ref ends ...iynf, and is not the production ref`, the CLI named the
+project `mirrorline-preview`, `supabase link` finished, and the additive-only
+gate passed inside the job. Three confirmations of the target, none of which
+required reading a secret: `supabase/config.toml:17` declares
+`project_id = "qypakxvxnjmsvxmxiynf"`, the guard's own suffix check, and the
+CLI's own output.
+
+The first failure was `IPv6 is not supported on your current network` —
+GitHub runners are IPv4-only, and `db.<ref>.supabase.co` is IPv6 without the
+dedicated IPv4 add-on. You chose remedy **A** and enabled it.
+
+### Your $4 did what it promised
+
+`db.qypakxvxnjmsvxmxiynf.supabase.co` now answers with an **A record
+(`100.29.255.91`) and no AAAA**, and `supabase migration list --remote`
+succeeded against preview for the first time — a full table, printed in the log.
+
+**One correction I owe you.** I told you production had IPv4 and preview did
+not. The production half was wrong: `db.uvwedufzjldfahlqtisk.supabase.co` has
+**no A record at all**, and *Production schema check* still connects for real
+(full table, names `mirrorline-production`, and not vacuously — the gate
+variable is `true` and `migration-drift.mjs` exits 1 on empty stdin, which I
+checked). So production reaches its database by some other IPv4-capable route,
+most likely the pooler. The preview diagnosis was right and the add-on fixed
+it; but it may not have been strictly *necessary*, and preview and production
+now connect by different routes rather than the same one. Keeping or dropping
+the $4 is yours to decide with that in hand.
+
+### The second failure is PR #44, not #79
+
+`db push --dry-run` then refused:
+
+```
+Remote migration versions not found in local migrations directory.
+  supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653_video_pipeline.sql` lives on **one** branch:
+`feat/video-v5-slice-1` — **PR #44**, open since 25 November, currently
+conflicting against `main`. Its CI applied it to preview. I confirmed that
+against preview directly, status codes only: `video_assets`, `transcripts`,
+`renders` → **200**; `brand_validations`, `brand_reviews` → **404**.
+
+So `preview-schema` pushes every PR's migrations into **one shared** database,
+and `db push` refuses while the remote ledger holds a version the tree lacks.
+The first PR whose migration lands in preview blocks every other open PR until
+it merges. #44 has held that spot for six days; #79 inherited it as a red check
+that looks like its own fault. Written up as **D170**.
+
+### Needs Vlad — two commands, preview only
+
+```bash
+supabase link --project-ref qypakxvxnjmsvxmxiynf
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Names preview explicitly; production never addressed. `--status reverted`
+deletes **no** table, column or row — one ledger row, and the three video
+tables stay. Safe to leave them because #44's migration is idempotent
+throughout (`if not exists`, `create or replace function`,
+`drop policy if exists`), so when #44 is rebased its own run re-applies it
+cleanly and the row comes back. Then rerun #79's checks.
+
+I cannot run it: the preview access token and DB password are GitHub secrets
+only, and the Supabase CLI logged in on this machine is a different account
+with no Mirrorline project.
+
+**I did not relax the drift check, and I did not add an auto-repair step to the
+migration workflow.** Either would have made the red check green by removing
+the thing that reports preview and the tree disagreeing.
+
+### PR #83 took 23 minutes to get a CI run, and that was a red herring
+
+For a while #83 had only its two Vercel checks: opened 22:42, pushed to, and no
+Actions run existed for `docs/preview-schema-ipv6` — while **no run had been
+created repo-wide since 22:28:59Z**. A `workflow_dispatch` I fired at 23:02 ran
+immediately, so Actions itself was alive.
+
+I guessed at `ci.yml`'s documented `GITHUB_TOKEN` rule — *"events triggered by
+the `GITHUB_TOKEN` … will not create a new workflow run"* — as the cause.
+**That guess was wrong, and is recorded here only because I had already written
+it down.** The very next push, at 23:05, created a `pull_request` run
+(`46766338568`) normally. Nothing is wrong with the trigger; those 33 minutes
+were a transient delay in run creation on GitHub's side. No change was made to
+`ci.yml`, and none was needed.
+
+Two things learned that *are* durable:
+
+- **A `workflow_dispatch` run cannot stand in for a PR's required checks.** Run
+  `46765853459` finished `changes` ✅ `verify` ✅ `pipeline` ✅
+  `preview-schema` ❌ `e2e` skipped, and **its checks never attached to #83's
+  rollup** — the PR still showed only Vercel. Dispatch is a diagnostic, not a
+  route past a required check.
+- **`workflow_dispatch` has no base to diff**, so `changes` falls back to
+  "running everything" and a documentation-only branch gets the full
+  `preview-schema` treatment — which is how that dispatch hit the same ledger
+  drift. On a real `pull_request` event the same branch is correctly classified
+  `code=false` and the job no-ops.
+
+#83 was also genuinely `CONFLICTING` for a while — `main` moved under it when
+#82 merged, and both touched `docs/PROGRESS.md`. Resolved by merging `main` in
+and keeping both sections in date order; #83 is now `MERGEABLE`.
+
+### Decision numbers — D170–D189 allocated to SCAN
+
+Answering the previous section's "the next decision requires a new range". You
+allocated the block; I verified it unused before writing it down — the highest
+number in use anywhere is D169, and no `D17x`/`D18x` token exists in `docs/`,
+in any source file, or in any of the seven worktrees, so it collides with
+neither AI-GENERATION (D140–D149) nor VIDEO (D150–D159). `CLAUDE.md` now
+records D170–D189 as the live block with both spent blocks preserved. **D170 is
+taken** by the preview-ledger decision above; D171 is the lowest free number.
+No decision was renumbered and none was removed.

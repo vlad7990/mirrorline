@@ -182,10 +182,16 @@ docs/                Specs, plan, designs, decisions, progress
 - **Every end of day** (D114): post a short demo note in `docs/PROGRESS.md` — **what a user can now do**, with screenshots — then stop for Vlad's ten-minute review before continuing.
 - **Manage your own context** (D114): write the handoff at every milestone rather than trusting auto-compact to keep the right half.
 - **Decision numbers are assigned by range, one range per session** (set 25 November 2026). Three sessions run in parallel on three worktrees and none can see the others' branches, so "read `docs/DECISIONS.md` and take the next number" picks a number somebody else has already taken. It did: the AI-GENERATION session wrote D137 while SCAN's PR #42 was already using it.
-  - **SCAN** (`lib/niche-scan`, the script agent): **D160–D169**. The original
-    D132–D139 block is **spent** — D132–D138 are on PR #42's branch and D139
-    is the architecture decision — and Vlad allocated the new block on
-    30 November. D160 is taken (the v1.2 offer ladder); D161–D169 are free.
+  - **SCAN** (`lib/niche-scan`, the script agent): **D170–D189**. Two earlier
+    blocks are **spent**. D132–D139 went first — D132–D138 on PR #42's branch,
+    D139 the architecture decision — and Vlad allocated D160–D169 on
+    30 November; that block is now spent too, D160 through D169 all taken
+    (D160 the v1.2 offer ladder, D167 the guarantee release control, D168 the
+    once-per-revision validation on PR #79, D169 the printed report — and
+    D160, D162 and D168 are still on unmerged branches, so `docs/DECISIONS.md`
+    on `main` does not yet list them).
+    Vlad allocated **D170–D189** on 1 December, verified unused in every
+    worktree before it was written here. D170 is the lowest free number.
   - **AI-GENERATION** (`lib/generation`, the generators): **D140–D149**
   - **VIDEO PIPELINE** (cutting, captions, render, storage): **D150–D159**
 
