@@ -250,6 +250,24 @@ const DOC_PAGES = [
   '/legal/terms',
 ] as const
 
+/**
+ * The date each document states, where it is not the shared one.
+ *
+ * Most of these were written on the same day and still say so. A page only
+ * earns a row here when its terms actually changed, which keeps the exception
+ * list short enough to read and makes an unexplained entry conspicuous.
+ */
+const DOC_DATES: Readonly<Partial<Record<(typeof DOC_PAGES)[number], string>>> = {
+  // Its terms materially changed with the v1.2 offer ladder (D160): the
+  // report's guarantee, the credit distinction, and the publishing wording.
+  '/legal/cancellation-refunds': '30 November 2026',
+}
+
+/** The date this document is expected to state. */
+function lastUpdated(path: (typeof DOC_PAGES)[number]): string {
+  return DOC_DATES[path] ?? '9 November 2026'
+}
+
 for (const path of DOC_PAGES) {
   test.describe(`${path} · reading layout`, () => {
     test('has a contents list whose links reach real headings', async ({ page }) => {
@@ -274,8 +292,21 @@ for (const path of DOC_PAGES) {
 
       // ★3. The date is the document's own string, so it reads as a date
       // somebody chose rather than today's.
+      //
+      // Pinned per page rather than one literal for all of them. The single
+      // literal held only while every document shared a date, and the refunds
+      // page moved to 30 November 2026 when its terms materially changed
+      // (D160) — a legitimate edit that failed a test asserting sameness
+      // rather than the property it describes.
+      //
+      // It stays a pinned literal, and is deliberately not "any date" or "not
+      // today's". A format check would pass a page rendering `new Date()`,
+      // and "not today's" would fail a document genuinely updated today —
+      // which is exactly what happened here. An exact expected date is the
+      // only version that catches a build-time date without punishing an
+      // author for editing on the wrong day.
       await expect(page.locator('main')).toContainText('Last updated')
-      await expect(page.locator('main')).toContainText('9 November 2026')
+      await expect(page.locator('main')).toContainText(lastUpdated(path))
     })
 
     test('sells nothing and shows nothing', async ({ page }) => {
