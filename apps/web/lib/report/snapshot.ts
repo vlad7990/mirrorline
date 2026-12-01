@@ -49,14 +49,19 @@
  *   client has now". A client who corrected their price list should not keep a
  *   brief that cites the old one. So `factIsGrounded` runs again, against the
  *   current profile, at delivery.
- * - **brand** — **`not-checked`, and there is no producer.** Nothing in the
- *   pipeline performs a per-brief brand-safety check. `Claim.brandRisk` exists
- *   on *findings*, which is a different object answering a different question.
- *   So the gate refuses every brief with `brand-check-not-run`, and **the
- *   guarantee cannot pass in production yet.** That is recorded rather than
- *   papered over: a default of `passed` here would be the single most
- *   expensive line in the codebase, because it would make the gate claim a
- *   check that never ran.
+ * - **brand** — supplied through `brandCheck`, and **there is a producer
+ *   now**: `lib/compliance/brand-check.ts` (D165). It runs *outside* this
+ *   function, because it calls a model and this has to stay one pure
+ *   synchronous pass; `brandCheckSeam` turns its results into the lookup this
+ *   takes. `Claim.brandRisk` is still a different object answering a
+ *   different question, and is still not it.
+ *
+ *   **The fail-closed default is unchanged, and must stay that way.** A
+ *   caller supplying nothing gets `not-checked` and the gate refuses — which
+ *   is what happens with no API key, with an empty brand profile, and for the
+ *   sample. A default of `passed` here would be the single most expensive
+ *   line in the codebase, because it would make the gate claim a check that
+ *   never ran.
  *
  * ============================================================================
  * Frozen, and why deeply
@@ -131,11 +136,16 @@ export interface ReportSnapshotInput {
    * rigorous doing it.
    *
    * Writing a weak checker to make the gate pass would be worse than having
-   * none, so there is none, and the gate refuses every brief with
-   * `brand-check-not-run` until a real one exists. This parameter is where it
-   * plugs in. **Only an actual checker may supply it** — a caller passing
-   * `() => 'passed'` is claiming a check that never ran, which is the one
-   * thing `CheckVerdict` has no value for.
+   * none — so rather than a substring match, the real one reads meaning:
+   * `lib/compliance/brand-check.ts` (D165) classifies what a brief *does*
+   * about each prohibited term it mentions, and `brandCheckSeam` produces the
+   * function this parameter takes.
+   *
+   * **Omitted still means `not-checked`**, and that is the whole point of the
+   * seam: with no API key, with an empty brand profile, or for the sample,
+   * the gate refuses. **Only an actual checker may supply this** — a caller
+   * passing `() => 'passed'` is claiming a check that never ran, which is the
+   * one thing `CheckVerdict` has no value for.
    */
   readonly brandCheck?: (idea: VideoIdea) => CheckVerdict
   /**
@@ -208,9 +218,9 @@ function finishBrief(
   // citing the old ones.
   const fact: CheckVerdict = factIsGrounded(idea.fact, approvedFacts) ? 'passed' : 'failed'
 
-  // No checker in production yet, so this is `not-checked` and the gate
-  // refuses. The absence is a decision — see `brandCheck` on the input — and
-  // it is traceable to this line rather than buried in a default.
+  // A caller that supplies no checker gets `not-checked` and the gate
+  // refuses. The producer exists (D165) but it is the caller's to run, so
+  // the absence stays traceable to this line rather than buried in a default.
   const brand: CheckVerdict = brandCheck === undefined ? 'not-checked' : brandCheck(idea)
 
   const originality: CheckVerdict =
