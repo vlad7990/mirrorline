@@ -89,8 +89,10 @@ export const COST_ROUTES: readonly CostRoute[] = [
  * What a plan works out at per post, to the nearest dollar.
  *
  * Derived, never written down. `null` where there is no price or no volume to
- * divide — Studio is a waitlist, and a per-post figure for a plan nobody can
- * buy is a number about nothing.
+ * divide, which under the v1.2 ladder (D160) is every rung but the Pilot: the
+ * teaser is free, the report is research rather than videos, and the retainer's
+ * cadence is agreed per client. A per-post figure for a volume nobody has
+ * agreed yet would be a number about nothing.
  */
 export function perPostUsd(tier: PricingTier): number | null {
   if (tier.priceUsd === null || tier.postsInPeriod === null || tier.postsInPeriod === 0) {
@@ -124,15 +126,20 @@ export function ourRangeLabel(): string {
 /**
  * The line under our row.
  *
- * It names the plan the figure comes from, because an average across five
- * plans is a number nobody can buy. Growth is the suggested plan and the one
- * most of this page is about.
+ * It names the rung the figure comes from, because an average across the
+ * ladder is a number nobody can buy.
+ *
+ * **It reads the rung off the arithmetic rather than off `isSuggested`**
+ * (D160). The suggested rung is the report, which has no videos to divide, so
+ * asking the ladder which rung produced a figure is the question that actually
+ * has an answer — and it keeps working if a priced rung is ever added above
+ * the pilot.
  */
 export function ourRowNote(): string {
-  const suggested = PRICING_TIERS.find((tier) => tier.isSuggested)
-  const perPost = suggested ? perPostUsd(suggested) : null
-  if (!suggested || perPost === null) {
-    return 'Every post is written, checked, scheduled, posted to your own accounts and reported on.'
+  const priced = PRICING_TIERS.find((tier) => perPostUsd(tier) !== null)
+  const perPost = priced ? perPostUsd(priced) : null
+  if (!priced || perPost === null) {
+    return 'Every video is written from your own material, checked before it goes anywhere, and reported on against your own goal.'
   }
-  return `${suggested.name} works out at $${perPost} a post — written, checked, posted to accounts you own and reported on. The two-week pilot costs more per post, because twelve videos is a small number to divide by.`
+  return `${priced.name} works out at $${perPost} a video — written, checked, delivered as approved files and reported on against your own goal. It is the dearest rung per video, because twelve videos is a small number to divide by; the retainer's volume is agreed with you.`
 }

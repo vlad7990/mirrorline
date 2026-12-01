@@ -156,7 +156,7 @@ function plansSection(): CorpusSection {
   const addon = [
     `Add-on: ${ADDON_NAME} — ${ADDON_PRICE} ${ADDON_PERIOD}`,
     `  What it is: ${ADDON_SUMMARY}`,
-    `  Volume: ${ADDON_EPISODES_PER_MONTH} episodes a month; Scale already includes one.`,
+    `  Volume: ${ADDON_EPISODES_PER_MONTH} episodes a month, on any rung (D160).`,
     `  Not open yet — ${WAITLIST_LABEL} only, and there is nothing to pay. ${PRIVATE_UNTIL_APPROVED} ${WHY_NOT_OPEN}`,
     `  ${ADDON_FACTS.map((fact) => `${fact.label}: ${fact.detail}`).join(' ')}`,
   ].join('\n')

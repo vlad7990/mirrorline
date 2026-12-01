@@ -10260,3 +10260,71 @@ label is Vlad's; a storage bucket would need its own RLS review, which
 `20261123020000_jobs.sql` already says is "its own review". Both wait for the
 VIDEO session's bucket to land, per Vlad's rule that no migration comes from
 this session until theirs does.
+
+## D160 — five plans became the four rungs of §2.1, and one of the removals was a judgement
+
+**30 November 2026. SCAN. Decided from the owner directive of the same day and
+Master Architecture v1.2 §2.1.**
+
+The site offered five monthly plans. §2.1's table offers four rungs — a free
+teaser, a $79 one-off report, a $750 two-week pilot and a $1,500–$2,500 monthly
+retainer — and the directive declares §2.1 the authority wherever a legacy
+commercial policy conflicts with it. `pricing-tiers.ts` is now that table, and
+`09_SERVICES.md` §11 has been rewritten to match, with the old plans kept under
+§11b rather than deleted.
+
+**Three removals were named in the directive. The fourth was mine.**
+
+Studio ($79/mo, waitlisted), Scale ($3,000/mo) and the old monthly volumes were
+listed as superseded. **Creator ($499/mo) was not** — and I removed it anyway,
+which is the only part of this worth arguing about. The reasoning: §2.1's table
+reads as the complete ladder rather than a selection from one, and a $499
+monthly plan cannot sit anywhere in it. It is not the retainer, whose band
+starts at $1,500. Leaving it would have meant publishing a monthly plan outside
+the only monthly band the architecture approves, which is the same class of
+contradiction the directive asked to clear. **Logged here rather than left in a
+commit message because it is an inference from an absence, and Vlad may simply
+disagree** — if Creator should survive, it is one entry to restore and a band to
+widen.
+
+**The $79 was the real hazard.** It used to be a monthly subscription and is now
+a one-off report. For a while both would have been true in the same repository,
+which is the one thing a price list may never do, so `pricing-tiers.test.ts` now
+asserts that exactly one rung carries that figure and that its `priceKind` is
+`one-off`.
+
+**Four price *kinds*, because `priceUsd === null` was doing three jobs.** Free,
+one-off, total and range each behave differently under division, and the old
+code inferred all of them from one null. That is how the home page came to
+render `$null a day`: it printed `perDayUsd(tier)` unconditionally, which was
+correct while every sellable plan had a monthly figure and wrong the moment
+three of four rungs did not. `priceKind` makes the branch explicit, and a test
+asserts a daily rate appears for exactly the rungs that have one.
+
+**The "no credits" contradiction is two senses of one word.** §10 promises no
+credits; §2.1 credits the report against the pilot once. §10 means no prepaid
+usage balance — the clip-subscription model P3 complains about. §2.1 means a
+one-off reduction on a one-off purchase. Both stand, and §10 now says which it
+means. The retainer has neither.
+
+**The volumes went because they were promises to publish.** "90 posts a month",
+"3 platforms", "scheduling". §2.1 authorises approved file delivery *until
+publishing is authorised*, and the retainer's cadence is agreed per client, so a
+calendar drawn for it would picture a cadence nobody had agreed. The pilot keeps
+its 12 videos: that is a deliverable, not a rate. One consequence worth naming —
+the month-preview control on /pricing now has a single option, so it renders as
+a statement instead of a radiogroup of one.
+
+**What this deliberately did not touch.** The studio app still shows "Growth
+plan" and "Upgrade to Scale" in `plan-card.tsx` and `workspace-switcher.tsx`.
+Those are sample data behind a login with no price attached, and the switcher's
+wording comes from a design reference PNG that `DESIGN.md` locks. Scoped to a
+follow-up rather than swept in here, because the public price list is what a
+prospect pays against and the two have different review needs. **Also untouched:
+the per-week volume illustrations on the segment pages** — they read as "what
+accounts like yours run at" rather than as a plan deliverable, and changing them
+alters those pages' argument rather than correcting a price.
+
+Nothing here activates payment processing, changes a Stripe object or moves
+money. `checkoutMode()` still resolves to `unavailable` with no key present,
+which is still the normal case.

@@ -90,11 +90,9 @@ export const ADDON_FACTS: readonly AddonFact[] = [
     detail:
       'Cut from the recordings you already send us, then titled, chaptered and given a thumbnail.',
   },
-  {
-    label: 'One of them is already in Scale',
-    detail:
-      'Scale includes an episode a month, so there the add-on takes you from one to two rather than from none to two. On every other plan it is both of them.',
-  },
+  // The "one of them is already in Scale" fact went with the Scale plan
+  // (D160). Scale was the only rung that included an episode, so the add-on is
+  // now both episodes on every rung and there is no exception left to explain.
   {
     label: 'The shorts get somewhere to point',
     detail:

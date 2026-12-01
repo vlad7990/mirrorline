@@ -72,20 +72,44 @@ describe('normaliseHandles', () => {
 })
 
 describe('plan actions', () => {
-  test('only Pilot and Creator can be bought outright', () => {
+  test('the report and the pilot are the two with one price to pay', () => {
+    expect(planAction('report')).toBe('checkout')
     expect(planAction('pilot')).toBe('checkout')
-    expect(planAction('creator')).toBe('checkout')
   })
 
-  test('Growth and Scale are set up on a call', () => {
-    expect(planAction('growth')).toBe('book')
-    expect(planAction('scale')).toBe('book')
+  test('the retainer is set up on a call, because its terms are agreed', () => {
+    // Master §2.1 leaves the retainer's volume, cadence and commercial terms
+    // "to be agreed", so a checkout button would be selling an unspecified
+    // scope.
+    expect(planAction('retainer')).toBe('book')
+    expect(actionCopy('retainer', 'unavailable').label).toBe('Book a call')
   })
 
-  test('Studio is a waitlist and nothing else', () => {
-    // 09 §11: nothing on the site may imply it can be bought today.
-    expect(planAction('studio')).toBe('waitlist')
-    expect(actionCopy('studio', 'unavailable').label).toBe('Join the waitlist')
+  test('the free teaser asks for an email and never for a card', () => {
+    expect(planAction('teaser')).toBe('email')
+
+    const copy = actionCopy('teaser', 'unavailable')
+    expect(copy.label).toBe('Get the free page')
+    expect(copy.note).toMatch(/nothing to pay/i)
+    expect(copy.note).toMatch(/no card/i)
+  })
+
+  test('no rung is a waitlist any more', () => {
+    // Studio was the only waitlisted plan and the v1.2 ladder retired it
+    // (D160). `planAction` has no waitlist outcome left, so an unknown id
+    // falls through to the call rather than to copy about a closed plan.
+    for (const id of ['teaser', 'report', 'pilot', 'retainer']) {
+      expect(planAction(id), id).not.toBe('waitlist')
+    }
+    expect(actionCopy('studio', 'unavailable').label).not.toBe('Join the waitlist')
+  })
+
+  test('says plainly that nothing is charged while checkout is unconnected', () => {
+    // Non-negotiable 11: test mode only, and no key exists in this repo. The
+    // button has to say what it does rather than imply a payment.
+    const copy = actionCopy('report', 'unavailable')
+
+    expect(copy.note).toMatch(/nothing will be charged/i)
   })
 })
 
