@@ -8678,3 +8678,112 @@ Still **NOT_RUN**, and the reason changed. The schema blocker is gone.
 nothing else. But **no route calls the snapshot**, so no scan has been through
 it end to end, and the brand check has no producer. Two distinct blockers,
 neither of them the schema.
+
+---
+
+# 1 December 2026 — a client can open their report
+
+## What a user can now do that they could not yesterday
+
+**Open `/app/report/<id>` and read the $79 report.** Yesterday the snapshot and
+the view model existed and nothing called either of them; both documents said
+so in their own words. Today there is a route, and this is what it renders:
+
+![The report at 1440](screens-built/report--1440--light.png)
+
+![The report at 390](screens-built/report--390--light.png)
+
+Both screenshots are from a **real signed-in session against a seeded report**,
+taken by `e2e/report-route.spec.ts`. Not mocked, and not drawn by hand.
+
+On the page: the cover with the client's own trading name and the stored scan
+date, the research counts with their definitions, the findings with whether
+each came from posts or from guidance, the format cards with fit bars and
+beats, the guarantee verbatim from the constant with this report's actual
+verdict, the cadence, the compliance notes, and one block saying what the
+report does not claim.
+
+**Print or save as PDF** works on the same page and produces the same document
+— the existing print stylesheet, no new dependency.
+
+## The brand check exists, and it reads meaning rather than keywords
+
+D163 said there was no brand checker because the obvious one gets the
+semantics backwards. Vlad rejected removing the requirement, so there is now a
+better one (#74, merged).
+
+The case it was built around: a force-free trainer's avoid list contains
+"prong collars", and **four of these five sentences are content they want to
+publish** —
+
+| Sentence | Verdict |
+|---|---|
+| "Use a prong collar for a reactive dog" | **fails** |
+| "Never use a prong collar" | passes |
+| "A prong collar suppresses the bark and leaves the fear" | passes |
+| "What a prong collar does to a dog's throat" | passes |
+| "Instead of a prong collar, try a front-clip harness" | passes |
+
+A substring match refuses four good briefs for every bad one it catches. So
+the deterministic leg never touches the avoid list — it holds only the four
+conditions no sentence can rescue (a guaranteed platform outcome, an invented
+price, an unverifiable credential, an unlabelled AI scene) — and a second leg
+asks the model which of six things the brief is *doing* about each prohibited
+term, with a quote from the brief required for every answer.
+
+`passed` needs six positive conditions, evidence among them. A provider
+outage, an unparseable reply, an empty profile and a brief nobody read all
+produce `not-checked`, which the gate already refuses.
+
+## Evidence, by kind
+
+| Kind | What |
+|---|---|
+| **Actual functionality** | `ƒ /app/report/[reportId]` in the build output; `agent: 'compliance'` rows written per brief |
+| **Local fixture results** | 1,988 tests / 104 files; lint, typecheck, build, licence-check |
+| **Live preview evidence** | 4 Playwright tests against the preview database and a real session; both screenshots above |
+| **Production evidence** | **None.** Nothing here has run in production |
+
+The two e2e assertions worth naming, because they can be made nowhere else:
+the suite runs with an **empty `ANTHROPIC_API_KEY`**, so the guarantee must
+read "Needs review · 0 of 3 distinct formats qualify" — a "passed" there would
+mean an unchecked brief had qualified; and a report id this workspace may not
+see returns **404**, not a permission error.
+
+## Two defects that only looking at the page could find
+
+1. The storyboard frames are 9:16, so four across a full-width card stood
+   **440px tall** and the storyboard became the page. Capped.
+2. "This scan found nothing solid enough to report here" has no "here" when it
+   is one bullet in a list. Each disclosed omission now names its section:
+   *"Videos to film — …"*.
+
+Neither would ever have failed a test. That is the whole argument for the
+screenshot rule.
+
+## Still not true, said plainly
+
+- **No report with real briefs has been seen.** The keyless run has none to
+  show, so the briefs section, its format filter and its expandable filming
+  notes are covered by unit tests and by nothing visual. That needs a keyed
+  run, which is a paid run.
+- **Whether the model reads the five sentences correctly is unproven.** Every
+  brand-check test fakes the provider; what is tested is the wiring, which is
+  where "a 503 became a pass" lives. `lib/compliance/*` is outside D134's
+  gated set, so it merged without an eval — but the eval is worth adding now
+  that the route gives it somewhere real to run.
+- **Gate E-02 is still NOT_RUN.** One of its two blockers is gone: the
+  snapshot has a caller and the brand check has a producer. What remains is an
+  end-to-end scan through the new path, which needs a key.
+
+## Needs Vlad
+
+1. **The eval on #70** — the full card is in the PR and in
+   `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` § EV-4. ~$1.75 expected,
+   $8 cap, preview only, seven acceptance criteria fixed before the run.
+   **Three of them are new**, because a 3/3 pass would not have proved what
+   #70 claims.
+2. **Is the guarantee allowed on the report page while #60 is held?** The view
+   model (merged, D164) includes it and renders the constant verbatim. If the
+   hold covers this surface too, say so and it comes out.
+3. #56 and #60 stay held. Untouched.
