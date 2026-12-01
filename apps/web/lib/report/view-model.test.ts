@@ -1,0 +1,495 @@
+/**
+ * What the report shows, and what it refuses to make up.
+ *
+ * The block that matters most is `the five components we cannot build`. It
+ * asserts that the sample report's quantitative sections are **omitted with a
+ * reason** rather than rendered with an estimate — which is the whole substance
+ * of master §8.1's "omitting deferred sections instead of showing invented
+ * numbers or empty faux-analytics".
+ *
+ * `the guarantee is verbatim` guards the other legal-sensitive half: the
+ * sample's build note says render the Chapter 9 wording from constants and do
+ * not paraphrase it, so the test compares against the exported constant rather
+ * than a copy typed into this file.
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import { GUARANTEE_POLICY_VERSION, GUARANTEE_TEXT } from '../guarantee/gate'
+import type { NicheReportFindings, TrendExample } from '../niche-scan/report'
+import type { OriginalityVerdict } from '../originality/gate'
+import type { VideoIdea } from '../scripts/video-idea'
+
+import { buildReportSnapshot, type ReportSnapshot } from './snapshot'
+import {
+  COMPLIANCE_NOTES,
+  FORMAT_CARDS_WANTED,
+  KEY_FINDINGS_WANTED,
+  REPORT_COMPONENTS,
+  formatCards,
+  keyFindings,
+  omittedComponents,
+  platformsObserved,
+  renderedIds,
+  reportView,
+  type ReportViewInput,
+} from './view-model'
+
+function passing(): OriginalityVerdict {
+  return {
+    outcome: 'passed',
+    similarity: 0,
+    limit: 0.5,
+    longestPhrase: { phrase: '', words: 0 },
+    phraseWordLimit: 7,
+    copiedSentences: [],
+    reasons: [],
+    attempt: 1,
+    isTerminal: false,
+    comparedAgainst: [],
+    notComparedAgainst: [],
+  }
+}
+
+function idea(formatName: string): VideoIdea {
+  return {
+    title: 'The recall correction',
+    formatName,
+    hook: 'Your dog ignores you at the park.',
+    beats: [
+      { label: 'Hook', text: 'Your dog ignores you at the park.' },
+      { label: 'Setup', text: 'Most owners repeat the cue, louder.' },
+      { label: 'Payoff', text: 'Reward the turn, not the arrival.' },
+      { label: 'Call to action', text: 'Try it on one walk this week.' },
+    ],
+    footage: ['Wide at the park'],
+    fact: 'We train force-free in Austin',
+    originality: passing(),
+    objective: { goal: 'Book first sessions', audience: 'Owners off-lead' },
+    evidence: [
+      {
+        sourceRef: 'https://instagram.com/p/real-post',
+        relevance: 'A comparable trainer runs this weekly.',
+        classification: 'post_observation',
+        limitations: null,
+      },
+    ],
+    creativeDirection: {
+      targetSeconds: 32,
+      pacing: 'One idea per beat.',
+      captionStyle: 'Burned in.',
+      brandTone: 'Calm.',
+      bRoll: null,
+    },
+    clientFacts: { factRefs: ['We train force-free in Austin'], cta: 'Ask.' },
+    restrictions: { avoid: [], consent: 'Own footage.', aiDisclosure: 'None.' },
+    validation: null,
+    handoff: null,
+  }
+}
+
+function example(platform: TrendExample['platform'], url: string): TrendExample {
+  return {
+    url,
+    platform,
+    formatName: 'The correction',
+    hookType: 'contrarian claim',
+    lengthSeconds: 19,
+    views: null,
+    viewsPerFollower: null,
+    accountSizeBucket: null,
+    postedAt: null,
+    whyItWorks: 'The correction is on screen first.',
+    sourceNote: 'Found via search',
+  }
+}
+
+function findings(overrides: Partial<NicheReportFindings> = {}): NicheReportFindings {
+  return {
+    topFormats: [
+      {
+        name: 'The correction',
+        whyItWorks: 'Names the mistake in the first second.',
+        beats: ['Name it', 'Explain', 'Show the fix', 'CTA'],
+        fit: 9,
+        fitReason: 'Fit 9: she corrects this weekly.',
+      },
+    ],
+    topHooks: [{ text: 'Stop doing X', basis: 'posts', brandRisk: null }],
+    topics: [{ text: 'Reward timing', basis: 'guidance', brandRisk: null }],
+    lengths: [{ secondsMin: 15, secondsMax: 22, note: 'Hook-led single point.', basis: 'posts' }],
+    postingPatterns: [{ text: 'One to two a day, weekdays', basis: 'guidance', brandRisk: null }],
+    examples: [example('tiktok', 'https://instagram.com/p/a')],
+    sourcesUsed: [
+      {
+        title: 'A real guide',
+        url: 'https://realsite.test/g',
+        domain: 'realsite.test',
+        kind: 'guide',
+      },
+    ],
+    evidenceCaveat: null,
+    firstVideos: [],
+    ...overrides,
+  }
+}
+
+function snapshotOf(overrides: Partial<NicheReportFindings> = {}, briefs = 3): ReportSnapshot {
+  const names = ['The correction', 'The myth', 'The walkthrough'].slice(0, briefs)
+
+  return buildReportSnapshot({
+    reportId: 'report-1',
+    niche: 'independent dog trainers',
+    findings: findings(overrides),
+    firstVideos: names.map(idea),
+    approvedFacts: ['We train force-free in Austin'],
+    isSample: false,
+  })
+}
+
+function view(overrides: Partial<ReportViewInput> = {}) {
+  return reportView({
+    snapshot: snapshotOf(),
+    brandName: 'Oakline Dog Training',
+    serviceArea: 'Austin',
+    scannedAt: '2026-11-30T20:00:00Z',
+    guaranteeText: GUARANTEE_TEXT,
+    guaranteePolicyVersion: GUARANTEE_POLICY_VERSION,
+    ...overrides,
+  })
+}
+
+/** A view over findings with one thing changed, and nothing else supplied. */
+function viewOf(overrides: Partial<NicheReportFindings>) {
+  return reportView({
+    snapshot: snapshotOf(overrides),
+    brandName: null,
+    serviceArea: null,
+    scannedAt: null,
+    guaranteeText: GUARANTEE_TEXT,
+    guaranteePolicyVersion: GUARANTEE_POLICY_VERSION,
+  })
+}
+
+describe('the sample report order is kept', () => {
+  it('returns all eleven components', () => {
+    expect(view().ordered).toHaveLength(REPORT_COMPONENTS.length)
+  })
+
+  it('returns them in the sample order', () => {
+    expect(view().ordered.map((component) => component.id)).toEqual([...REPORT_COMPONENTS])
+  })
+})
+
+describe('the five components we cannot build', () => {
+  it('omits the winner list because we observe posts, not accounts', () => {
+    // Not "nothing found" — we never look. A scan that ranked five accounts
+    // would need follower counts and cadence per account, and it collects
+    // neither.
+    const winner = view().winnerList
+
+    expect(winner.state).toBe('omitted')
+    expect(winner.reason).toBe('account-aggregates-absent')
+  })
+
+  it('omits the gap analysis because the client side would be mock data', () => {
+    const gap = view().gapAnalysis
+
+    expect(gap.state).toBe('omitted')
+    expect(gap.reason).toBe('client-baseline-unavailable')
+  })
+
+  it('holds the offer ladder by default', () => {
+    const ladder = view().offerLadder
+
+    expect(ladder.state).toBe('omitted')
+    if (ladder.state === 'omitted') expect(ladder.reason).toBe('commercially-held')
+  })
+
+  it('renders the offer ladder only when explicitly released', () => {
+    expect(view({ offerLadderReleased: true }).offerLadder.state).toBe('rendered')
+  })
+
+  it('gives every omission a sentence a client could read', () => {
+    for (const omitted of omittedComponents(view())) {
+      expect(omitted.note.length).toBeGreaterThan(0)
+      // Not an apology for a bug, and not a promise about a date.
+      expect(omitted.note.toLowerCase()).not.toContain('error')
+      expect(omitted.note.toLowerCase()).not.toContain('coming soon')
+    }
+  })
+
+  it('never invents a score, a quartile or a benchmark', () => {
+    // The strongest available form of this assertion: the serialised view must
+    // not contain the field names those sections would need. If somebody adds
+    // an opportunity score later, this fails and makes them justify it.
+    const serialised = JSON.stringify(view())
+
+    for (const invented of [
+      'opportunityScore',
+      'topQuartile',
+      'benchmarkValue',
+      'postingGap',
+      'accountsTracked',
+      'followers',
+      'avgViews',
+    ]) {
+      expect(serialised).not.toContain(invented)
+    }
+  })
+})
+
+describe('scan metrics are counts, not estimates', () => {
+  it('counts the posts and sources it really used', () => {
+    const metrics = view().scanMetrics
+
+    expect(metrics.state).toBe('rendered')
+    if (metrics.state === 'rendered') {
+      expect(metrics.data.postsObserved).toBe(1)
+      expect(metrics.data.sourcesConsulted).toBe(1)
+    }
+  })
+
+  it('omits itself entirely when the scan looked at nothing', () => {
+    const empty = viewOf({ examples: [], sourcesUsed: [] })
+
+    expect(empty.scanMetrics.state).toBe('omitted')
+    if (empty.scanMetrics.state === 'omitted') {
+      expect(empty.scanMetrics.reason).toBe('nothing-found')
+    }
+  })
+
+  it('carries the scan own thin-evidence caveat when it set one', () => {
+    const thin = viewOf({ evidenceCaveat: 'Very little public short video in this niche.' })
+
+    if (thin.scanMetrics.state === 'rendered') {
+      expect(thin.scanMetrics.data.evidenceCaveat).toContain('Very little')
+    }
+  })
+})
+
+describe('key findings', () => {
+  it('puts observed claims before guidance', () => {
+    const found = keyFindings(
+      findings({
+        topHooks: [{ text: 'From a guide', basis: 'guidance', brandRisk: null }],
+        topics: [{ text: 'From posts', basis: 'posts', brandRisk: null }],
+      }),
+    )
+
+    expect(found[0]?.headline).toBe('From posts')
+  })
+
+  it('keeps at most three', () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      text: `finding ${index}`,
+      basis: 'posts' as const,
+      brandRisk: null,
+    }))
+
+    expect(keyFindings(findings({ topHooks: many, topics: [] }))).toHaveLength(KEY_FINDINGS_WANTED)
+  })
+
+  it('returns fewer than three rather than padding', () => {
+    // Padding to three with topics the scan did not treat as findings would be
+    // inventing a finding.
+    const found = keyFindings(
+      findings({ topHooks: [{ text: 'Only one', basis: 'posts', brandRisk: null }], topics: [] }),
+    )
+
+    expect(found).toHaveLength(1)
+  })
+
+  it('carries the basis, because it is a claim about evidence', () => {
+    expect(keyFindings(findings())[0]?.basis).toBe('posts')
+  })
+
+  it('carries a brand risk when the topic splits the niche', () => {
+    const found = keyFindings(
+      findings({
+        topHooks: [{ text: 'Board and train', basis: 'posts', brandRisk: 'Takes a side.' }],
+        topics: [],
+      }),
+    )
+
+    expect(found[0]?.brandRisk).toBe('Takes a side.')
+  })
+
+  it('omits the section when the scan found no claims', () => {
+    expect(viewOf({ topHooks: [], topics: [] }).keyFindings.state).toBe('omitted')
+  })
+})
+
+describe('format cards', () => {
+  it('carries the fit and the reason behind it', () => {
+    const cards = formatCards(findings())
+
+    expect(cards[0]?.fit).toBe(9)
+    expect(cards[0]?.fitReason).toContain('Fit 9')
+  })
+
+  it('keeps at most four', () => {
+    const many = Array.from({ length: 7 }, (_, index) => ({
+      name: `format ${index}`,
+      whyItWorks: 'Because.',
+      beats: ['a', 'b'],
+      fit: 5,
+      fitReason: null,
+    }))
+
+    expect(formatCards(findings({ topFormats: many }))).toHaveLength(FORMAT_CARDS_WANTED)
+  })
+
+  it('does not invent beat timestamps', () => {
+    // The sample shows a timestamped beat timeline. The scan stores beats as
+    // plain strings with no timings, so the card carries strings.
+    const cards = formatCards(findings())
+
+    expect(cards[0]?.beats).toEqual(['Name it', 'Explain', 'Show the fix', 'CTA'])
+    expect(JSON.stringify(cards)).not.toContain('"t"')
+  })
+})
+
+describe('the guarantee is verbatim', () => {
+  it('passes the approved sentence through untouched', () => {
+    const guarantee = view().guarantee
+
+    expect(guarantee.state).toBe('rendered')
+    if (guarantee.state === 'rendered') {
+      expect(guarantee.data.text).toBe(GUARANTEE_TEXT)
+      expect(guarantee.data.policyVersion).toBe(GUARANTEE_POLICY_VERSION)
+    }
+  })
+
+  it('is always rendered, including when it did not pass', () => {
+    // A report that hides its own guarantee when it failed is the version we
+    // could not defend. The gate's verdict changes the words around it, never
+    // whether it appears.
+    const guarantee = view().guarantee
+
+    expect(guarantee.state).toBe('rendered')
+    if (guarantee.state === 'rendered') {
+      expect(guarantee.data.passed).toBe(false)
+      // Checked across the list rather than at a position. More than one rule
+      // can refuse the same brief, and the order they come back in is the
+      // gate's business, not this test's.
+      expect(guarantee.data.failures.some((line) => line.includes('brand-check-not-run'))).toBe(
+        true,
+      )
+      expect(guarantee.data.failures.every((line) => line.startsWith('report-1:'))).toBe(true)
+    }
+  })
+
+  it('states the required count rather than leaving it implied', () => {
+    const guarantee = view().guarantee
+
+    if (guarantee.state === 'rendered') expect(guarantee.data.required).toBe(3)
+  })
+})
+
+describe('the briefs', () => {
+  it('reports what we produced rather than the sample ten', () => {
+    const first = view().firstVideos
+
+    expect(first.state).toBe('rendered')
+    if (first.state === 'rendered') {
+      expect(first.data.produced).toBe(3)
+      expect(first.data.guaranteeRequires).toBe(3)
+    }
+  })
+
+  it('omits the section when the scan kept nothing', () => {
+    const none = reportView({
+      snapshot: buildReportSnapshot({
+        reportId: 'report-1',
+        niche: 'dog trainers',
+        findings: findings(),
+        firstVideos: [],
+        approvedFacts: [],
+        isSample: false,
+      }),
+      brandName: null,
+      serviceArea: null,
+      scannedAt: null,
+      guaranteeText: GUARANTEE_TEXT,
+      guaranteePolicyVersion: GUARANTEE_POLICY_VERSION,
+    })
+
+    expect(none.firstVideos.state).toBe('omitted')
+    if (none.firstVideos.state === 'omitted') {
+      expect(none.firstVideos.reason).toBe('nothing-found')
+    }
+  })
+})
+
+describe('the cover', () => {
+  it('names the client business rather than the workspace', () => {
+    const cover = view().cover
+
+    if (cover.state === 'rendered') expect(cover.data.brandName).toBe('Oakline Dog Training')
+  })
+
+  it('passes the scan date through without formatting it', () => {
+    const cover = view().cover
+
+    if (cover.state === 'rendered') expect(cover.data.scannedAt).toBe('2026-11-30T20:00:00Z')
+  })
+
+  it('lists only platforms the examples were actually found on', () => {
+    expect(
+      platformsObserved(
+        findings({
+          examples: [
+            example('tiktok', 'https://a.test/1'),
+            example('instagram', 'https://a.test/2'),
+            example('tiktok', 'https://a.test/3'),
+          ],
+        }),
+      ),
+    ).toEqual(['tiktok', 'instagram'])
+  })
+
+  it('lists no platforms when there were no examples', () => {
+    expect(platformsObserved(findings({ examples: [] }))).toEqual([])
+  })
+})
+
+describe('the compliance note', () => {
+  it('comes from constants, not from the scan', () => {
+    const compliance = view().compliance
+
+    expect(compliance.state).toBe('rendered')
+    if (compliance.state === 'rendered') expect(compliance.data).toBe(COMPLIANCE_NOTES)
+  })
+
+  it('states the structure-only remake policy and the AI label', () => {
+    const joined = COMPLIANCE_NOTES.join(' ').toLowerCase()
+
+    expect(joined).toContain('structure only')
+    expect(joined).toContain('labelled')
+    expect(joined).toContain('approval')
+  })
+})
+
+describe('what a surface is told to draw', () => {
+  it('lists the rendered components', () => {
+    expect(renderedIds(view())).toEqual([
+      'cover',
+      'scan-metrics',
+      'key-findings',
+      'format-cards',
+      'guarantee',
+      'first-videos',
+      'plan-30',
+      'compliance',
+    ])
+  })
+
+  it('lists the omitted ones separately, so neither can be rendered as empty', () => {
+    expect(omittedComponents(view()).map((component) => component.id)).toEqual([
+      'winner-list',
+      'gap-analysis',
+      'offer-ladder',
+    ])
+  })
+})
