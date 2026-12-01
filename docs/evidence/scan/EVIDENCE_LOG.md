@@ -63,8 +63,8 @@ belong to VIDEO/GEN or to a later gate.
 |---|---|---|---|
 | E-00 | Repository reconciliation | **PASS** | SHA, branch, worktrees, open PRs (#42/#44/#46/#47), implementation and test state, existing agents and tools all observed and written up in `docs/plan/REPORT_V1_PLAN.md`. **Limitation: the deploy half was not observable** — production build and run state are SCAN-E-006, BLOCKED. Nothing was assumed from the historical docs |
 | E-01 | SCAN bounds | **PASS** | Named rejection rules (`not-an-object`, `placeholder-text`, `nothing-substantive`), search/time/lease/spend constants, lease-math assertions in `budget.test.ts`, and duplicate-claim protection via `claim_job` + `jobs_one_pending` all verified. **Limitation: verified in source and hermetic tests, not in a live run** |
-| E-02 | Report guarantee | **NOT_RUN** | The gate exists and is unit-tested (SCAN-E-004) but **is not wired to a scan**, so distinct formats, complete briefs, permitted evidence and the fact/originality/brand checks have not been exercised end to end. Blocked behind the brief contract |
-| E-03 | 10+2 evaluation | **NOT_RUN** | Fixtures not yet frozen. §4 below |
+| E-02 | Report guarantee | **NOT_RUN** | **Updated 30 Nov.** The gate is now wired (#58): `from-briefs.ts` maps a `VideoIdea` plus its verdicts into a `GateBrief`, and `checkGuarantee` has a caller for the first time. Wiring it established the blocker precisely — **the gate fails closed on every brief the pipeline can produce**, because seven of the eleven §7.1 components (objective, evidence, creative-direction, client-facts, restrictions, validation, handoff) have no field on `VideoIdea`. Asserted in `from-briefs.test.ts`, so the suite fails when the last one lands. Still NOT_RUN end to end: no scan has been through it, and it cannot pass until the schema grows |
+| E-03 | 10+2 evaluation | **NOT_RUN** | **Updated 30 Nov.** Fixtures **are** frozen — twelve of them, `eval-fixtures.ts`, deep-frozen and synthetic (#53); the earlier "not yet frozen" note is stale. Two things are still missing and they differ in kind: **no runner consumes them** (`eval-fixtures` is imported by nothing but its own test), and **the fixtures record no observation date**, though §4 below requires one per case — so one of §9.1's four pre-sale checks cannot be exercised from them at all. Amending a frozen suite is a decision rather than a fix; see §4a |
 | E-04 | Report artifact | **NOT_RUN** | Five of the eleven report components are absent and there is no delivered snapshot |
 | E-05 | Authentic Slice 1 | **NOT_APPLICABLE** to SCAN | VIDEO owns it (#44) |
 | E-06 | Compliance negatives | **NOT_RUN** | The SCAN-side negatives are in §5 below; the preview-relabel and AI-cap cases are VIDEO/GEN |
@@ -101,10 +101,14 @@ the browser/viewport with each.
 
 ## 4. Frozen 10+2 evaluation (Evidence Pack §2.1)
 
-**Fixtures are not frozen yet, so every row is `NOT_RUN`.** They must be frozen
-*before* testing, and if the suite changes it is documented and rerun. Fixtures
-are explicitly synthetic: **no invented real businesses, no invented post
-statistics, no fabricated evidence.**
+**Updated 30 November 2026. The fixtures are frozen now** — twelve of them, in
+`apps/web/lib/niche-scan/eval-fixtures.ts`, deep-frozen at module load (#53).
+Every row below is still `NOT_RUN`, for a different reason than before: the
+suite exists and nothing runs it.
+
+They were frozen *before* testing, as required, and if the suite changes it is
+documented and rerun. Fixtures are explicitly synthetic: **no invented real
+businesses, no invented post statistics, no fabricated evidence.**
 
 Scoring, written down so it cannot be renegotiated afterwards: **at least 9 of
 10 representative cases** must qualify pre-sale and produce three distinct
@@ -140,6 +144,31 @@ live evidence sufficiency; a live evaluation needs Vlad's approval and a spend
 cap.
 
 ---
+
+### 4a. Two gaps found on 30 November, and why neither was quietly fixed
+
+**The fixtures record no observation date.** `FixtureEvidence` carries
+`evidenceId`, `sourceRef`, `classification`, `formatDescription`, `relevance`
+and `limitations` — and no date. §4 above requires "source refs **and
+observation dates**" per case, and §9.1's second pre-sale check is
+*observation date/source*. So that check cannot be exercised against this
+suite at all: a runner would have to either skip it or invent a date.
+
+The obvious fix is to add the field. I have not, and the reason is the freeze.
+§9.2 requires the scenarios frozen *before* testing precisely so that a
+disappointing result cannot be answered by adjusting the inputs. Amending a
+frozen suite before it has ever run is a smaller version of the same move, and
+it should be Vlad's call rather than a commit. **It is a one-field change the
+moment he says so**, and the suite has never run, so nothing is invalidated by
+doing it now rather than later.
+
+**A fixture-mode runner would not test what it appears to.** The fixtures hold
+*inputs* — niche, profile, evidence — and no canned model output. A runner
+over them could exercise the evidence rules and the §9.1 pre-sale checks for
+free, which is worth having; it could **not** produce reports or briefs without
+calling the model, so it cannot speak to scan acceptance, brief completeness or
+the guarantee. Any fixture-mode result must therefore be labelled for the half
+it covers. It is not a cheap EV-2 and must not be reported as one.
 
 ## 5. Negative controls (Evidence Pack §2.3)
 
