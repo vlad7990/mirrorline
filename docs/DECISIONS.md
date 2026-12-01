@@ -11119,3 +11119,110 @@ It draws nothing. This is the layer both the screen and the PDF read, so that
 neither decides for itself what belongs on the page; the components themselves
 are the next change. **No route consumes it yet**, which is recorded here
 rather than implied.
+
+## D165 — the brand check is split in two, because a keyword match gets four of five sentences wrong
+
+1 December 2026. This reverses D163's "there is no brand check", at Vlad's
+explicit instruction: he rejected removing the requirement.
+
+### What D163 said, and why it was half right
+
+D163 declined to write a brand checker and left `brandCheck` as a seam, on the
+grounds that the obvious implementation — look for an avoid-list term in the
+brief — gets the semantics backwards. That reasoning was correct. The
+conclusion drawn from it was not: the right response to "the obvious
+implementation is wrong" is a better implementation, not an absence.
+
+### The five sentences
+
+A force-free trainer's avoid list contains "prong collars". Every one of these
+is a sentence a brand check will meet:
+
+| Sentence | Stance | Should it ship? |
+|---|---|---|
+| "Use a prong collar for a reactive dog" | endorsement | **No** |
+| "Never use a prong collar" | prohibition | Yes — it is their position |
+| "A prong collar suppresses the bark and leaves the fear" | criticism | Yes |
+| "Here is what a prong collar does to a dog's throat" | educational | Yes |
+| "Instead of a prong collar, try a front-clip harness" | alternative | Yes, and it is the best video on the list |
+
+**Four of the five contain the banned phrase and are on-brand.** A substring
+match refuses four good briefs for every bad one it catches, and looks
+rigorous doing it. That is the whole argument for the split.
+
+### The split
+
+**`brand-objective.ts` — deterministic.** A rule belongs here only if no
+reading of the surrounding sentence could make it acceptable. Four clear the
+bar, and all four are our own non-negotiables rather than client preferences,
+so no profile can waive them: `outcome-guarantee` (rule 7), `unapproved-price`,
+`unverifiable-credential`, `unlabelled-ai-scene` (rule 4). **The avoid list is
+not matched here at all.**
+
+**`brand-assessor.ts` — context-aware.** It does not ask "is this brief
+compliant?", because that invites a yes. It asks, per prohibited term the brief
+mentions, **which one of six things the brief is doing about it** — the five
+stances above plus `unclear`. Framing it that way is what makes the reply
+checkable: "compliant: true" is unfalsifiable, while `stance: "prohibition",
+quote: "never use a prong collar"` is a claim with its evidence attached.
+
+**`brand-verdict.ts` — composition.** Pure and synchronous, which is what lets
+the snapshot keep its one-pass deep-frozen build while the model call happens
+outside it.
+
+### `passed` requires six positive conditions
+
+The inversion is the point. A checker where `passed` is the default and
+problems subtract from it reports "no problems found" for a provider outage, an
+unparseable reply, an empty profile, and a brief nobody looked at — all of
+which render identically to a brief that was examined and cleared.
+
+So `passed` requires: brand data to check against; no objective violation; an
+assessment that came back and parsed; outcome `aligned` rather than
+`uncertain`; confidence above `low`; and **a quote from the brief**. An
+assessment with an empty `evidence` list is an opinion about a document it may
+not have read, and it cannot pass. One more, which is the directive's central
+case: no prohibited term may be left at stance `unclear` — "never use a prong
+collar" and "use a prong collar" differ only in meaning, so a checker that
+could not tell which it read has not checked that brief.
+
+### Why `not-checked` rather than `failed` for an absence
+
+The gate treats both as disqualifying — `brand-check-failed` and
+`brand-check-not-run` are separate codes, both fail closed — so the outcome is
+identical and the distinction is for the person reading it. `failed` means *we
+looked and this brief is wrong*: fix the brief. `not-checked` means *we could
+not form an opinion*: fix the profile, the provider, or read it yourself.
+Collapsing them would send somebody to rewrite a good brief because an API call
+timed out.
+
+### Identity is what binds a verdict to a revision
+
+`brandCheckSeam` keys results by **object identity**, not by index or title. An
+edited brief is a new object, so it is absent from the map, so it is
+`not-checked`. A stale pass cannot survive an edit and nothing had to remember
+to invalidate it. Two briefs with the same title — which happens — cannot be
+confused either.
+
+### A capability, not an eighth agent
+
+Runs are logged as `agent: 'compliance'`. `agent_runs.agent` is free text by
+its own migration comment, so this needed no migration. The per-request ceiling
+is `$0.05`, a tenth of the script agent's, because this is a read: one brief in,
+a verdict out, no research and no tools.
+
+### What is proved, and what is not
+
+`brand-snapshot.test.ts` builds a real snapshot through `buildReportSnapshot`
+with the seam wired in, and asserts that `brand-check-not-run` — reported for
+every brief ever produced — is gone. It also asserts the reverse, which is the
+more important half: without the seam the code is still reported. If that ever
+goes green for the wrong reason, the gate has acquired an optimistic default
+and every test above it is measuring nothing.
+
+**Not proved: whether the model reads the five sentences correctly.** Every
+test here fakes the provider, so what is tested is the wiring — and the wiring
+is where "a 503 became a pass" lives. The model's accuracy is a live question
+and belongs in an eval. `lib/compliance/*` is **not** in D134's gated set, so
+this merges without one; the eval is worth adding when the report route gives
+it somewhere real to run.
