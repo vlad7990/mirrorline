@@ -491,6 +491,171 @@ rerun is on the same frozen case.
 
 ---
 
+## EV-4 · The #70 script-agent eval — ⏸ **READY, AWAITING YOUR RUN**
+
+PR #70 carries **D162**: the script agent is now asked for the four
+model-written §7.1 components — `objective`, `evidence`, `creativeDirection`,
+`clientFacts` — and is given, in the same prompt, the examples and sources it
+is allowed to cite. `first-videos.ts` and `scan.ts` are both in **D134's gated
+set**, so this cannot merge until you run the eval.
+
+**Do not let Claude Code run this.** It is a paid run and the decision to spend
+is yours.
+
+### Why a 3/3 pass is not sufficient on its own, and what changed because of it
+
+The eval as it stood asserted that a scan ends in a report with formats and
+videos in it. **That assertion cannot see what D162 changed.** An idea whose
+every citation was discarded by grounding still renders, still counts in
+`videos`, and would still have printed `PASS`. The failure mode D162 exists to
+prevent — a model asked to cite without being given the citable set, which
+invents a plausible URL in good faith — would have shown up as a green run.
+
+So the harness was extended on this branch (`scan-eval.live.test.ts`, which is
+**not** in D134's gated set, so changing it needs no eval of its own). Per case
+that expects videos it now asserts three things separately:
+
+| Assertion | Fails when |
+|---|---|
+| No §7.1 component the agent was asked for is absent | the agent skipped a component |
+| ≥ 1 evidence reference survived grounding | the agent cited nothing it was given, **or invented URLs we could not match** |
+| ≥ 1 profile fact survived grounding | a claim rests on no approved fact |
+
+`validation` and `handoff` are excluded by name: both are minted at delivery
+time (D161), so counting them as absences would fail every run by design.
+
+The summary line now prints `briefs: n/m complete`, `evidence ref(s) kept` and
+`fact ref(s) kept`, so the figures you paste into the PR answer the acceptance
+criteria directly instead of by inference.
+
+### Execution card — every line verified 1 December 2026
+
+Read from the repository and from `.env.local` presence checks in this session.
+**No secret value was read or printed.**
+
+| | Verified | Where |
+|---|---|---|
+| Repository / worktree | `/Users/vladb/Developer/mirrorline/mirrorline-brief` | `git worktree add`, this session |
+| Branch | `feat/brief-agent-fields` | `git branch --show-current` |
+| HEAD to evaluate | **`edae6376744d62cda8cf5fbea08dce5be3e1e1d6`** (`edae637`) | `git rev-parse HEAD` |
+| What that head is | `daa9eb0` (D162) + `b969a3a` (merge of `main`, conflict in `DECISIONS.md` resolved) + `edae637` (the harness assertions above) | `git log --oneline -3` |
+| Mergeability | `daa9eb0` was **CONFLICTING** against `main`; `edae637` is not | `gh pr view 70`, then `git merge main` |
+| Working tree | **clean** at the time of writing — re-check before you run | `git status --porcelain` |
+| Command | `pnpm eval:scan:dog` | `package.json:22` |
+| Expands to | `SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3 vitest run --config vitest.live.config.ts apps/web/lib/niche-scan/scan-eval.live.test.ts` | `package.json:22` |
+| Env file read | `apps/web/.env.local` → `process.env` | `vitest.live.config.ts` → `vitest.live.setup.ts` |
+| Env vars needed (**names only**) | `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | `scan-eval.live.test.ts` `beforeAll` |
+| **`.env.local` in this worktree** | **ABSENT — you must link it first.** See below | `ls apps/web/.env.local` |
+| Target database | preview Supabase **`qypakxvxnjmsvxmxiynf`** | project ref read as the subdomain of `SUPABASE_URL` in the main worktree's `.env.local`; owner-verified in the dashboard, **SCAN-E-010** |
+| Provider | Anthropic, direct `@anthropic-ai/sdk` | `lib/agents/anthropic-client.ts` |
+| Model, research leg | **`claude-sonnet-5`** | `research.ts:31` (`RESEARCH_MODEL`) |
+| Model, write leg | **`claude-sonnet-5`** | `write-leg.ts:49` (`WRITE_MODEL`) |
+| Per-request spend cap | `SCAN_MAX_REQUEST_USD = 2`, applied | `scan.ts:134`, `scan.ts:387` |
+| Run-level spend cap | **still none in code** — printed, never enforced | `scan-eval.live.test.ts` sums in `afterAll`, prints only |
+| Hermetic gates on this head | lint clean · typecheck 4 packages · **1918 tests / 99 files** · build · licence-check (443 packages, GSAP scope clean) | run in this worktree this session |
+
+### ⚠ Link `.env.local` before the first command, or the run proves nothing
+
+`mirrorline-brief` is a **new worktree** and has no `.env.local`. An absent
+`ANTHROPIC_API_KEY` puts the scan in **sample mode**: it finishes fast, costs
+nothing, writes a canned report — and the harness's `beforeAll` is the only
+thing standing between that and a false pass. Link it rather than copying, so
+there is still one copy of the secret on disk:
+
+```bash
+ln -s ~/Developer/mirrorline/mirrorline/apps/web/.env.local \
+      ~/Developer/mirrorline/mirrorline-brief/apps/web/.env.local
+```
+
+Then confirm presence — **counts, never values**:
+
+```bash
+cd ~/Developer/mirrorline/mirrorline-brief
+grep -c '^ANTHROPIC_API_KEY=' apps/web/.env.local          # expect 1
+grep -c '^SUPABASE_SERVICE_ROLE_KEY=' apps/web/.env.local  # expect 1
+grep -m1 '^SUPABASE_URL=' apps/web/.env.local | cut -d/ -f3 | cut -d. -f1
+#   expect: qypakxvxnjmsvxmxiynf   — the preview project, never uvwedufzjldfahlqtisk
+```
+
+### The run, start to finish
+
+```bash
+cd ~/Developer/mirrorline/mirrorline-brief
+git branch --show-current     # expect feat/brief-agent-fields
+git rev-parse HEAD            # expect edae637…
+git status --porcelain        # expect empty
+pnpm install                  # already done this session; harmless to repeat
+pnpm eval:scan:dog
+```
+
+### It writes to a database. This is not a read-only evaluation
+
+Per repeat the harness inserts one `workspaces` row and one `client_profiles`
+row with the service role, runs the real scan against them — which writes
+`agent_runs`, `niche_reports`, `drafts` and report examples — and then deletes
+the workspace in `afterAll`, which cascades the rest away. Three repeats, three
+workspaces, all three deleted.
+
+**Cleanup is not guaranteed on an abort.** `afterAll` does not run if you
+`Ctrl-C` the process or the machine sleeps through it. Leftovers are named
+`Scan eval dog-trainers <8-hex>#<n>` and are safe to delete by hand in the
+preview project. They are in **preview**, never production.
+
+### Expected cost, time, and the cap
+
+| | Figure | Basis |
+|---|---|---|
+| Live scans | 3 | `SCAN_EVAL_REPEATS=3` |
+| Expected cost | **~$1.75** | EV-1 measured `$1.74` for exactly this command on 30 November (`$0.571` + `$0.520` + `$0.646`) |
+| Arithmetic ceiling | **$6** | 3 × `SCAN_MAX_REQUEST_USD` ($2), if every scan ran to its per-request cap |
+| **Approved hard cap** | **$8** | your figure, 1 December — $6 ceiling plus one scan's headroom for a retry |
+| Wall time | **~10–12 min** | EV-1 measured 569s total; the per-case lease is 16 min |
+| Searches | ≤ 32 per scan, ≤ 96 for the run | `RESEARCH_SEARCH_CEILING`, a total across attempts |
+
+**The cap is enforced by you, not by the harness.** It prints a running
+per-case cost; nothing compares it to a ceiling and nothing aborts. Watch the
+per-case line and stop the run if the total passes $8.
+
+Because D162 adds the components inside the **same single** `first-videos`
+request, the expected cost is **not** materially above EV-1's $1.74 — a longer
+prompt and a longer reply within one request, not an extra request. If it comes
+back materially above ~$2.50, that is a finding worth reporting rather than a
+rounding error.
+
+### Acceptance criteria — fixed now, before the run, so they cannot move after it
+
+**All seven must hold. Any one failing is a failed evaluation.**
+
+| # | Criterion | How you see it |
+|---|---|---|
+| 1 | **3 of 3** repeats produce a report | `3/3 succeeded (100%)` in the summary |
+| 2 | Reports accepted, not rejected for `placeholder-text` or `nothing-substantive` | `withheld=0` and no rejection in the `runs:` line |
+| 3 | **The four components are actually written** | `briefs: 3/3 complete` per case, and **no `missing:` line** |
+| 4 | **At least one evidence reference survives grounding, per case** | `evidence ref(s) kept` > 0 — asserted, so a 0 fails the test |
+| 5 | **At least one profile fact survives grounding, per case** | `fact ref(s) kept` > 0 — asserted |
+| 6 | No invented URL reaches the report | grounding drops unmatched refs and names each one; a `[first-videos] … dropped` warning naming a URL **not** in the supplied set is the fabrication signal. Criterion 4 fails if *all* were dropped; **read the warnings even when it passes** |
+| 7 | Existing quality and originality checks still hold | `formats` > 0, `videos` > 0, `withheld=0`, originality verdicts unchanged in the `runs:` line |
+
+**A run that passes 1, 2 and 7 but fails 3, 4 or 5 is a failed run.** That
+combination is precisely the one this card exists to catch: the scan works and
+the brief is hollow.
+
+**Do not rerun a failure automatically.** Diagnose first; the rerun is a fresh
+decision and a fresh spend.
+
+### Where the result goes
+
+Paste the summary block into **PR #70** as a comment — the success rate, and
+per case the time, the searches, the cost, `briefs: n/m complete`, evidence
+refs kept and fact refs kept. Then add an observation row to `EVIDENCE_LOG.md`
+§1 labelled **preview**.
+
+**#70 stays a draft until all seven criteria hold.** It is not in the five
+reserved categories of non-negotiable 11, so once the eval has passed and the
+checks are green, Claude Code may mark it ready and auto-merge it.
+
+---
+
 ## EV-2 · The 10+2 live evaluation — **not yet runnable**
 
 Gate **E-03**, and master §9.2's release gate: ten representative niches and
