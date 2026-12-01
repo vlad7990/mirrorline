@@ -1,3 +1,5 @@
+> Historical — superseded by docs/plan/MirrorLine_MASTER_ARCHITECTURE_v1.2.md (30 Nov 2026).
+
 # 30-day plan (summary for Claude Code)
 
 The full plan lives in Vlad's "30-Day Build Plan: Legal Content Engine" doc. This is the build-relevant summary. Figures are planning estimates, not results.
