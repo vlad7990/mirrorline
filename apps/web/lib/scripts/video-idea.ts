@@ -41,6 +41,22 @@ import {
 } from '../originality/gate'
 import { normaliseForComparison } from '../originality/similarity'
 
+import {
+  type BriefClientFacts,
+  type BriefCreativeDirection,
+  type BriefEvidenceRef,
+  type BriefHandoff,
+  type BriefObjective,
+  type BriefRestrictions,
+  type BriefValidation,
+  parseClientFacts,
+  parseCreativeDirection,
+  parseEvidenceRefs,
+  parseHandoff,
+  parseObjective,
+  parseRestrictions,
+  parseValidation,
+} from './brief-fields'
 import { factIsGrounded } from './fact-check'
 
 /** Four beats, in order. The recipe's shape, with the client's content. */
@@ -83,6 +99,45 @@ export interface VideoIdea {
    * so the studio shows the gate's own arithmetic rather than repeating it.
    */
   readonly originality: OriginalityVerdict | null
+
+  // ==========================================================================
+  // The seven §7.1 components that used to have nowhere to live
+  // ==========================================================================
+  //
+  // `brief-contract.ts` named all eleven of master §7.1's components and
+  // reported seven of them absent from every brief ever produced, which made
+  // `briefCompleteness().isComplete` structurally false and the guarantee gate
+  // fail closed on every report. These are those seven. Shapes and parsers are
+  // in `brief-fields.ts`; grounding and derivation are in `brief-grounding.ts`.
+  //
+  // **Every one is nullable, and that is deliberate.** Ideas stored before
+  // today carry none of them, and making any field required would turn every
+  // historical report into an unparseable row — data loss dressed as a schema
+  // improvement. Absent means the component is reported *absent*, so the brief
+  // is incomplete (true) rather than invalid (not true), and the gate's
+  // existing fail-closed behaviour is what happens.
+
+  /** §7.1 Objective. Written by the script agent. */
+  readonly objective: BriefObjective | null
+  /**
+   * §7.1 Evidence. Written by the script agent, then **grounded**.
+   *
+   * Empty is not the same as null: null is "never asked for", empty is "asked
+   * for and nothing survived grounding". The second is a finding — it means
+   * every reference the model gave pointed at a source we do not hold — and
+   * the gate reports `evidence-missing` for it either way.
+   */
+  readonly evidence: readonly BriefEvidenceRef[] | null
+  /** §7.1 Creative direction. Written by the script agent. */
+  readonly creativeDirection: BriefCreativeDirection | null
+  /** §7.1 Client facts. Written by the script agent, then grounded. */
+  readonly clientFacts: BriefClientFacts | null
+  /** §7.1 Restrictions. **Derived** from the profile, never asked for. */
+  readonly restrictions: BriefRestrictions | null
+  /** §7.1 Validation. **Ours.** A brief does not grade its own validation. */
+  readonly validation: BriefValidation | null
+  /** §7.1 Handoff. **Minted** by us; a model-chosen ID is a collision. */
+  readonly handoff: BriefHandoff | null
 }
 
 export interface RejectedIdea {
@@ -253,6 +308,20 @@ export function parseVideoIdea(value: unknown): VideoIdea | null {
     // Absent on a model's reply (it never writes this) and on any report
     // stored before V3. `parseVerdict` returns null rather than inventing one.
     originality: parseVerdict(row.originality),
+
+    // The §7.1 seven. Each parser returns null for a row that does not carry
+    // the component, which is every row written before today — so an old
+    // report still parses and is simply reported incomplete.
+    objective: parseObjective(row.objective),
+    // `null` when the key is absent, an array when it is present. The
+    // distinction survives because "asked for and nothing was grounded" is a
+    // different fact from "never asked for", and the report says which.
+    evidence: row.evidence === undefined ? null : parseEvidenceRefs(row.evidence),
+    creativeDirection: parseCreativeDirection(row.creativeDirection ?? row.creative_direction),
+    clientFacts: parseClientFacts(row.clientFacts ?? row.client_facts),
+    restrictions: parseRestrictions(row.restrictions),
+    validation: parseValidation(row.validation),
+    handoff: parseHandoff(row.handoff),
   }
 }
 

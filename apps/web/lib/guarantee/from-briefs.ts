@@ -8,28 +8,30 @@
  * produces reports. This is the wire.
  *
  * ============================================================================
- * The finding this module makes executable
+ * The finding this module made executable, and what closed it
  * ============================================================================
  *
- * **The guarantee cannot pass today, and it is a schema problem rather than a
- * quality problem.**
+ * This module used to record a blocking finding: **the guarantee could not
+ * pass, and it was a schema problem rather than a quality problem.**
+ * `briefCompleteness` reports `isComplete` only when all eleven of master
+ * §7.1's components are carried, and `VideoIdea` had fields for four. The
+ * other seven — objective, evidence, creative-direction, client-facts,
+ * restrictions, validation and handoff — had no field at all, so `isComplete`
+ * was structurally `false` for every brief ever produced, `checkGuarantee`
+ * returned `brief-incomplete` for each, and the gate failed closed on every
+ * report.
  *
- * `briefCompleteness` (master §7.1, eleven components) reports `isComplete`
- * only when all eleven are carried. `VideoIdea` has seven fields — `title`,
- * `formatName`, `hook`, `beats`, `footage`, `fact`, `originality` — which
- * cover four components. The other seven have no field at all: objective,
- * evidence, creative-direction, client-facts, restrictions, validation and
- * handoff.
+ * **`brief-fields.ts` and `brief-grounding.ts` closed it.** The seven fields
+ * exist, four are written by the script agent and three are derived, and
+ * `briefCompleteness` reads all eleven. The guarantee is now capable of
+ * passing, and the test beside this file proves it on a brief that carries
+ * everything.
  *
- * So `isComplete` is structurally `false` for every brief that has ever been
- * produced, `checkGuarantee` returns `brief-incomplete` for each of them, and
- * the gate fails closed on every report. That is the gate working exactly as
- * designed — but it means **the $79 report is not deliverable until
- * `VideoIdea` carries the missing seven.**
- *
- * That sentence was previously true and written only in a comment. The test
- * beside this file now asserts it, so the day the schema grows the seventh
- * component a test says so rather than a person noticing.
+ * What remains is not a schema gap. `first-videos.ts` — a D134-gated file —
+ * must ask the agent for the four model-written components before live output
+ * carries them, so in production those four are still `null` and the gate
+ * still fails closed. The difference matters: it is now a *wiring* step with a
+ * known cost, not an architectural hole.
  *
  * ============================================================================
  * Two things this adapter deliberately refuses to do

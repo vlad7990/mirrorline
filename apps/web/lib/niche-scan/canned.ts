@@ -24,6 +24,7 @@
  */
 
 import { type ComparisonCorpus, judgeOriginality } from '../originality/gate'
+import { UNWRITTEN_BRIEF_COMPONENTS } from '../scripts/brief-fields'
 import { ideaDraft } from '../scripts/video-idea'
 
 import type { NicheReportFindings } from './report'
@@ -209,6 +210,10 @@ const SAMPLE_FINDINGS: NicheReportFindings = {
       fact: 'Sample business — the fact would come from your profile',
       // Filled in by the real gate in `SAMPLE_REPORT` below.
       originality: null,
+      // Every §7.1 component absent, on purpose (RD-10). A sample brief that
+      // carried them would be reported complete, and a complete sample is one
+      // refactor away from being delivered as a real one.
+      ...UNWRITTEN_BRIEF_COMPONENTS,
     },
     {
       title: 'What this actually costs',
@@ -224,6 +229,10 @@ const SAMPLE_FINDINGS: NicheReportFindings = {
       fact: 'Sample business — the fact would come from your profile',
       // Filled in by the real gate in `SAMPLE_REPORT` below.
       originality: null,
+      // Every §7.1 component absent, on purpose (RD-10). A sample brief that
+      // carried them would be reported complete, and a complete sample is one
+      // refactor away from being delivered as a real one.
+      ...UNWRITTEN_BRIEF_COMPONENTS,
     },
     {
       title: 'Three things that go wrong first',
@@ -239,6 +248,10 @@ const SAMPLE_FINDINGS: NicheReportFindings = {
       fact: 'Sample business — the fact would come from your profile',
       // Filled in by the real gate in `SAMPLE_REPORT` below.
       originality: null,
+      // Every §7.1 component absent, on purpose (RD-10). A sample brief that
+      // carried them would be reported complete, and a complete sample is one
+      // refactor away from being delivered as a real one.
+      ...UNWRITTEN_BRIEF_COMPONENTS,
     },
   ],
 }

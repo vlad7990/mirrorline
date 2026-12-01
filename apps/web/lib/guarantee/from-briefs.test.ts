@@ -1,24 +1,36 @@
 /**
  * The wire between the script agents and the guarantee gate.
  *
- * The block that matters most is `the schema blocks the guarantee`. It asserts
- * something uncomfortable and currently true: **no brief the pipeline can
- * produce passes the gate**, because seven of master §7.1's eleven components
- * have no field on `VideoIdea` to live in.
+ * This file used to assert something uncomfortable and true: **no brief the
+ * pipeline could produce passed the gate**, because seven of master §7.1's
+ * eleven components had no field on `VideoIdea` to live in. It was written to
+ * fail "the day somebody adds the last missing field — which is the day the
+ * $79 report becomes deliverable and somebody should be told."
  *
- * That is a fact about the schema rather than about any brief, and until now
- * it was recorded only in a comment on `briefCompleteness`. Asserting it does
- * two things a comment cannot. It fails the day somebody adds the last missing
- * field — which is the day the $79 report becomes deliverable and somebody
- * should be told. And it stops a future reader concluding from a green suite
- * that the guarantee works end to end. It does not. It is failing closed,
- * correctly, for a reason nobody has fixed yet.
+ * That day arrived. `brief-fields.ts` added the seven, and the blocks below
+ * were rewritten rather than deleted, because the distinction they drew is
+ * still the one that matters:
+ *
+ * - **A brief carrying only the original four** is still refused, with
+ *   `brief-incomplete` named as the reason. Every brief in the database and
+ *   every brief the live agent writes is in this state.
+ * - **A brief carrying all eleven** passes — and `isComplete` is no longer
+ *   overridden anywhere to show it.
+ *
+ * **What a green suite here still does not establish.** These are unit tests
+ * over an adapter. They prove the gate can pass a complete brief; they prove
+ * nothing about whether the live script agent produces one, because
+ * `first-videos.ts` does not yet ask it to. That step is D134-gated and needs
+ * an owner-run eval. A reader concluding from this file that the $79 report is
+ * deliverable would be making exactly the mistake the original comment warned
+ * about, one layer further along.
  */
 
 import { describe, expect, it } from 'vitest'
 
 import type { OriginalityVerdict } from '../originality/gate'
 import { BRIEF_COMPONENTS, type BriefComponent } from '../scripts/brief-contract'
+import { UNWRITTEN_BRIEF_COMPONENTS } from '../scripts/brief-fields'
 import type { VideoIdea } from '../scripts/video-idea'
 import {
   checkGuaranteeForBriefs,
@@ -46,7 +58,11 @@ function verdict(outcome: OriginalityVerdict['outcome']): OriginalityVerdict {
   }
 }
 
-/** The best brief the current schema can express. Four of eleven components. */
+/**
+ * A brief carrying only the four components that existed before
+ * `brief-fields.ts`. The seven others are null, so this is the "incomplete"
+ * case the gate must keep refusing; `completeIdea` below is the passing one.
+ */
 function idea(overrides: Partial<VideoIdea> = {}): VideoIdea {
   return {
     title: 'The recall correction',
@@ -61,6 +77,58 @@ function idea(overrides: Partial<VideoIdea> = {}): VideoIdea {
     footage: ['Wide shot at the park', 'Close on the lead'],
     fact: 'We train force-free in Austin.',
     originality: verdict('passed'),
+    ...UNWRITTEN_BRIEF_COMPONENTS,
+    ...overrides,
+  }
+}
+
+/**
+ * A brief carrying **all eleven** §7.1 components.
+ *
+ * This is the builder that could not be written before `brief-fields.ts`: the
+ * seven components had no field, so the only way to see the gate pass was to
+ * override `isComplete` by hand. Nothing is overridden here — every component
+ * is a real value on a real field, and `briefCompleteness` reads them.
+ */
+function completeIdea(overrides: Partial<VideoIdea> = {}): VideoIdea {
+  return {
+    ...idea(),
+    objective: {
+      goal: 'Book more recall-problem owners into a first session.',
+      audience: 'Owners whose dog ignores them off-lead at the park.',
+    },
+    evidence: [
+      {
+        sourceRef: 'https://example.com/a-real-post',
+        relevance: 'A force-free trainer in a comparable city runs this format weekly.',
+        classification: 'post_observation',
+        limitations: 'One account over four weeks. Not a sample of the niche.',
+      },
+    ],
+    creativeDirection: {
+      targetSeconds: 32,
+      pacing: 'One idea per beat, no filler between cuts.',
+      captionStyle: 'Burned-in, two lines maximum, high contrast.',
+      brandTone: 'Calm and instructional. No hype.',
+      bRoll: null,
+    },
+    clientFacts: {
+      factRefs: ['We train force-free in Austin.'],
+      cta: 'Ask about a first session.',
+    },
+    restrictions: {
+      avoid: ['prong collars', 'dominance framing'],
+      consent: 'Client films their own dogs and clients who have agreed.',
+      aiDisclosure: 'No AI scenes in this brief.',
+    },
+    validation: {
+      completeness: 'passed',
+      originality: 'passed',
+      fact: 'passed',
+      brand: 'passed',
+      withheldReasons: [],
+    },
+    handoff: { briefId: 'report-1:0', version: 1, approvalRef: null },
     ...overrides,
   }
 }
@@ -143,16 +211,17 @@ describe('gateBriefFor', () => {
   })
 })
 
-describe('the schema blocks the guarantee', () => {
+describe('a brief carrying only the original four components', () => {
   /**
-   * The seven §7.1 components with no field on `VideoIdea`.
+   * The seven §7.1 components an idea written before `brief-fields.ts` has no
+   * value for.
    *
-   * Written out rather than counted, so changing the list has to be
-   * deliberate. When one gains a field this test fails and names it — which is
-   * the notification we want, because the last one to go is what makes the
-   * report deliverable.
+   * They now have *fields*; this builder leaves them null, which is the state
+   * of every brief already in the database and of every brief the live agent
+   * writes until `first-videos.ts` asks for them. Written out rather than
+   * counted so a change to the list has to be deliberate.
    */
-  const UNSUPPORTED: readonly BriefComponent[] = [
+  const UNFILLED: readonly BriefComponent[] = [
     'objective',
     'evidence',
     'creative-direction',
@@ -162,17 +231,17 @@ describe('the schema blocks the guarantee', () => {
     'handoff',
   ]
 
-  it('cannot express seven of the eleven components', () => {
-    expect(missingComponents(idea())).toEqual(UNSUPPORTED)
+  it('reports exactly those seven as absent', () => {
+    expect(missingComponents(idea())).toEqual(UNFILLED)
   })
 
-  it('expresses the other four, so this is a gap rather than a blank schema', () => {
-    const covered = BRIEF_COMPONENTS.filter((component) => !UNSUPPORTED.includes(component))
+  it('carries the other four, so this is unfilled rather than unsupported', () => {
+    const covered = BRIEF_COMPONENTS.filter((component) => !UNFILLED.includes(component))
 
     expect(covered).toEqual(['identity', 'hook', 'four-beats', 'shot-list'])
   })
 
-  it('fails closed on a perfect brief, and names incompleteness as the reason', () => {
+  it('fails closed, and names incompleteness as the reason', () => {
     // Everything the schema *can* carry is present: a full four-beat arc in
     // order, a hook, a shot list, a real observation with its relevance
     // stated, a profile fit, and a passing originality verdict. It still does
@@ -212,31 +281,59 @@ describe('the schema blocks the guarantee', () => {
   })
 })
 
-describe('what passes once the schema catches up', () => {
+describe('what passes now the schema carries all eleven', () => {
   /**
-   * The gate's own behaviour, reached through the adapter and then with the
-   * one blocker the schema imposes lifted.
+   * A genuinely complete brief, through the real adapter.
    *
-   * Without this the suite would only ever show the gate refusing, and a gate
-   * that refuses everything is indistinguishable from a gate that is broken.
-   * `isComplete` is overridden here and nowhere in `src` — there is no
-   * override in the adapter, and this is a test granting a future schema's
-   * output, not a bypass.
+   * **`isComplete` is no longer overridden.** This block used to force it to
+   * `true` because the schema could not express seven of the components, and
+   * the comment here said so: "a test granting a future schema's output, not a
+   * bypass". That future is now, so the flag comes from `briefCompleteness`
+   * reading real fields on `completeIdea`.
+   *
+   * `fact` and `brand` are still supplied, and that is not a bypass either:
+   * `BriefGateInput.verdicts` exists precisely because those two checks are
+   * the caller's to run, and neither has a producer in the pipeline yet. The
+   * adapter defaults them to `not-checked`, so a caller that supplies nothing
+   * gets a refusal — which the block below also asserts.
    */
-  function asIfComplete(overrides: Partial<BriefGateInput> = {}): GateBrief {
-    return {
-      ...gateBriefFor(input(overrides)),
-      isComplete: true,
-      fact: 'passed',
-      brand: 'passed',
-    }
+  function complete(overrides: Partial<BriefGateInput> = {}): GateBrief {
+    return gateBriefFor({
+      ...input({ idea: completeIdea(), ...overrides }),
+      verdicts: { fact: 'passed', brand: 'passed' },
+    })
   }
 
+  it('reports no missing components at all', () => {
+    expect(missingComponents(completeIdea())).toEqual([])
+  })
+
+  it('derives isComplete from the fields, with nothing overridden', () => {
+    expect(complete().isComplete).toBe(true)
+  })
+
+  it('still refuses a complete brief whose fact and brand checks never ran', () => {
+    // The one that matters most. A brief can carry all eleven components and
+    // still be unqualified, because `not-checked` is not a pass (D126). If
+    // this ever goes green, completeness has started standing in for
+    // validation.
+    const unchecked = gateBriefFor(input({ idea: completeIdea() }))
+    const outcome = checkGuarantee([unchecked])
+
+    expect(unchecked.isComplete).toBe(true)
+    expect(outcome.guaranteePassed).toBe(false)
+    expect(outcome.briefs[0]?.failures).toContain('fact-check-not-run')
+    expect(outcome.briefs[0]?.failures).toContain('brand-check-not-run')
+  })
+
   it('passes three complete briefs of three distinct formats', () => {
+    // The whole point of the $79 report, asserted end to end through the real
+    // adapter: three distinct formats, each a brief carrying all eleven
+    // components, and the guarantee holds with no refund owed.
     const outcome = checkGuarantee([
-      asIfComplete({ briefId: 'a', idea: idea({ formatName: 'The correction' }) }),
-      asIfComplete({ briefId: 'b', idea: idea({ formatName: 'The myth' }) }),
-      asIfComplete({ briefId: 'c', idea: idea({ formatName: 'The walkthrough' }) }),
+      complete({ briefId: 'a', idea: completeIdea({ formatName: 'The correction' }) }),
+      complete({ briefId: 'b', idea: completeIdea({ formatName: 'The myth' }) }),
+      complete({ briefId: 'c', idea: completeIdea({ formatName: 'The walkthrough' }) }),
     ])
 
     expect(outcome.guaranteePassed).toBe(true)
@@ -249,9 +346,9 @@ describe('what passes once the schema catches up', () => {
     // counting it as three would be the easiest way to clear the guarantee
     // without doing the work.
     const outcome = checkGuarantee([
-      asIfComplete({ briefId: 'a', idea: idea({ formatName: 'The correction' }) }),
-      asIfComplete({ briefId: 'b', idea: idea({ formatName: 'The correction, on camera' }) }),
-      asIfComplete({ briefId: 'c', idea: idea({ formatName: 'The correction, outdoors' }) }),
+      complete({ briefId: 'a', idea: completeIdea({ formatName: 'The correction' }) }),
+      complete({ briefId: 'b', idea: completeIdea({ formatName: 'The correction, on camera' }) }),
+      complete({ briefId: 'c', idea: completeIdea({ formatName: 'The correction, outdoors' }) }),
     ])
 
     expect(outcome.guaranteePassed).toBe(false)
@@ -259,11 +356,11 @@ describe('what passes once the schema catches up', () => {
   })
 
   it('still refuses a complete brief whose evidence is guidance only', () => {
-    // Completeness is not the only rule, and lifting it must not lift the
+    // Completeness is not the only rule, and satisfying it must not lift the
     // rest. Master §6.3: an industry guide is an opinion, not evidence that a
     // format is working.
     const guidanceOnly: GateBrief = {
-      ...asIfComplete(),
+      ...complete(),
       evidence: [
         {
           evidenceId: 'ev-2',

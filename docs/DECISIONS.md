@@ -10751,3 +10751,121 @@ label is Vlad's; a storage bucket would need its own RLS review, which
 `20261123020000_jobs.sql` already says is "its own review". Both wait for the
 VIDEO session's bucket to land, per Vlad's rule that no migration comes from
 this session until theirs does.
+
+## D161 — the brief's missing seven components are a field problem, and three of them must never be asked for
+
+1 December 2026. SCAN range D161–D169; D160 is the offer ladder on PR #56.
+
+### What was wrong
+
+Master §7.1 names eleven components a ready-to-film brief must carry.
+`VideoIdea` had fields covering four of them — identity, hook, the four-beat
+arc and the shot list. The other seven had **no field at all**: objective,
+evidence, creative direction, client facts, restrictions, validation and
+handoff.
+
+`briefCompleteness` reported this honestly, which meant `isComplete` was
+`false` for every brief that had ever been produced, `checkGuarantee` returned
+`brief-incomplete` for each of them, and the guarantee gate failed closed on
+every report. That was the gate working exactly as designed, and it was also a
+wall: the report a client pays for cannot be delivered while no brief can ever
+be complete.
+
+`from-briefs.ts` had already turned the finding into an assertion, with a test
+written to fail "the day somebody adds the last missing field". This is that
+day, and that test was rewritten rather than deleted — the distinction it drew
+is still the one that matters.
+
+### What changed
+
+Two new modules, and neither is in D134's gated set:
+
+- **`brief-fields.ts`** — the seven component shapes and their parsers.
+- **`brief-grounding.ts`** — grounding for what the model claimed, derivation
+  for what it must not be asked, and the identity we mint.
+
+`briefCompleteness` now reads all eleven. `isComplete` is capable of `true`,
+and `from-briefs.test.ts` proves it on a brief that carries everything, with
+**nothing overridden** — that block used to force `isComplete: true` by hand
+because the schema could not express the components, and its own comment
+admitted it was "granting a future schema's output".
+
+### The decision that needed making: who writes each component
+
+Only **four** need the script agent to write anything — objective, evidence,
+creative direction and client facts. The other **three are derived, and that
+is deliberate rather than convenient**:
+
+- **restrictions** is the profile's own avoid-list plus standing policy. Asking
+  a model to restate a constraint it is simultaneously being constrained by
+  invites it to paraphrase the constraint, and a paraphrased avoid-list is a
+  weaker avoid-list than the one the client wrote.
+- **validation** is our four verdicts. A brief that grades its own validation
+  is not validated.
+- **handoff** is an identity we mint, `reportId:index`. A model-chosen brief ID
+  is a collision waiting for a second run.
+
+That split is also what made this half cheap. Three of the seven need no
+prompt change, so this change **cannot move the model's behaviour** — which is
+the thing D134 exists to protect. No gated file is touched and no eval is owed
+for it.
+
+### Every new field is nullable, on purpose
+
+Ideas already in the database carry none of these components. Making any field
+required would have turned every historical report into an unparseable row —
+data loss dressed as a schema improvement. Absent parses to `null`, the
+component is reported *absent*, and the brief is **incomplete** (true) rather
+than **invalid** (not true). The gate's existing fail-closed behaviour is then
+simply what happens.
+
+### Grounding drops rather than flags, and that is RD-10
+
+The one field here that can manufacture a lie is `evidence`. A model asked for
+"the source behind this idea" will produce a plausible URL, and a plausible URL
+in a customer-publishable report is a fabricated citation — precisely what the
+predecessor project did.
+
+The tempting implementation keeps the reference and marks it `unverified`,
+because that preserves information. It is the wrong call: **a flagged citation
+still renders as a citation.** Same row, same link, and the flag is one
+attribute that a PDF template, a summary view or a careless refactor can drop.
+The only representation that cannot leak is absence.
+
+So an ungrounded reference is removed, and its removal is *counted* — the
+report can say two references were discarded as unverifiable rather than
+quietly showing three where the model wrote five. Information about the
+fabrication is preserved; the fabrication is not.
+
+The classification is taken from **our** record of the matched source rather
+than from the model's label, in both directions. A model calling an agency
+guide a `post_observation` would otherwise manufacture the one evidence class
+the gate counts toward a qualifying brief.
+
+`brief-grounding.test.ts` asserts the whole chain in one test rather than unit
+testing the grounder, because RD-10's failure mode is not "the grounder was
+wrong" — it is "the grounder was right and something downstream rendered the
+dropped row anyway". A model invents a source → grounding drops it →
+completeness reports `evidence` absent → the gate refuses. Four links, one
+test, so none of them can be removed quietly.
+
+### Sample data stays structurally incapable of passing
+
+`canned.ts`'s three sample briefs carry `UNWRITTEN_BRIEF_COMPONENTS` — all
+seven null. A sample brief that carried them would be reported complete, and a
+complete sample is one refactor away from being delivered as a real one.
+Non-negotiable 7 labels demo data; this makes the label redundant rather than
+load-bearing.
+
+### What this does not do
+
+**It does not make the live report deliverable.** `first-videos.ts` must ask
+the agent for the four model-written components, and that file is one of
+D134's seven gates — so it needs an owner-run `pnpm eval:scan:dog` before it
+can merge. Until then those four parse to `null` on live output and the gate
+still fails closed, now because a component is genuinely absent rather than
+because it had no field. The difference is that this is a wiring step with a
+known cost rather than an architectural hole.
+
+A green suite here proves the gate *can* pass a complete brief. It proves
+nothing about whether the live agent writes one.
