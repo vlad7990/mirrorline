@@ -179,6 +179,9 @@ function BriefCard({
       */}
       <StoryboardFrames
         beats={storyboardFromBeats(idea.beats.map((beat) => beat.label))}
+        // Capped: each frame is 9:16, so four across a full-width card are
+        // 440px tall and the storyboard becomes the page.
+        className="max-w-md"
         data-print-hide
         label={`Beats of ${idea.title}`}
       />

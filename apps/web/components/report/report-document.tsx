@@ -121,7 +121,15 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
           <Card as="section">
             <ul className="m-0 list-disc space-y-2 ps-5 text-body text-text">
               {omissions.map((omission) => (
-                <li key={omission.id}>{omission.note}</li>
+                <li key={omission.id}>
+                  {/* The section is named, because the note alone does not
+                      always say what it is about: "This scan found nothing
+                      solid enough to report here" has no "here" in a list.
+                      Caught by reading the rendered page. */}
+                  <span className="font-medium">{OMITTED_SECTION[omission.id] ?? omission.id}</span>
+                  {' — '}
+                  {omission.note}
+                </li>
               ))}
             </ul>
           </Card>
@@ -241,6 +249,28 @@ const BASIS_SHORT: Readonly<Record<string, string>> = {
   guidance: 'from published guidance',
 }
 
+/**
+ * What each absent section would have been called, in the client's words.
+ *
+ * The component ids are ours. A disclosure that said `first-videos` would be
+ * the developer-oriented diagnostic the directive rules out, and a note with
+ * no subject — "This scan found nothing solid enough to report here" — reads
+ * as being about the whole report.
+ */
+const OMITTED_SECTION: Readonly<Record<string, string>> = {
+  cover: 'The cover',
+  'scan-metrics': 'The research counts',
+  'key-findings': 'The short version',
+  'winner-list': 'Who is winning',
+  'format-cards': 'The formats',
+  guarantee: 'The guarantee',
+  'gap-analysis': 'You versus your niche',
+  'first-videos': 'Videos to film',
+  'plan-30': 'When to post',
+  compliance: 'How this is made',
+  'offer-ladder': 'What to do next',
+}
+
 function KeyFindings({ findings }: { readonly findings: readonly KeyFindingData[] }) {
   return (
     <section aria-labelledby="findings-heading" className="space-y-3">
@@ -316,6 +346,11 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
                       the frames are four near-black rectangles per format. */}
                   <StoryboardFrames
                     beats={storyboardFromBeats(card.beats)}
+                    // Capped. Each frame is 9:16, so across a full-width card
+                    // four of them are 440px tall and the storyboard becomes
+                    // the page. Caught by looking at the 1440 screenshot,
+                    // which is the entire argument for taking one.
+                    className="max-w-md"
                     data-print-hide
                     label={`Beats of ${card.name}`}
                   />
