@@ -11,11 +11,12 @@ import type { Metadata } from 'next'
 import * as React from 'react'
 
 import { DocPage, type DocPageContent } from '@/components/marketing/doc-page'
+import { GUARANTEE_TEXT } from '@/lib/guarantee/gate'
 
 export const metadata: Metadata = {
   title: 'Cancellation and refunds',
   description:
-    'Flat monthly pricing, no credits, cancel in one click, and every file exportable — including after you leave.',
+    'The report’s refund guarantee in full, no prepaid credits, cancel in one click, and every file exportable — including after you leave.',
 }
 
 const CONTENT: DocPageContent = {
@@ -25,15 +26,16 @@ const CONTENT: DocPageContent = {
       Cancel in one click. <span className="gold-phrase">Keep every file.</span>
     </>
   ),
-  lead: 'No credits, no notice period, no cancellation call, and nothing charged after you stop. This page is the checkable version of what the rest of the site says about billing.',
+  lead: 'No prepaid credits, no notice period, no cancellation call, and nothing charged after you stop. The report’s guarantee is written out here in full. This page is the checkable version of what the rest of the site says about billing.',
   draftName: 'cancellation and refund terms',
   sections: [
     {
       id: 'how-billing-works',
       title: 'How billing works',
       paragraphs: [
-        'Plans are a flat price for a calendar month, charged in advance. The Pilot is a single charge covering two weeks and does not renew into anything unless you ask it to.',
-        'There is no setup fee, no onboarding fee, and no annual commitment. There are no credits anywhere in the product: nothing is metered by the minute, and nothing you have paid for expires at the end of a month.',
+        'There are four things here and they are billed differently. The free teaser costs nothing and takes no card. The Niche Scan report is a single charge, once. The Pilot is a single charge covering two weeks, and does not renew into anything unless you ask it to. The Retainer is a flat price for a calendar month, charged in advance.',
+        'There is no setup fee, no onboarding fee, and no annual commitment. There is no prepaid credit balance anywhere in the product: nothing is metered by the minute, and nothing you have paid for expires at the end of a month.',
+        'One price does come off another, and it is the only one. If you buy the report and then buy a Pilot, the report’s price is credited against the Pilot once. That is a reduction on a single purchase rather than a balance you have to spend down, which is why the sentence above still says there are no credits.',
       ],
     },
     {
@@ -41,7 +43,7 @@ const CONTENT: DocPageContent = {
       title: 'Cancelling',
       paragraphs: [
         'You cancel from Settings, in one click, at any time. You do not need to email us, give notice, or speak to anyone first.',
-        'The plan runs to the end of the period you have already paid for and then stops. Posting continues until that date unless you ask us to stop sooner, which we will do immediately on request.',
+        'The Retainer runs to the end of the period you have already paid for and then stops. Work continues until that date unless you ask us to stop sooner, which we will do immediately on request.',
         'Nothing is charged after that date. If a charge appears after you cancelled, it is a mistake and we refund it in full without arguing about it.',
       ],
     },
@@ -49,8 +51,14 @@ const CONTENT: DocPageContent = {
       id: 'refunds',
       title: 'Refunds',
       paragraphs: [
-        'We do not refund a month that has already run, because the work was done and the posts went out.',
-        'We do refund in full where we did not deliver: the posts did not go out, the reporting did not arrive, or we stopped the engagement ourselves. We also refund the unused part of a period where we end an engagement for any reason of our own.',
+        // The approved sentence, from the constant the gate enforces rather
+        // than retyped. Master §8.3 and §9: the refund obligation attaches to
+        // this exact wording, and a paraphrase here would be a different
+        // promise from the one the code checks.
+        `The report carries its own guarantee, and this is it, in full: “${GUARANTEE_TEXT}”`,
+        'That one is mechanical rather than a judgement call. Every report passes a gate before it is sent, and a report that does not clear the gate is not delivered as a finished paid report at all — so the question is settled before you ever have to ask it.',
+        'We do not refund a month of the Retainer that has already run, because the work was done and the videos were delivered.',
+        'We do refund in full where we did not deliver: the videos did not arrive, the reporting did not arrive, or we stopped the engagement ourselves. We also refund the unused part of a period where we end an engagement for any reason of our own.',
         'The Pilot is deliberately small so that a decision about us costs two weeks rather than a quarter. If the Pilot does not convince you, that is the answer it was for, and we do not try to recover it with a retention offer.',
       ],
     },
@@ -72,7 +80,7 @@ const CONTENT: DocPageContent = {
       ],
     },
   ],
-  updated: '9 November 2026',
+  updated: '30 November 2026',
 }
 
 export default function CancellationRefundsPage() {
