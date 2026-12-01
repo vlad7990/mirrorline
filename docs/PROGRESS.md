@@ -7731,3 +7731,123 @@ generated scene is upscaled about 1.5× when it is cut in.
    field mapping and the conversion function is deliberately unwritten until
    their type lands in code. If they would rather this session land the union
    first, say so — it is theirs either way.
+
+---
+
+# SCAN · 30 November 2026 (evening) — the v1.2 commercial ladder, and the gate that refuses everything
+
+**Workstream:** SCAN. **Decision range:** D160–D169; **D160 taken**, D161–D169 free.
+
+## COMPLETED
+
+| PR | What | State |
+|---|---|---|
+| **#49** | The guarantee gate — `checkGuarantee`, pure, fails closed, no override | **merged** `692e29e` |
+| **#57** | Owner-run eval instructions: the unverified preview target and the operational spend cap | **merged** `b2d4014` |
+| **#58** | The gate's first caller, and the finding that it refuses every brief we can make | open, auto-merge armed |
+| **#56** | Five plans became the four rungs of §2.1 (D160) | open, **held for Vlad** |
+
+## EVIDENCE
+
+**Baseline reconciled, which the directive asked for.** `main` + #49 measures
+**1,526 tests / 84 files**. The reported 1,500/83 predates #49's 29 tests; the
+1,561 figure is PR #42's branch, carrying its own unmerged additions. Nothing
+was lost. After #56 and #58 the figure is **1,545 / 85**.
+
+Every gate run locally on each branch's HEAD: `lint`, `typecheck`, `test`,
+`build`, `licence-check` — all exit 0.
+
+**Rendered evidence for #56.** Screenshots at 1440px and 390px for `/`,
+`/pricing` and `/individuals`, against the production build. The four rungs
+render with the report marked *Suggested*, the Pilot showing its derived `$54 a
+day`, and the Retainer showing the band with no daily rate. Retired names and
+prices swept to **zero** across `/`, `/pricing`, `/individuals`, `/businesses`,
+`/compare` and `/agents`.
+
+## What #56 actually fixed, beyond the price list
+
+Two live defects, neither of them the goal:
+
+1. **The home page rendered `$null a day`.** It printed `perDayUsd(tier)`
+   unconditionally — correct while every sellable plan had a monthly figure,
+   wrong the moment three of four rungs had none. Root cause: `priceUsd ===
+   null` was standing in for three unrelated situations. A `priceKind` field
+   now makes the branch explicit.
+2. **The month-preview picker rendered an empty calendar**, because it seeded
+   from `isSuggested` and the suggested rung has no volume.
+
+And the e2e suite caught a third thing I had missed — `e2e/helpers/routes.ts`
+still pinned `/pricing`'s `<h1>` as "One flat price,". One table, three
+failing specs, one edit. That table was built to notice exactly this.
+
+## BLOCKED
+
+**The $79 report is not deliverable, and #58 now proves it in CI.**
+
+`briefCompleteness` reports complete only when all eleven of master §7.1's
+components are carried. `VideoIdea` has seven fields covering four components.
+The other seven — **objective, evidence, creative-direction, client-facts,
+restrictions, validation, handoff** — have no field at all. So `isComplete` is
+structurally false for every brief ever produced, and the guarantee gate fails
+closed on every report.
+
+This is the gate working as designed, not a bug. But it is the **critical path
+to the paid report**, and it is blocked twice over:
+
+- Adding those seven components means changing `scripts/first-videos.ts`,
+  which is **inside D134's eval-gated list**.
+- D134's gate is `pnpm eval:scan`, which lives only on `feat/scan-two-legs`
+  (#42) and **has never been run**.
+
+So: EV-1 unblocks #42, #42 brings the eval harness onto `main`, and the harness
+unblocks the schema work that unblocks the guarantee. That is the chain, and
+its first link is a command only Vlad can run.
+
+## APPROVAL NEEDED
+
+1. **PR #56 — the commercial ladder.** **Not auto-merged on purpose:** merging
+   deploys, and this changes the public price list. One judgement inside it is
+   mine rather than the directive's — **Creator ($499/mo) was not named as
+   superseded and I removed it anyway**, because §2.1's table reads as the
+   complete ladder and $499 sits below the only monthly band it approves. D160
+   records the reasoning; reversing it is one array entry and a band.
+2. **EV-1 — `pnpm eval:scan:dog`, 3/3, ~$5.** The exact commands, environment,
+   acceptance criteria and proposed hard caps ($8 for the dog case, $15 for the
+   full set) are in `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md`. First
+   engineering task in the queue and the head of the chain above.
+3. **The preview project ref is unverified.** `qypakxvxnjmsvxmxiynf` and
+   `uvwedufzjldfahlqtisk` both come from prose in this file, and **neither
+   appears among the five Supabase projects the connected account can see**.
+   Most likely they sit in an organisation this connection cannot reach — but
+   §12 forbids assuming an environment is safe because its name looks right.
+   One glance at the dashboard settles it. **Blocks any database push; blocks
+   no evaluation.**
+4. **Production environment variables** — are `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` both set in Vercel production? Yes or no only,
+   never the values. If either is missing, real leads are being written to a
+   git-ignored file on an ephemeral filesystem. Unanswered since the last
+   session.
+
+## NEXT, in dependency order
+
+1. Land #58 (auto-merge armed) and #56 (Vlad's call).
+2. **EV-1**, then merge #42 — which brings the eval harness onto `main`.
+3. **Extend `VideoIdea` to carry the seven missing §7.1 components.** The
+   critical path to a deliverable report, and the first thing that can make the
+   guarantee pass. Eval-gated, so it follows step 2.
+4. The report's customer-facing half (§8): filtering, expandable filming
+   instructions, weekly planning, the PDF and the immutable validated
+   snapshot. The studio report components are **not** in D134's list, so this
+   can proceed in parallel with step 3.
+
+## Deliberately not done, and why
+
+- **The studio app's sample plan chips.** `plan-card.tsx` still says "Upgrade
+  to Scale" and `workspace-switcher.tsx` still says "Growth plan". Sample data
+  behind a login with no price attached, and the switcher's wording comes from
+  a design-reference PNG that `DESIGN.md` locks. Different review needs from
+  the public price list; flagged rather than swept in.
+- **The per-week volume illustrations on the segment pages.** They read as
+  "what accounts like yours run at" rather than as a plan deliverable, so
+  changing them would alter those pages' argument rather than correct a price.
+  Worth Vlad's view.
