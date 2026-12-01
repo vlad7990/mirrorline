@@ -7949,3 +7949,104 @@ rules and the §9.1 checks — worth having — and can say nothing about scan
 acceptance, brief completeness or the guarantee. Building one and reporting
 "9 of 10" would be the most plausible-looking wrong claim available right now.
 Written up in `EVIDENCE_LOG.md` §4a.
+
+---
+
+# SCAN · checkpoint, 30 November 2026 — EV-1 running, everything else parked
+
+**Written while Vlad executes EV-1 in his own Terminal.** Nothing in this
+checkpoint touched `~/Developer/mirrorline/mirrorline`, the worktree the
+evaluation runs from: no checkout, no fetch, no build, no file change there.
+All of it was done in `mirrorline-qual`.
+
+## Merged this session
+
+| PR | What | Commit |
+|---|---|---|
+| #49 | The guarantee gate — pure, fails closed, no override | `692e29e` |
+| #57 | Owner-run eval instructions | `b2d4014` |
+| #58 | The gate's first caller, and the finding that it refuses everything | `27d54be` |
+| #59 | Mid-session handoff | `a324edb` |
+| #61 | The pre-sale qualification record (§9.1) | `84ae1ae` |
+| #62 | Evidence-log corrections | `5aa9b4d` |
+| #63 | Session-close handoff | `9e75e9e` |
+| #64 | EV-1 execution card, verified line by line | `974c41a` |
+| #65 | EV-1 readiness — the four budget answers | `4bf4926` |
+| #67 | **D134 restored to `CLAUDE.md`**, decision range corrected | `80ee04f` |
+
+**#66** (fixture observation dates) — `verify`, `pipeline`, `changes` and
+Vercel all green; **`e2e` still running**; auto-merge armed, so it lands
+itself.
+
+## The five engineering gates
+
+Last full run, on #66's HEAD before push:
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | **exit 0** — no ESLint warnings or errors |
+| `pnpm typecheck` | **exit 0** — 4 workspace projects |
+| `pnpm test` | **exit 0** — **1,575 passed / 86 files** |
+| `pnpm build` | **exit 0** |
+| `pnpm licence-check` | **exit 0** — 443 packages allowed, GSAP scope clean |
+
+**The 1,575 baseline, reconciled end to end.** `main`+#49 measured 1,526 / 84.
+The directive's reported 1,500 / 83 predates #49's 29 tests; 1,561 is PR #42's
+branch carrying its own unmerged additions. From 1,526: +14 (#56, unmerged),
++16 (#58), +9 (#60, unmerged), +16 (#61), +7 (#66). No coverage was discarded
+at any point.
+
+## Governance, preserved deliberately
+
+**D134 is back in `CLAUDE.md` (#67).** PR #48's v1.2 restructure dropped the
+"scan eval gates the scan" bullet, which left the rule written nowhere on
+`main` — D134 itself is on #42's unmerged branch. Restored with its file list
+intact: `niche-scan/research.ts`, `write-leg.ts`, `notes.ts`, `scan.ts`,
+`report.ts`, `scripts/first-videos.ts`, `scripts/fact-check.ts`.
+
+**SCAN's decision range is D160–D169.** D132–D139 is spent. **D160 taken**
+(the v1.2 offer ladder); **D161–D169 free.** The stale `D132–D139` line was
+corrected in the same PR — left alone, the next session would have taken a
+number already in use.
+
+## RD-10 — a new mandatory acceptance test, recorded not written
+
+Adding `observedAt` made §9.1's date check runnable and created a hazard that
+did not exist before: **the codebase now holds dates that look exactly like
+observation dates and are not.** RD-10 in `EVIDENCE_LOG.md` §3 specifies the
+renderer test that must prove no synthetic source, evidence id, case id or
+date reaches a customer-publishable report or PDF — asserted on *provenance*,
+not on the literal value, across both surfaces and their shared snapshot.
+
+It is recorded rather than written because the renderer does not exist yet. A
+test against an absent renderer passes while proving nothing, which is the
+failure mode this whole session kept finding.
+
+## Outstanding, in the order they unblock
+
+1. **EV-1 result** — running now. 3/3 on `dog-trainers` is the bar.
+2. On a pass: complete #42's acceptance, then merge it — which brings the eval
+   harness onto `main`.
+3. **Extend `VideoIdea` with the seven missing §7.1 components.** The critical
+   path to a deliverable report, and eval-gated, so it follows 2.
+4. §8's report surface, then **RD-10 alongside the renderer**.
+
+## Held, and why
+
+- **#56** (four-rung ladder) and **#60** (published guarantee) — green, held
+  pending commercial readiness on Vlad's instruction. Neither may ship an
+  offer a customer could buy while the report is undeliverable.
+- **#42** — its mandatory 3/3 evaluation gate stands.
+
+## State at checkpoint
+
+Six worktrees, **all clean, zero unpushed**: `mirrorline`
+(`feat/scan-two-legs`, the eval worktree, untouched), `mirrorline-gen`,
+`mirrorline-guarantee`, `mirrorline-video`, `mirrorline-handoff`,
+`mirrorline-qual`. No unfinished operation anywhere.
+
+EV-1's execution card, the verified preview reference
+(`qypakxvxnjmsvxmxiynf`, confirmed by Vlad as `mirrorline-preview`), the
+spending projections and the interrupted-run cleanup procedure are all in
+`docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` and survive this checkpoint
+unchanged.
