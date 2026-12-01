@@ -7,30 +7,32 @@
  * module answers what "complete" means, in code rather than in prose.
  *
  * ============================================================================
- * Why this is a reader and not a schema change
+ * This was a reader before the schema existed. The schema now exists.
  * ============================================================================
  *
- * Seven of master §7.1's eleven components have nowhere to live in `VideoIdea`
- * today — objective, evidence, creative direction, fact references,
- * restrictions, the full validation set and the handoff reference. The obvious
- * move is to add them all at once. This module deliberately does not.
- *
- * Adding fields means the script agent has to fill them, which means changing
- * `IDEA_SCHEMA` and `SCRIPT_SYSTEM` in `first-videos.ts` — and that file is one
- * of the seven **D134 gates**, so it cannot merge without a live eval costing
- * about five dollars that only Vlad can run. Splitting the work means the half
- * that needs no eval lands now:
- *
- * - **Here (no eval):** the contract is named, the four-beat arc becomes
- *   enforceable, and `briefCompleteness` reports honestly that no brief is
- *   complete yet. Nothing in the prompt or the response schema changes, so the
- *   model's behaviour is untouched — which is the thing D134 exists to protect.
- * - **Next (eval required):** the fields are added and the agent fills them.
- *
- * Until that second half lands, `isComplete` is **false for every brief**, and
- * that is the correct answer rather than a limitation. A gate reading `true`
+ * Seven of master §7.1's eleven components used to have nowhere to live in
+ * `VideoIdea` — objective, evidence, creative direction, client facts,
+ * restrictions, the full validation set and the handoff reference. While that
+ * was true, this module reported honestly that **no brief was complete**, and
+ * that was the correct answer rather than a limitation: a gate reading `true`
  * off a brief missing its evidence references would be claiming the one thing
  * the guarantee rests on.
+ *
+ * The work was split in two because adding fields means the script agent has to
+ * fill them, which means changing `IDEA_SCHEMA` and `SCRIPT_SYSTEM` in
+ * `first-videos.ts` — one of the seven **D134 gates**, which cannot merge
+ * without a live eval only Vlad can run.
+ *
+ * - **Done, no eval needed:** the contract is named, the four-beat arc is
+ *   enforceable, the seven fields exist (`brief-fields.ts`), grounding and
+ *   derivation exist (`brief-grounding.ts`), and `briefCompleteness` below
+ *   reads all eleven. Three of the seven are derived rather than asked for, so
+ *   this half changes no prompt and cannot move the model's behaviour — the
+ *   thing D134 exists to protect.
+ * - **Still gated:** `first-videos.ts` asking the agent for the four
+ *   model-written components. Until that lands, those four parse to `null` on
+ *   live output and `isComplete` stays false in production — now because a
+ *   component is genuinely absent, not because it had no field.
  *
  * ============================================================================
  * Why the beat arc is derived from the label
@@ -174,8 +176,12 @@ export type BriefComponent = (typeof BRIEF_COMPONENTS)[number]
 
 export interface BriefCompleteness {
   /**
-   * Every component present. **False for every brief until the schema carries
-   * the other seven** — see the module note.
+   * Every component present.
+   *
+   * **Capable of `true` since the schema grew the other seven.** It was
+   * structurally false for every brief that had ever been produced; it is now
+   * false only when a component is genuinely missing, which is the difference
+   * between a gate that cannot pass and a gate that has not passed.
    */
   readonly isComplete: boolean
   /** Components this brief carries, in canonical order. */
@@ -200,38 +206,46 @@ function hasText(value: string | null | undefined): boolean {
  * - **four-beats** — the full arc, in order. A count of beats is not an arc.
  * - **shot-list** — `footage`, the plain filming instructions.
  *
- * The seven it cannot, each absent for a structural reason rather than because
- * this particular brief forgot it:
+ * And the seven it can now, since `brief-fields.ts` gave them somewhere to
+ * live. Each is nullable, so each is checked for presence rather than assumed:
  *
- * - **objective** — no field. The business communication goal and audience.
- * - **evidence** — no field. Sources live on the report, not on the brief, so
- *   nothing ties *this* brief to the permitted observation behind it. This is
- *   the component "evidence-backed" actually depends on.
- * - **creative-direction** — no field. Length, pacing, captions, tone.
- * - **client-facts** — `fact` exists and is required, but there is no
- *   `factRefs` pointing at approved profile facts. A claim nobody can trace to
- *   a stored fact cannot be audited, and master §5.2 asks for the reference.
- * - **restrictions** — no field. The avoid-list lives on the profile and is
- *   never carried onto the brief.
- * - **validation** — `originality` only. No fact or brand verdict, and a
- *   partial validation record is not a validated brief.
- * - **handoff** — no field. VIDEO needs a brief ID and version.
+ * - **objective** — `objective`, a goal *and* an audience. The parser refuses
+ *   half an objective, so a non-null value is both.
+ * - **evidence** — `evidence`, with **at least one entry**. An empty array is
+ *   the honest outcome of grounding having dropped every reference the model
+ *   invented, and it is not evidence. This is the component "evidence-backed"
+ *   actually depends on.
+ * - **creative-direction** — `creativeDirection`: length, pacing, captions,
+ *   tone.
+ * - **client-facts** — `clientFacts`, with **at least one surviving
+ *   `factRef`** as well as a CTA. `fact` carries one grounded fact and always
+ *   did; master §5.2 asks for the traceable reference set, and a brief whose
+ *   every reference failed grounding has not supplied it.
+ * - **restrictions** — `restrictions`, derived from the profile.
+ * - **validation** — `validation`, all four verdicts in one record. The
+ *   component is *present* once the record exists; whether the verdicts
+ *   **pass** is the guarantee gate's question, not this function's. Conflating
+ *   the two would have a failed fact check report as a missing field and send
+ *   somebody looking for the wrong bug.
+ * - **handoff** — `handoff`, a brief ID and version for VIDEO.
  */
 export function briefCompleteness(idea: VideoIdea): BriefCompleteness {
   const arc = beatArc(idea.beats)
 
   const carried: Readonly<Record<BriefComponent, boolean>> = {
     identity: hasText(idea.formatName) && hasText(idea.title),
-    objective: false,
-    evidence: false,
+    objective: idea.objective !== null,
+    // Non-null *and* non-empty: grounding can legitimately empty this, and an
+    // empty citation list is not a cited brief.
+    evidence: idea.evidence !== null && idea.evidence.length > 0,
     hook: hasText(idea.hook),
     'four-beats': arc.hasFullArc && arc.inOrder,
     'shot-list': idea.footage.length > 0,
-    'creative-direction': false,
-    'client-facts': false,
-    restrictions: false,
-    validation: false,
-    handoff: false,
+    'creative-direction': idea.creativeDirection !== null,
+    'client-facts': idea.clientFacts !== null && idea.clientFacts.factRefs.length > 0,
+    restrictions: idea.restrictions !== null,
+    validation: idea.validation !== null,
+    handoff: idea.handoff !== null,
   }
 
   const present = BRIEF_COMPONENTS.filter((component) => carried[component])

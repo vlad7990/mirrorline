@@ -7,6 +7,7 @@ import {
   beatIntentOf,
   briefCompleteness,
 } from './brief-contract'
+import { UNWRITTEN_BRIEF_COMPONENTS } from './brief-fields'
 import type { VideoBeat, VideoIdea } from './video-idea'
 
 function beat(label: string, text = 'Something the client says or does'): VideoBeat {
@@ -27,6 +28,10 @@ function idea(overrides: Partial<VideoIdea> = {}): VideoIdea {
     footage: ['Phone on a tripod, side on', 'Three reps the wrong way, then the fix'],
     fact: 'She offers private consultations for reactive dogs',
     originality: null,
+    // The default idea carries none of the seven §7.1 components, which is the
+    // state every brief written before `brief-fields.ts` is in. Tests that
+    // care override them individually, so the base case stays the honest one.
+    ...UNWRITTEN_BRIEF_COMPONENTS,
     ...overrides,
   }
 }
