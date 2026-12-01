@@ -8966,3 +8966,105 @@ SCAN's range is **D160–D169**. Taken: D160, D161, D162 (on #70's branch),
 D163, D164, **D165** (brand check), **D166** (report route). **Free: D167,
 D168, D169.** Take the lowest free number inside the range, never the next
 number in the file.
+
+---
+
+## 1 December 2026, afternoon — what a user can now do, and the one thing only you can unblock
+
+Three pull requests. Two are mergeable and armed; **one is stopped and waiting
+for you**, and a fourth thing is blocked on repository secrets that do not
+exist.
+
+### What a user can now do that they could not this morning
+
+1. **Open their report as many times as they like without being billed for it.**
+   It used to cost one model call per brief per render: three briefs and four
+   page views was twelve paid calls and one actual question. Now a validated
+   report costs nothing to read — not a token, not a token count, not a ledger
+   read. (#79)
+2. **See which briefs a person still has to read, and decide about them.**
+   `needsHumanReview` had been computed since D165 and rendered nowhere. There
+   is now a panel showing every brief, what the check said, the quotes it
+   copied, our own rule violations with their matched text, and Accept / Ask
+   for a rewrite / Reject with a required reason. (#79)
+3. **Print the report and get the whole document.** Every brief's filming
+   notes, shot list, creative direction, restrictions and evidence links were
+   **missing from the PDF** — a native `<details>` prints collapsed, which the
+   component's own comment had warned about for the JavaScript case and never
+   fixed for the native one. The PDF also began on screen markup, because the
+   ink cover D122 built was wired to a different component. (#80)
+
+Screenshots and an actual PDF: `docs/screens-built/report.pdf`,
+`report-print--cover.png`.
+
+### ⛔ Stop here — two things need you
+
+**1. PR #79 cannot merge, and the reason is not the code.**
+
+It carries a migration, so it merges by your `migrate-production` label and by
+nothing else. But the label workflow requires `verify`, `pipeline` and `e2e`
+green, and **`e2e` cannot run**: the `preview-schema` job fails on any PR that
+changes `supabase/migrations/`, because the three preview secrets do not exist
+in the repository.
+
+```
+gh api repos/vlad7990/mirrorline/actions/secrets --jq '.secrets[].name'
+  NEXT_PUBLIC_SUPABASE_ANON_KEY
+  NEXT_PUBLIC_SUPABASE_URL
+  SUPABASE_PRODUCTION_ACCESS_TOKEN
+  SUPABASE_PRODUCTION_DB_PASSWORD
+  SUPABASE_PRODUCTION_PROJECT_REF
+  SUPABASE_SERVICE_ROLE_KEY
+```
+
+The job's own error says it plainly: *"This pull request changes
+supabase/migrations/ and preview cannot be migrated. Add
+SUPABASE_PREVIEW_PROJECT_REF, SUPABASE_PREVIEW_ACCESS_TOKEN and
+SUPABASE_PREVIEW_DB_PASSWORD."*
+
+**This is pre-existing and affects every migration PR**, not just this one. The
+last migration landed on 24 November, which is about when the label workflow
+was written — so this path has probably never been exercised.
+
+Three repository secrets to add (Settings → Secrets and variables → Actions):
+
+| Name | Value |
+|---|---|
+| `SUPABASE_PREVIEW_PROJECT_REF` | `qypakxvxnjmsvxmxiynf` |
+| `SUPABASE_PREVIEW_ACCESS_TOKEN` | a Supabase access token with access to that project |
+| `SUPABASE_PREVIEW_DB_PASSWORD` | that project's database password |
+
+I did not add them and will not: secrets are one of the four things I stop for.
+
+**2. EV-4 on PR #70** is ready and waiting for your run. The card is in
+`docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` on that branch; the verified
+execution instructions were given in chat today — worktree
+`~/Developer/mirrorline/mirrorline-brief`, branch `feat/brief-agent-fields`,
+HEAD `554bab3`, `.env.local` **absent and needing a symlink**, `pnpm
+eval:scan:dog`, ~$1.75 expected against your $8 cap, seven acceptance criteria.
+
+### Verified state
+
+| | |
+|---|---|
+| `main` | `1dc8f66` after #78 merged (**not** `161c709`, which is an ancestor) |
+| Gates on `main` | lint · typecheck 4 packages · **2002 tests / 105 files** · build · licence-check 443 packages |
+| #78 | **merged** — the guarantee's release control (D167) |
+| #79 | **open, no auto-merge, waiting for your label.** `verify` ✅ `pipeline` ✅ `changes` ✅ `Vercel` ✅ · `preview-schema` ❌ (secrets) · `e2e` skipped |
+| #80 | open, auto-merge armed — the printed report (D169) |
+| #70 | open, awaiting EV-4 |
+| #56, #60 | held, untouched |
+
+### Gate E-02 — still NOT_RUN, and now for one reason
+
+Both old blockers are gone and the third is new: the snapshot has a caller, the
+brand check has a producer **and a persisted store**, and the review interface
+exists. What is left is an end-to-end paid run through the whole path, which
+cannot happen until #70 and #79 are on `main`. The order is EV-4 → #70 → the
+preview secrets → #79 → E-02. I will not run any of it unprompted.
+
+### Decision numbers — SCAN's block is spent
+
+D167 (guarantee release control), D168 (validate once per revision + human
+review), D169 (the printed report) take the last three. **D160–D169 is now
+fully used.** The next decision needs a new range from you.
