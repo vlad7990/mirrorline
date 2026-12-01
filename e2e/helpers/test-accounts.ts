@@ -1038,3 +1038,110 @@ export async function probeSignUp(
     reason,
   }
 }
+
+export interface SeededNicheReport {
+  readonly id: string
+  readonly niche: string
+}
+
+/**
+ * One finished report, with a profile to check its briefs against (D166).
+ *
+ * The report route needs three things no other spec seeds: a completed
+ * `niche_reports` row, at least one format in it, and a `client_profiles` row
+ * — without the profile the brand check has nothing to check against, the
+ * guarantee fails closed, and a screenshot would be of the honest-but-empty
+ * version rather than of the report.
+ *
+ * Written with the service role because `client_profiles` revokes insert from
+ * `authenticated`: the real write is a definer function, and going through it
+ * here would be testing that function rather than this screen.
+ *
+ * Everything is removed by the workspace cascade, the same way every other
+ * seeded row in this file is.
+ */
+export async function seedNicheReport(
+  config: SupabaseTestConfig,
+  options: { readonly userId: string; readonly runId: string },
+): Promise<SeededNicheReport | null> {
+  const workspaceId = await findOwnedWorkspaceId(config, options.userId)
+  if (workspaceId === null) return null
+
+  const niche = `independent dog trainers ${options.runId}`
+
+  const profile = await fetch(`${config.url}/rest/v1/client_profiles`, {
+    method: 'POST',
+    headers: { ...adminHeaders(config), 'Content-Type': 'application/json' },
+    body: JSON.stringify([
+      {
+        workspace_id: workspaceId,
+        brand_name: 'Maya Torres Coaching',
+        service_area: 'Austin, Texas',
+        method: 'positive reinforcement, force-free, no prong, choke or e-collars',
+        avoid: ['prong collars', 'e-collars'],
+        services: [{ name: 'Private reactive-dog sessions', price: '$150 per session' }],
+        handles: { instagram: '@mayatorrescoaching' },
+      },
+    ]),
+  })
+
+  if (!profile.ok) return null
+
+  const response = await fetch(`${config.url}/rest/v1/niche_reports`, {
+    method: 'POST',
+    headers: {
+      ...adminHeaders(config),
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify([
+      {
+        workspace_id: workspaceId,
+        niche,
+        status: 'complete',
+        // A fixed instant rather than `now()`, so the cover's date is the same
+        // in every run and a screenshot difference is about the layout.
+        completed_at: '2026-11-30T09:12:00.000Z',
+        top_formats: [
+          {
+            name: 'The correction',
+            whyItWorks: 'It names the mistake in the first second.',
+            beats: ['Name the mistake', 'Explain why', 'Show the fix', 'Call to action'],
+            fit: 9,
+            fitReason: 'Force-free, and matches her stated method.',
+          },
+        ],
+        top_hooks: [{ text: 'Stop repeating the cue louder', basis: 'posts', brandRisk: null }],
+        topics: [{ text: 'Reward timing', basis: 'guidance', brandRisk: null }],
+        lengths: [
+          { secondsMin: 15, secondsMax: 22, note: 'Hook-led single point.', basis: 'posts' },
+        ],
+        posting_patterns: [
+          { text: 'One to two a day, weekdays', basis: 'guidance', brandRisk: null },
+        ],
+        // At least one source, deliberately. With none, `postsObserved` and
+        // `sourcesConsulted` are both zero and the view model omits the whole
+        // metrics section as `nothing-found` — which is correct behaviour and
+        // not the state this screen is being photographed in. Found by the
+        // spec failing on a missing heading, which is the omission rule
+        // working rather than a bug.
+        sources_used: [
+          {
+            title: 'A published guide to reactive-dog content',
+            url: 'https://example-guide.test/reactive-dog-shorts',
+            domain: 'example-guide.test',
+            kind: 'guide',
+          },
+        ],
+        first_videos: [],
+      },
+    ]),
+  })
+
+  if (!response.ok) return null
+
+  const rows = (await response.json()) as readonly { readonly id?: unknown }[]
+  const id = rows[0]?.id
+
+  return typeof id === 'string' ? { id, niche } : null
+}

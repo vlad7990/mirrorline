@@ -15,6 +15,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { ComparisonCorpus } from '../originality/gate'
 
+import { UNWRITTEN_BRIEF_COMPONENTS } from './brief-fields'
 import {
   factIsGrounded,
   ideaDraft,
@@ -41,6 +42,9 @@ const IDEA: VideoIdea = {
   fact: 'Reactive dog intensive, $450 for 4 sessions',
   // Not checked yet. `screenIdeas` is what fills this in.
   originality: null,
+  // None of the §7.1 components, which is what the live agent produces until
+  // `first-videos.ts` asks for them. `brief-fields.test.ts` covers them filled.
+  ...UNWRITTEN_BRIEF_COMPONENTS,
 }
 
 const FACTS = [

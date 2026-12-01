@@ -19,6 +19,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { MAX_ATTEMPTS, type OriginalityVerdict } from '../originality/gate'
+import { UNWRITTEN_BRIEF_COMPONENTS } from '../scripts/brief-fields'
 import { screenIdeas, type VideoIdea } from '../scripts/video-idea'
 
 import { readApproveReply } from './approve-reply'
@@ -196,6 +197,9 @@ describe('the rows a scan writes', () => {
     footage: ['You, talking to camera in the yard'],
     fact: 'four-session Reactive Dog Intensive',
     originality: verdict(),
+    // The rows a scan writes today carry no §7.1 components, because
+    // `first-videos.ts` does not ask the agent for them yet.
+    ...UNWRITTEN_BRIEF_COMPONENTS,
   }
 
   it('writes a row for the refused ideas too, which is the whole point', () => {

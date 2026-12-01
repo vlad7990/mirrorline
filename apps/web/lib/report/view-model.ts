@@ -1,0 +1,485 @@
+/**
+ * The sample report's eleven components, mapped onto what a scan can prove.
+ *
+ * `MirrorLine Niche Scan — Sample Report.html` carries its own build spec and
+ * names eleven components in order: cover, scan metrics, key findings, winner
+ * list, format cards, guarantee, gap analysis, first ten, 30-day plan,
+ * compliance note, offer ladder. That is the mandatory structural reference,
+ * and this module is the contract between it and the data we actually hold.
+ *
+ * ============================================================================
+ * Five of the eleven cannot be built, and that is the finding
+ * ============================================================================
+ *
+ * The sample is a *designed* artefact. Its numbers were written to show what
+ * the page looks like full, which is the right way to design a page and the
+ * wrong way to decide what a scan measures. Checked against the pipeline:
+ *
+ * | Component | Needs | Have |
+ * |---|---|---|
+ * | Opportunity Score 0–100 | a scoring model | **nothing.** `opportunityScore` appears nowhere in the repo |
+ * | Scan metrics | top-quartile median views, posting-gap multiple | **nothing.** Both need account-level aggregates we never collect |
+ * | Winner list ×5 | 5 accounts with followers, avg views, cadence | **nothing.** `TrendExample` describes a *post*; we do not enumerate accounts |
+ * | Gap analysis ×5 | client values vs a benchmark | **nothing real.** The client side would come from `@mirrorline/mock`, the benchmark side does not exist |
+ * | First **ten** briefs | 10 complete briefs | **three.** `IDEAS_KEPT = 3`, which is also exactly what the guarantee promises |
+ *
+ * Building them would mean inventing a score, a quartile, five accounts and a
+ * client baseline. Non-negotiable 7 forbids fabricated results; RD-10 forbids
+ * synthetic evidence in a customer-publishable report. A faked opportunity
+ * score is not a placeholder — it is the most quotable number on the page, and
+ * the first thing a client would repeat to somebody else.
+ *
+ * **Master v1.2 §8.1 already decided this**, and it is the controlling source
+ * on report scope: *"Retain the target report's order and design language,
+ * omitting deferred sections instead of showing invented numbers or empty
+ * faux-analytics… Report v1 is an actionable content plan, not a quantitative
+ * competitive audit."* Its own V1 table lists six components, not eleven.
+ *
+ * So the sample governs **order and design language**, §8.1 governs **scope**,
+ * and where they disagree the omission is recorded rather than filled.
+ *
+ * ============================================================================
+ * Omissions are typed, not absent
+ * ============================================================================
+ *
+ * A component we cannot build is returned as `omitted` **with a reason**,
+ * rather than simply left out of the list. Two reasons:
+ *
+ * - A surface handed a short list cannot tell "this scan found no posting
+ *   patterns" from "this product does not measure cadence", and those deserve
+ *   different words on the page.
+ * - An omission with a machine-readable reason is reviewable. When a scoring
+ *   model does land, the compiler points at every place that assumed it was
+ *   missing.
+ *
+ * The one thing a surface must never do is render an omitted component with a
+ * zero, a dash or a skeleton. `15 §8`'s rule, which `studio/accounts.ts`
+ * already states better than this comment could: *"It is not wrong empty. It
+ * is wrong full."*
+ */
+
+import type { Claim, FormatFinding, LengthFinding, NicheReportFindings } from '../niche-scan/report'
+
+import type { ReportSnapshot, SnapshotBrief } from './snapshot'
+
+/**
+ * The eleven components, in the sample report's order.
+ *
+ * The order is load-bearing: §8.1 says to retain it, and a client reading the
+ * guarantee *after* the briefs it applies to is reading a different document.
+ */
+export const REPORT_COMPONENTS = [
+  'cover',
+  'scan-metrics',
+  'key-findings',
+  'winner-list',
+  'format-cards',
+  'guarantee',
+  'gap-analysis',
+  'first-videos',
+  'plan-30',
+  'compliance',
+  'offer-ladder',
+] as const
+
+export type ReportComponentId = (typeof REPORT_COMPONENTS)[number]
+
+/**
+ * Why a component is not on the page. Codes, so the UI copy and the audit
+ * record are built from one list and cannot drift.
+ */
+export const OMISSION_REASONS = [
+  /** The product does not compute this at all. No scan would fill it. */
+  'not-measured',
+  /** Needs per-account aggregates; the scan observes posts, not accounts. */
+  'account-aggregates-absent',
+  /** Would need the client's own metrics, which are mock data today. */
+  'client-baseline-unavailable',
+  /** Real and deliberate: this scan found nothing to report here. */
+  'nothing-found',
+  /** Built, but held back from release on commercial grounds. */
+  'commercially-held',
+] as const
+
+export type OmissionReason = (typeof OMISSION_REASONS)[number]
+
+export interface OmittedComponent {
+  readonly id: ReportComponentId
+  readonly state: 'omitted'
+  readonly reason: OmissionReason
+  /** One honest sentence a client may read. Never an apology for a bug. */
+  readonly note: string
+}
+
+export interface RenderedComponent<T> {
+  readonly id: ReportComponentId
+  readonly state: 'rendered'
+  readonly data: T
+}
+
+export type Component<T> = RenderedComponent<T> | OmittedComponent
+
+/** Cover: who it is for and when, with no score. */
+export interface CoverData {
+  readonly niche: string
+  readonly reportId: string
+  /** The client's trading name, or null — never the workspace label (D131). */
+  readonly brandName: string | null
+  readonly serviceArea: string | null
+  /** As stored. This module never formats or invents a date. */
+  readonly scannedAt: string | null
+  /** Platforms the examples were actually found on. Observed, not claimed. */
+  readonly platforms: readonly string[]
+}
+
+/** The honest half of scan metrics: counts of things we really looked at. */
+export interface ScanCountsData {
+  readonly postsObserved: number
+  readonly sourcesConsulted: number
+  /** Set when the scan itself said the evidence was thin. */
+  readonly evidenceCaveat: string | null
+}
+
+export interface KeyFindingData {
+  readonly headline: string
+  /** `posts` or `guidance`. Shown, because P1.9 makes it a claim. */
+  readonly basis: Claim['basis']
+  /** Set when the finding takes a side in the niche. */
+  readonly brandRisk: string | null
+}
+
+export interface FormatCardData {
+  readonly name: string
+  readonly whyItWorks: string
+  readonly beats: readonly string[]
+  readonly fit: number
+  readonly fitReason: string | null
+  /** The length ranges the scan found. Shared across cards, as the scan has them. */
+  readonly lengths: readonly LengthFinding[]
+}
+
+export interface GuaranteeData {
+  /** Rendered verbatim from the constant. Never paraphrased, never from a CMS. */
+  readonly text: string
+  readonly policyVersion: string
+  readonly passed: boolean
+  readonly qualifyingFormatCount: number
+  readonly required: number
+  /** Why it did not pass, per brief. Empty when it did. */
+  readonly failures: readonly string[]
+}
+
+export interface FirstVideosData {
+  readonly briefs: readonly SnapshotBrief[]
+  /** What we produce, stated rather than compared to the sample's ten. */
+  readonly produced: number
+  readonly guaranteeRequires: number
+}
+
+/** How many distinct formats the guarantee promises. */
+export const GUARANTEE_FORMATS_REQUIRED = 3
+
+/** How many key findings the sample asks for. Exactly three. */
+export const KEY_FINDINGS_WANTED = 3
+
+/** How many format cards the sample shows. */
+export const FORMAT_CARDS_WANTED = 4
+
+/** Counts, not a score. Everything here was counted rather than modelled. */
+function scanCounts(findings: NicheReportFindings): ScanCountsData {
+  return {
+    postsObserved: findings.examples.length,
+    sourcesConsulted: findings.sourcesUsed.length,
+    evidenceCaveat: findings.evidenceCaveat,
+  }
+}
+
+/** Platforms actually seen in the examples, deduplicated, in first-seen order. */
+export function platformsObserved(findings: NicheReportFindings): readonly string[] {
+  const seen: string[] = []
+  for (const example of findings.examples) {
+    if (!seen.includes(example.platform)) seen.push(example.platform)
+  }
+  return seen
+}
+
+/**
+ * Up to three findings, strongest basis first.
+ *
+ * `posts` before `guidance`, because an observation outranks an opinion and a
+ * client skimming three lines should get the observed ones. Within a basis the
+ * scan's own order is kept — it ranked them, and re-ranking on a dimension we
+ * did not measure is how an invented ranking gets born.
+ *
+ * Fewer than three is returned as fewer than three. Padding to three with
+ * topics the scan did not treat as findings would be inventing a finding.
+ */
+export function keyFindings(findings: NicheReportFindings): readonly KeyFindingData[] {
+  const claims: readonly Claim[] = [...findings.topHooks, ...findings.topics]
+  const observed = claims.filter((claim) => claim.basis === 'posts')
+  const guidance = claims.filter((claim) => claim.basis !== 'posts')
+
+  return [...observed, ...guidance].slice(0, KEY_FINDINGS_WANTED).map((claim) => ({
+    headline: claim.text,
+    basis: claim.basis,
+    brandRisk: claim.brandRisk,
+  }))
+}
+
+export function formatCards(findings: NicheReportFindings): readonly FormatCardData[] {
+  return findings.topFormats.slice(0, FORMAT_CARDS_WANTED).map((format: FormatFinding) => ({
+    name: format.name,
+    whyItWorks: format.whyItWorks,
+    beats: format.beats,
+    fit: format.fit,
+    fitReason: format.fitReason,
+    lengths: findings.lengths,
+  }))
+}
+
+/** The omission notes, in client-readable words, per reason. */
+const OMISSION_NOTES: Readonly<Record<OmissionReason, string>> = {
+  'not-measured':
+    'This scan does not measure that yet, so there is nothing here rather than an estimate.',
+  'account-aggregates-absent':
+    'We looked at individual posts rather than ranking accounts, so there is no per-account table to show.',
+  'client-baseline-unavailable':
+    'Comparing you with the top of your niche needs your own numbers connected first.',
+  'nothing-found': 'This scan found nothing solid enough to report here.',
+  'commercially-held': 'Not published yet.',
+}
+
+function omit(id: ReportComponentId, reason: OmissionReason): OmittedComponent {
+  return { id, state: 'omitted', reason, note: OMISSION_NOTES[reason] }
+}
+
+function render<T>(id: ReportComponentId, data: T): RenderedComponent<T> {
+  return { id, state: 'rendered', data }
+}
+
+export interface ReportViewInput {
+  readonly snapshot: ReportSnapshot
+  readonly brandName: string | null
+  readonly serviceArea: string | null
+  readonly scannedAt: string | null
+  readonly guaranteeText: string
+  readonly guaranteePolicyVersion: string
+  /**
+   * Whether the priced offer ladder may be shown.
+   *
+   * Defaults to false. The ladder is approved but held pending commercial
+   * readiness, so the report must render completely without it — and a report
+   * that silently priced itself from a held source would be the worst possible
+   * way for that hold to end.
+   */
+  readonly offerLadderReleased?: boolean
+  /**
+   * Whether the refund guarantee may be shown as an active promise.
+   *
+   * **Defaults to false, and that is the decision rather than a precaution.**
+   * The wording in `guarantee/gate.ts` is approved and the gate that enforces
+   * it runs on every report — but publishing the sentence is a separate act
+   * from enforcing it, and the public release of it is held (PR #60). A report
+   * that printed "or we will refund your $79" before refunds exist would be
+   * making a commercial promise nothing downstream can keep yet.
+   *
+   * It is the **same mechanism as `offerLadderReleased`** and deliberately so:
+   * one release flag per held commercial surface, both omitting with
+   * `commercially-held`, neither inventing a second kind of switch.
+   *
+   * Three things are unaffected by holding it, and each matters:
+   *
+   * - `GUARANTEE_TEXT` is untouched. The constant stays canonical, and nothing
+   *   downstream starts paraphrasing it because the section is absent.
+   * - **The gate still runs.** `snapshot.guarantee` is computed either way, so
+   *   `isPublishable` still fails closed on a report that would not qualify.
+   *   Holding the promise never relaxes the promise.
+   * - The omission is `commercially-held`, which `materialOmissions` excludes,
+   *   so a client is not told about our own release schedule.
+   *
+   * Pass `true` for local development, a labelled fixture demonstration,
+   * internal review, or an authorised preview — the surfaces the owner's
+   * directive permits. That is one argument at one call site, which is why no
+   * environment switch exists for it.
+   */
+  readonly guaranteeReleased?: boolean
+}
+
+export interface ReportView {
+  readonly cover: Component<CoverData>
+  readonly scanMetrics: Component<ScanCountsData>
+  readonly keyFindings: Component<readonly KeyFindingData[]>
+  readonly winnerList: OmittedComponent
+  readonly formatCards: Component<readonly FormatCardData[]>
+  readonly guarantee: Component<GuaranteeData>
+  readonly gapAnalysis: OmittedComponent
+  readonly firstVideos: Component<FirstVideosData>
+  readonly plan30: Component<readonly string[]>
+  readonly compliance: Component<readonly string[]>
+  readonly offerLadder: OmittedComponent | RenderedComponent<null>
+  /** Every component, in the sample's order, for a surface that maps over them. */
+  readonly ordered: readonly Component<unknown>[]
+}
+
+/**
+ * The compliance disclosures, from constants.
+ *
+ * Build note 4 of the sample's spec: the authenticity and cap copy is
+ * legal-sensitive and must be rendered from constants rather than editable
+ * text. These are statements about how the product works, so they are the same
+ * for every report — deriving them from a scan would be a category error.
+ */
+export const COMPLIANCE_NOTES: readonly string[] = [
+  'Formats are remade from structure only — new script, new footage, new voice. Nobody else’s video or audio is used.',
+  'Every brief is filmed by you, with people and animals you are authorised to record.',
+  'Any AI-generated or AI-assisted scene is labelled, in the studio and on the platform.',
+  'Nothing is posted without your approval, and nothing is posted outside the official platform APIs.',
+  'Every format above is marked with whether it came from posts we observed or from published guidance.',
+]
+
+/**
+ * Map a validated snapshot onto the sample report's components.
+ *
+ * Pure. Both the screen and the PDF call this, so neither can decide for
+ * itself what belongs on the page.
+ */
+export function reportView(input: ReportViewInput): ReportView {
+  const { snapshot } = input
+  const { findings } = snapshot
+
+  const cover: Component<CoverData> = render('cover', {
+    niche: snapshot.niche,
+    reportId: snapshot.reportId,
+    brandName: input.brandName,
+    serviceArea: input.serviceArea,
+    scannedAt: input.scannedAt,
+    platforms: platformsObserved(findings),
+  })
+
+  const counts = scanCounts(findings)
+  const scanMetrics: Component<ScanCountsData> =
+    counts.postsObserved === 0 && counts.sourcesConsulted === 0
+      ? omit('scan-metrics', 'nothing-found')
+      : render('scan-metrics', counts)
+
+  const found = keyFindings(findings)
+  const keyFindingsComponent: Component<readonly KeyFindingData[]> =
+    found.length === 0 ? omit('key-findings', 'nothing-found') : render('key-findings', found)
+
+  const cards = formatCards(findings)
+  const formatCardsComponent: Component<readonly FormatCardData[]> =
+    cards.length === 0 ? omit('format-cards', 'nothing-found') : render('format-cards', cards)
+
+  // Held by default. The gate above still decided; this only decides whether
+  // the client is shown the promise it decided about.
+  const guarantee: Component<GuaranteeData> =
+    input.guaranteeReleased === true
+      ? render('guarantee', {
+          text: input.guaranteeText,
+          policyVersion: input.guaranteePolicyVersion,
+          passed: snapshot.guarantee.guaranteePassed,
+          qualifyingFormatCount: snapshot.guarantee.qualifyingFormatCount,
+          required: GUARANTEE_FORMATS_REQUIRED,
+          failures: snapshot.guarantee.briefs.flatMap((brief) =>
+            brief.failures.map((failure) => `${brief.briefId}: ${failure}`),
+          ),
+        })
+      : omit('guarantee', 'commercially-held')
+
+  const firstVideos: Component<FirstVideosData> =
+    snapshot.briefs.length === 0
+      ? omit('first-videos', 'nothing-found')
+      : render('first-videos', {
+          briefs: snapshot.briefs,
+          produced: snapshot.briefs.length,
+          guaranteeRequires: GUARANTEE_FORMATS_REQUIRED,
+        })
+
+  const cadence = findings.postingPatterns.map((claim) => claim.text)
+  const plan30: Component<readonly string[]> =
+    cadence.length === 0 ? omit('plan-30', 'nothing-found') : render('plan-30', cadence)
+
+  const offerLadder: OmittedComponent | RenderedComponent<null> =
+    input.offerLadderReleased === true
+      ? render('offer-ladder', null)
+      : omit('offer-ladder', 'commercially-held')
+
+  const view: Omit<ReportView, 'ordered'> = {
+    cover,
+    scanMetrics,
+    keyFindings: keyFindingsComponent,
+    // Not "none found" — we never look. See the table in the module note.
+    winnerList: omit('winner-list', 'account-aggregates-absent'),
+    formatCards: formatCardsComponent,
+    guarantee,
+    gapAnalysis: omit('gap-analysis', 'client-baseline-unavailable'),
+    firstVideos,
+    plan30,
+    compliance: render('compliance', COMPLIANCE_NOTES),
+    offerLadder,
+  }
+
+  return {
+    ...view,
+    ordered: [
+      view.cover,
+      view.scanMetrics,
+      view.keyFindings,
+      view.winnerList,
+      view.formatCards,
+      view.guarantee,
+      view.gapAnalysis,
+      view.firstVideos,
+      view.plan30,
+      view.compliance,
+      view.offerLadder,
+    ],
+  }
+}
+
+/** The components this view will actually draw. */
+export function renderedIds(view: ReportView): readonly ReportComponentId[] {
+  return view.ordered
+    .filter((component) => component.state === 'rendered')
+    .map((component) => component.id)
+}
+
+/** The components it will not, with why. */
+export function omittedComponents(view: ReportView): readonly OmittedComponent[] {
+  return view.ordered.filter(
+    (component): component is OmittedComponent => component.state === 'omitted',
+  )
+}
+
+/**
+ * Omissions a reader needs told about, as opposed to all of them.
+ *
+ * ## The distinction, and why it is a function rather than a judgement call
+ *
+ * Every omission is recorded internally — that is what the typed reasons are
+ * for. But a client-facing report listing all of them would be a page of
+ * diagnostics about our own roadmap, and one listing none of them would be
+ * quietly thinner than the sample it was sold from. Neither is honest.
+ *
+ * The line is **whether the absence changes how the rest of the page should be
+ * read**:
+ *
+ * - `account-aggregates-absent` — a reader who expected "who is winning" needs
+ *   to know we looked at posts rather than ranking accounts. Material.
+ * - `client-baseline-unavailable` — "you versus the top of your niche" is
+ *   absent because we do not hold your numbers. Material, and actionable.
+ * - `not-measured` — we do not compute it. Material: the alternative is a
+ *   reader assuming we did and found nothing.
+ * - `nothing-found` — this scan found nothing solid. **Material**, and the
+ *   most important of the four: a thin section with no explanation reads as a
+ *   statement about the client's niche.
+ * - `commercially-held` — not published yet. **Not material.** It is a fact
+ *   about our price list rather than about this research, and a client reading
+ *   their own report has no use for it.
+ *
+ * A function rather than a per-surface decision, so the screen and the PDF
+ * cannot disagree about what the client was told.
+ */
+export function materialOmissions(view: ReportView): readonly OmittedComponent[] {
+  return omittedComponents(view).filter((component) => component.reason !== 'commercially-held')
+}

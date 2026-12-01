@@ -1,3 +1,5 @@
+> Historical — superseded by docs/plan/MirrorLine_MASTER_ARCHITECTURE_v1.2.md (30 Nov 2026).
+
 # Backend phase — the plan
 
 **Status: B1 is built and merged. Everything from B1.5 onward is still plan

@@ -1,5 +1,515 @@
 # Progress — morning handoff
 
+## Handoff — 30 November 2026 (SCAN session paused for the Master Architecture v1.2 transition)
+
+Written at Vlad's instruction to prepare a clean context transition. **No new
+development, no paid evaluation, no migration and no deployment** was performed.
+Everything below was verified today rather than recalled.
+
+### State, verified
+
+| | |
+|---|---|
+| Branch | `feat/scan-two-legs`, head **`3759387`** |
+| Working tree | **clean** — nothing modified, nothing untracked |
+| Pushed | local `== origin/feat/scan-two-legs`; **no branch anywhere is ahead of its upstream**, and there are no stashes |
+| Against `main` | **12 ahead, 0 behind.** `main` is still `e24580d` and has not moved since 25 November |
+| PR **#42** | **OPEN**, `mergeStateStatus=CLEAN`, no labels, unchanged since 25 Nov 23:22 UTC |
+| #42 checks | `verify` ✅ 1m32s · `pipeline` ✅ 2m32s · `e2e` ✅ 7m48s · `preview-schema` ✅ 21s · `changes` ✅ · Vercel preview ✅ |
+| Processes | **none of ours running.** No dev server, no Vitest, no eval; nothing listening on 3000–3002. Only long-lived `playwright-mcp` editor servers (5–16 days' uptime) |
+| Worktrees | all three clean — `mirrorline` (this one, `feat/scan-two-legs`), `mirrorline-gen` (`feat/ai-generation-v4-dev-screen`), `mirrorline-video` (`feat/video-v5-slice-1`) |
+
+**All implementation work is preserved and on the remote.** Nothing was left in a
+working tree, a stash, or an unpushed commit.
+
+### Test results, run today on `3759387`
+
+```
+pnpm lint       ✅ no ESLint warnings or errors
+pnpm typecheck  ✅ apps/web, packages/ui, packages/mock, services/worker
+pnpm test       ✅ 87 files, 1561 tests
+pnpm build      ✅
+```
+
+The count rose from 1438 to 1561 because `3759387` merged `main`, which brought
+the V4 generation module and its tests with it.
+
+### What #42 carries (detail in `docs/DECISIONS.md`)
+
+D132–D138, seven decisions on one branch: the two-leg scan, the substance-based
+fact check, the scan eval itself, redeploy-safe leases, the research leg keeping
+its notes, the output-ceiling fixes, and stall detection. The last two rounds of
+measurement are what shaped D137 and D138.
+
+### Open blockers
+
+1. **The eval gate is unmet, and it is the only thing between #42 and merge.**
+   D134: a change to the scan or the script agents merges only after
+   `pnpm eval:scan` has run on preview with its summary in the pull request. The
+   last measured round was **2 of 3**, and **the D138 code has never been
+   evaluated at all**. The bar Vlad set is **3 of 3**, and he runs it, because
+   this environment kills a fifteen-minute process — two attempts were lost that
+   way.
+2. **Three preview-migration secrets are still absent**:
+   `SUPABASE_PREVIEW_PROJECT_REF`, `SUPABASE_PREVIEW_ACCESS_TOKEN`,
+   `SUPABASE_PREVIEW_DB_PASSWORD`. Until they exist `preview-schema` warns on
+   ordinary pull requests and **fails on any pull request touching
+   `supabase/migrations/`**. #42 touches none, which is why it is green.
+3. **Master Architecture v1.2 is not in this repository.** Nothing under `docs/`
+   matches it — `docs/plan/` holds `30_DAY_PLAN.md`, `AI_GENERATION_V4.md`,
+   `BACKEND_PHASE.md`, `DESIGN_BACKLOG.md`, `ENGINE_WIRING.md` and
+   `V4_GENERATION_HANDOFF.md`. The next session cannot read the architecture it
+   is being asked to implement, so **the document has to land in the repo before
+   controlled implementation starts.** No `D` entry was written for the
+   transition either: the decision is Vlad's, its content is not available to
+   quote, and inventing one would put words in his mouth.
+
+### Remaining evaluation requirements, exactly
+
+```
+pnpm eval:scan:dog      # SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3, ~$3.30
+pnpm eval:scan          # all five cases, ~$5
+```
+
+- **Run from this worktree** (`~/Developer/mirrorline/mirrorline`):
+  `vitest.live.config.ts` loads `apps/web/.env.local` from the worktree it runs
+  in. The five keys it needs are present here, and `SUPABASE_URL` points at the
+  **preview** project, not production.
+- Both summaries go in #42: the success rate, and per case the time, the
+  searches and the cost.
+- **What D138 added to watch for**, beyond pass or fail:
+  - `N attempt(s)` in the leg-1 line — a passing run showing `2 attempt(s)`
+    means the stall retry caught the failure live.
+  - `stalled, retrying from scratch` — the warning, with the time left and the
+    searches already spent.
+  - `out N tok of 24000/leg cap (N%)` — 35% and 42% last round.
+  - `sources=N` in the counts line — must be non-zero whenever `pages` is.
+- **Merge only on 3 of 3.** #42 is mine to merge when that happens: it carries no
+  migration, no payments, no auth, no deletion and no secrets.
+
+### Debt carried forward, unchanged
+
+1. An interrupted scan's spend is not in `agent_runs` — usage is known only when
+   the stream ends, and a released lease abandons the stream. Logged loudly.
+2. A released scan re-runs from the beginning and `attempts` is deliberately not
+   reset, so three deploys during one scan exhausts it.
+3. A few `Scan eval …` workspaces may remain in preview from killed runs. They
+   carry that name prefix and cascade-delete.
+4. The eval costs about $3.30 a dog-trainer round and ~$5 for all five.
+
+### Not mine, left untouched
+
+Three other pull requests are open from the other sessions: **#44**
+`feat/video-v5-slice-1`, **#46** `docs/v5-slice-2-plan`, **#47**
+`feat/ai-generation-v4-dev-screen`. I have not read, reviewed, rebased or
+commented on any of them.
+
+### Readiness
+
+The SCAN session is **ready for a clean context transition**: tree clean, work
+pushed, PR green and mergeable, nothing running, and the state recorded here.
+What the next session needs from Vlad before controlled implementation can start
+is blocker 3 — the v1.2 document in the repository — and a decision on whether
+#42 clears its own eval gate and merges first, or is carried into the new
+architecture as it stands.
+
+---
+
+## Handoff — 25 November 2026, evening (the token cap is solved; three new faults, all three fixed — D138)
+
+### What you need to do
+
+**Re-run the eval and tell me the summary.** Nothing else is waiting on anybody.
+
+```
+pnpm eval:scan:dog      # 3 runs of the reviewed profile
+pnpm eval:scan          # all five cases
+```
+
+**#42 merges only on 3 of 3.** I still have not run it — this environment kills
+a fifteen-minute process.
+
+### Your 2-of-3 on `d3e5731`, and the good news in it
+
+**$1.25, half the round before it**, and the research leg used **35% and 42%**
+of a ceiling it was hitting two rounds ago. D137's compact ask works, and the
+token cap is closed as a question. What was left was three separate faults:
+
+| | |
+|---|---|
+| **The leg stopped answering** | 361s, 11 searches, **five output tokens**, then silence to the deadline. Every budget behaved and the diagnosis was still wrong: "ran out of research time" means *this niche needs more than six minutes*, and it needed about forty seconds. |
+| **A passing report cited nothing** | `sources=0` while the notes held `pages=8`. `sourcesUsed` was not `required` in the schema, and a field that copies rather than writes is the first thing dropped under length pressure. |
+| **A fifth true fact withheld** | "force-free approach, no prong, choke or e-collar used to read or correct the dog" — seven of the profile's nine terms present, **0.778** against a 0.8 bar. |
+
+### What is now on `feat/scan-two-legs`
+
+**1. A stall is told apart from a timeout, and retried once.** Ninety seconds of
+silence aborts the attempt; only a stall earns a second one, and only with two
+minutes of the leg left. The retry is free rather than a doubling, in all three
+currencies: it is handed the **same absolute deadline** (two attempts cannot
+outlast one), the search count is **carried** so the ceiling stays global and the
+spend projection stays true, and a stalled attempt's output is five tokens.
+`budget.test.ts` asserts each of those. `streamLeg` had **no tests at all**; it
+now has nine, with a stubbed stream and a fake clock — the watchdog fires on
+silence, leaves a slow-but-talking stream alone, bills what a stalled attempt
+used, and still says *timeout* when the deadline is what ran out.
+
+**2. Sources are derived from the notes, not asked for.** The write prompt no
+longer requests them and the schema no longer carries them; `sources.ts` builds
+the list from the notes' pages and post urls, merged **before** the review
+because `counts.sources` feeds its substance test. It cannot be dropped, it is
+cheaper by a few hundred output tokens, and a url cannot be mistyped into a page
+that does not exist.
+
+**3. The fact check's two directions got their own thresholds.** Forward — *are
+the fact's key terms present* — is now 0.75, because a paraphrase is mostly
+additions and they cannot be held against it. Reverse — *is the claim inside the
+fact* — keeps 0.8. What makes that safe is that **the negation rule now applies
+in both directions**: at 0.75, dropping the one word "no" from a nine-term method
+costs a ninth of the coverage and inverts the claim entirely, so the inverted
+sentence is asserted as refused. Your exact sentence is a test.
+
+I tried sentence-clause matching first and threw it away: your note quoted the
+method with a full stop, the eval fixture stores it with commas, so it would not
+have touched the failing case — and splitting on commas *would* have, by cutting
+"no prong, choke or e-collars" into a clause reading "choke or e-collars" with no
+negation in it. That is the one way this check could invert a client's method in
+public.
+
+Green on `pnpm lint`, `pnpm typecheck`, `pnpm test` (**1438**) and `pnpm build`.
+Full reasoning in `docs/DECISIONS.md` **D138**.
+
+### If it is still not 3 of 3
+
+Unchanged, in this order, and both change *what the research is* rather than how
+much of it survives:
+
+1. `RESEARCH_EFFORT` from `high` to `medium`.
+2. Split research into two narrower calls — formats first, then posts.
+3. Accept 2 of 3 honestly, with a clear failure message.
+
+### Still waiting on Vlad (unchanged)
+
+Three secrets for the preview-migration job: `SUPABASE_PREVIEW_PROJECT_REF`,
+`SUPABASE_PREVIEW_ACCESS_TOKEN`, `SUPABASE_PREVIEW_DB_PASSWORD`.
+
+---
+
+## Handoff — 25 November 2026, afternoon (the gate got to 2 of 3 and named its own failure; D137 is the fix)
+
+### What you need to do
+
+**Re-run the eval locally and tell me the summary.** Nothing else is waiting on
+anybody.
+
+```
+pnpm eval:scan:dog      # 3 runs of the reviewed profile, ~$3.30
+pnpm eval:scan          # all five cases, ~$5
+```
+
+**#42 merges only on 3 of 3.** I have not run it — this environment kills a
+fifteen-minute process, which is what cost the last two attempts.
+
+### What your 2-of-3 run found, which is the whole value of it
+
+The failure was **not** searches and **not** the clock — D136 widened both and
+neither fired. It was the research leg's **output ceiling**, and run #1 finished
+**88 tokens** under where run #2 stopped. A coin flip, not a budget.
+
+It is also the quietest of the three budgets. A search or time abort has no final
+message and says so. A `max_tokens` stop *returns* a message — `stop_reason` one
+word from `end_turn`, usage billed, text block full of notes — and because the
+last object is half-written, `JSON.parse` throws and the client is told the scan
+"could not find enough about that niche" after twenty paid searches.
+
+### What is now on `feat/scan-two-legs` (D137, four changes)
+
+| | |
+|---|---|
+| **The ask is compact by design** | `RESEARCH_NOTE_CAPS`: 4 formats, 5 posts, 4/5/3/4 notes, 8 pages, notes of 20 words, "how it goes" of 40, coverage of 60. The parser caps the same sections slightly *above* the ask, because both passing runs recorded six formats where four were asked for and those tokens were already spent. Not in the JSON schema — `minimum` on an integer is a 400 on this model, and a gate costing $3.30 a round is not where to guess at `maxItems`. |
+| **The ceiling moved with its projection** | `RESEARCH_MAX_TOKENS` 16k → **24k**. `max_tokens` is per *request* and a paused turn is resumed twice, so the spend cap now projects `RESEARCH_OUTPUT_PROJECTION` = 36k (1.7x the worst measured total) rather than one leg. `budget.test.ts` asserts the whole request projects under the $2 ceiling with a fifth in hand — about **$1.52**. |
+| **A truncated reply is read, not thrown away** | `partial-json.ts`: cut back to where a value finished, close what is open, parse. Nothing is re-sent — this is not D136's impossible salvage. **A number is never a cut point**, because closing `"views": 12345` at `12` would print a figure nobody reported. Salvaged notes carry a line telling leg two the research is incomplete, so it reports the gap instead of inventing coverage. `notesAreUsable` is still the gate. |
+| **Output vs. cap is logged every run** | In the per-leg line and the leg-1 summary. The number that named this was there to be printed all along. |
+
+**And the fourth withheld fact.** Run #3's refusal — "force-free, no prong, choke
+or e-collar **method**" against "Positive reinforcement, force-free. No prong,
+choke or e-collars." — was the client's own method with a label on the end and
+one plural dropped, 0.75 against a 0.8 threshold. The check now singularises and
+ignores field labels (`method`, `approach`, `style`). Both lists are tiny on
+purpose, and the strict half is untouched and tested: invented numbers still
+fail, the right service at the wrong price still fails, and "prong and choke
+collar method" is still refused, because dropping a label must not drop a
+negation with it.
+
+Green on `pnpm lint`, `pnpm typecheck`, `pnpm test` (**1402**) and `pnpm build`.
+Full reasoning in `docs/DECISIONS.md` **D137**.
+
+### If it is still not 3 of 3
+
+The levers are unchanged and in this order, and both change *what the research
+is* rather than how much of it survives:
+
+1. `RESEARCH_EFFORT` from `high` to `medium`.
+2. Split research into two narrower calls — formats first, then posts for the
+   formats found.
+3. Accept 2 of 3 honestly, with a clear failure message, and say so out loud.
+
+### Still waiting on Vlad (unchanged)
+
+Three secrets for the preview-migration job: `SUPABASE_PREVIEW_PROJECT_REF`,
+`SUPABASE_PREVIEW_ACCESS_TOKEN`, `SUPABASE_PREVIEW_DB_PASSWORD`. Until they exist
+`preview-schema` warns on ordinary PRs and fails on any PR touching
+`supabase/migrations/`.
+
+---
+
+## Handoff — 25 November 2026, P0 night (five decisions on one branch; the gate is still red on 1 of 3)
+
+### Where it stands
+
+**PR #42 is open and NOT merged.** Its bar is three consecutive preview runs of
+the dog-trainer profile, and across two full attempts the eval says **1 of 3**
+both times — for two different reasons, both now fixed, with a third attempt
+running when this was written.
+
+`main` is at `1078f92`. Everything below is on `feat/scan-two-legs`, green on
+`pnpm lint`, `pnpm typecheck`, `pnpm test` (1359) and `pnpm build`.
+
+| | |
+|---|---|
+| **D132** | The scan is two legs — research (absolute deadline, notes out) then write (no tools, own budget, one retry) |
+| **D133** | The fact check matches substance, not substrings |
+| **D134** | `pnpm eval:scan` — five fixed cases on preview, with success rate, time, searches and cost |
+| **D135** | A redeploy releases the lease instead of stranding the scan; "Restarting…" in the UI; "Nothing was saved." said once |
+| **D136** | The research leg stopped losing its notes, and `preview-schema` stops preview drifting |
+
+### What the eval found, in order, and it is the whole value of tonight
+
+**Attempt 1 — 1 of 3.** Two runs hit the 24-search ceiling with **nothing
+written** (`formats=0 … pages=0`). Not a flaky model: the old single leg survived
+that ceiling only because it wrote the report in the same turn and had usually
+produced something first. D132 removed that accident with the shaping work.
+
+**Attempt 2 — 1 of 3, and the interesting failure.** The salvage call — re-send
+the aborted turn with no tools, ask for the notes — is **structurally
+impossible**:
+
+```
+400 invalid_request_error — When responding to programmatic tool calling,
+only tool_result blocks are allowed.
+```
+
+A server-side tool conversation cannot be continued with a user turn. The search
+results are in the aborted message's content blocks and there is no way to hand
+them back. **Recovery is off the table; only prevention is left.** The salvage
+code is removed rather than left as a path that always 400s, and the reasoning
+lives in `ResearchOutcome.notes` so nobody rediscovers it.
+
+**What six measured runs then said.** Successes at **16 and 19** searches; of
+five failures, **four were a budget firing** — three on the ceiling at 24, one on
+the clock at 270s — each with nothing written. A ceiling the normal path reaches
+is not a backstop, it is the failure mode. So:
+
+```
+ceiling    24  -> 32      ($0.32 of the $2 cap; whole projection ~$1.21)
+research  270s -> 360s    the six minutes Vlad specified
+the ask    3-6 formats, 9 posts -> 3-4 formats, 6 posts
+lease      900s -> 1200s
+```
+
+The clock's room comes from the **lease**, not from leg two — the write leg
+finished inside its 75-second attempts every time, including the passing run that
+needed its retry. And the lease could afford it precisely because D135 landed: a
+longer lease's only cost is how long a *stranded* job stays unclaimable, and the
+common cause of stranding was a redeploy killing a worker mid-scan, which now
+releases in seconds. **The margin went up, not down: 630s of 1200, 47.5%
+unspent.**
+
+### The good news, which is easy to lose in the failures
+
+Both passing runs prove the pipe end to end and prove D133 on the exact profile
+that failed the night before:
+
+```
+PASS  dog-trainers  283s  19 search(es)  $0.723  formats=6 videos=3 withheld=0
+```
+
+**Three videos, nothing withheld** — Vlad's 3-of-3 fact-check target, where
+twelve hours earlier all three of that client's own facts were refused. The
+passing run also needed **2 write attempts**, so D132's retry is earning its keep
+rather than sitting unused.
+
+### The third attempt could not be run here
+
+Twice, the eval process was **terminated by this environment** before its first
+case finished — once as a harness background task, once detached with `nohup`.
+No results, and `afterAll` never ran, so a few `Scan eval …` workspaces are
+probably left in preview (they cascade-delete by name).
+
+**So the verdict is still outstanding and #42 must not merge.** It needs a shell
+where a fifteen-minute process survives:
+
+```
+pnpm eval:scan:dog      # 3 runs of the reviewed profile, ~$3.30
+pnpm eval:scan          # all five cases, ~$5
+```
+
+Both summaries go in #42. Spent on the eval so far: about **$2.40** across two
+complete attempts.
+
+### If the third attempt is still not 3 of 3
+
+The next lever is **not** another budget raise. Try, in this order:
+
+1. `RESEARCH_EFFORT` from `high` to `medium`. `high` is why it searches
+   exhaustively; the notes do not need deep reasoning, and leg two does the
+   thinking that matters.
+2. Split the research into two narrower calls (formats first, then posts for the
+   formats found) so neither can spend the whole budget.
+3. Accept a lower bar honestly: a scan that works 2 of 3 with a clear failure
+   message is shippable; one that silently writes placeholders is not.
+
+### Still waiting on Vlad
+
+**Three secrets for the preview-migration job**, or it stays half-armed:
+`SUPABASE_PREVIEW_PROJECT_REF`, `SUPABASE_PREVIEW_ACCESS_TOKEN`,
+`SUPABASE_PREVIEW_DB_PASSWORD`. Until they exist `preview-schema` warns on
+ordinary PRs and **fails on any PR touching `supabase/migrations/`** — a skip is
+drift, and drift on a migration PR is what it exists to close.
+
+`RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30` is **done**.
+
+### Queued, unstarted
+
+- **Fix 5** — report history on Niche Scan (date, niche, status, open, download
+  PDF). No migration, mine to merge. Never begun; there is no branch.
+- **Fix 6** — immutable delivered-snapshot PDF in a private workspace-scoped
+  bucket. Migration → label.
+- **Fix 7** — client invite by email. Auth → Vlad merges.
+
+### Debt
+
+1. **An interrupted scan's spend is not in `agent_runs`** — usage is only known
+   when the stream ends, and a released lease abandons the stream. Logged loudly.
+2. **A released scan re-runs from the beginning** and `attempts` is deliberately
+   not reset, so three deploys during one scan exhausts it. Right bound; will
+   read as a mysterious failure the first time.
+3. **A few `Scan eval …` workspaces may be left in preview** if an eval run was
+   killed mid-flight. They are named with that prefix and cascade-delete.
+4. **The eval costs about $1.20 a dog-trainer round and ~$5 for all five.** Worth
+   it, and worth knowing before running it on a whim.
+
+
+## Handoff — 25 November 2026, P0 night (four decisions shipped to a branch; the eval is blocked on one preview migration)
+
+### The two things only you can do
+
+1. **Apply `20261124213000_client_brand_name.sql` to the preview database.**
+   This is the blocker. The `migrate-production` label on #40 applied it to
+   **production only**, and nothing applies migrations to preview — there is no
+   workflow for it, and my Supabase CLI is logged into an account that cannot
+   see either mirrorline project (`supabase projects list` shows neither ref, and
+   nothing is `LINKED`). So I cannot do it and did not guess: D's own rule is
+   that a local link is how preview is migrated, and mis-identifying which ref is
+   production is exactly the mistake that rule exists to prevent.
+
+   Until it is applied, **preview cannot run a scan properly**: both profile
+   readers select `brand_name`, the select 400s, and `readClientProfileForAgent`
+   returns `EMPTY_PROFILE` — so every scan on preview runs with no client facts
+   and produces no videos.
+
+2. **Set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30`** on the Railway service.
+   The number is reasoned in D135: it is sized for a clean lease release, not for
+   finishing a scan. Finishing an average interruption needs several minutes,
+   which would make every deploy that slow including the ones that interrupt
+   nothing.
+
+### What is on the branch `feat/scan-two-legs`
+
+Four commits, all green on `pnpm lint`, `pnpm typecheck`, `pnpm test` (1359
+passing) and `pnpm build`.
+
+| | |
+|---|---|
+| **D132** | The scan is two legs: research (absolute deadline, notes out) then write (no tools, own budget, one retry from the same notes) |
+| **D133** | The fact check matches substance, not substrings — the three facts it refused tonight all pass, inventions still refused |
+| **D134** | `pnpm eval:scan` — five fixed cases on preview, reporting success rate, time, searches and cost |
+| **D135** | A redeploy releases the lease instead of stranding the scan for fourteen minutes; the banner says "Restarting…"; and it stops saying "Nothing was saved." twice |
+
+**C was already done** — the brand name has been first in the "About your
+business" summary since #40.
+
+### The eval ran, spent nothing, and found the gap
+
+`SCAN_EVAL_CASE=dog-trainers SCAN_EVAL_REPEATS=3 pnpm eval:scan:dog`
+
+```
+Error: could not write the profile for dog-trainers:
+HTTP 400 Could not find the 'brand_name' column of 'client_profiles'
+in the schema cache
+```
+
+It failed in 1.2 seconds, before any model call, so **no money was spent**. That
+is the eval working on its first run: it caught an environment drift between
+preview and production that nothing else was watching, and it caught it instead
+of a client catching it.
+
+**D132 is therefore not merged and must not be.** Its bar is three consecutive
+successful preview runs of the dog-trainer profile, and the first one has not
+been possible yet.
+
+### What to do, in order, once preview has the migration
+
+```
+pnpm eval:scan:dog        # 3 runs of the reviewed profile, ~$3.30, ~20 min
+pnpm eval:scan            # all five cases, ~$5, ~30 min
+```
+
+Paste both summaries into the pull request. If the dog case passes three times,
+D132 may merge. If it does not, the per-leg lines are in the output —
+`[niche-scan research]` and `[niche-scan write 1/2]` carry their own seconds,
+searches, tokens and `stop_reason`, which is the diagnosis the old single line
+could not give.
+
+### What I could not verify, said plainly
+
+**No part of the two-leg scan has ever been executed.** It typechecks, the
+hermetic suite covers every pure piece of it (notes parsing, the budget
+arithmetic, the fact check, the drain arithmetic), and the thing none of that
+reaches is whether the request shape is accepted: `output_config.format` with no
+`tools` key at all on the write leg is new, and `streamLeg`'s single cast to
+`MessageStreamParams` is where a bad parameter would hide. The eval is how that
+gets found, which is the other reason it has to run before D132 merges.
+
+### Fix 5 is not started
+
+Vlad asked me to pause it and commit any work in progress. **There was none** — I
+had not begun it, so there is no branch. It stays queued: report history on the
+Niche Scan screen (date, niche, status, open, download PDF), needs no migration,
+and is mine to merge.
+
+### Still queued from the first review
+
+- **Fix 6** — an immutable delivered-snapshot PDF in a private, workspace-scoped
+  Supabase Storage bucket with signed URLs and RLS. Needs a migration → label.
+- **Fix 7** — client access to a workspace you set up (invite by email as a
+  member). Auth → yours to merge.
+
+### Debt this night added, written down rather than discovered later
+
+1. **Nothing applies migrations to preview.** Tonight that cost a blocked eval.
+   It deserves either a workflow or a documented one-line command in CLAUDE.md;
+   right now it is folklore.
+2. **An interrupted scan's spend is not in `agent_runs`.** When the worker
+   releases a lease on `SIGTERM`, the research leg's tokens up to that point are
+   paid for and unrecorded, because usage is only known when the stream ends. The
+   release logs it. Cheaper than the alternatives (D135), and still a gap.
+3. **A released scan re-runs from the beginning.** `attempts` is deliberately not
+   reset, so three deploys during one scan will exhaust it and the job will stop
+   rather than loop — which is the right bound and will read as a mysterious
+   failure the first time it happens.
+
+
 ## The seven fixes from the first live report review — written down (24 November 2026)
 
 Vlad reviewed the report from the **24 November 8:31 PM EST** scan and called it
@@ -115,6 +625,232 @@ stops being reached the moment the field is filled.
 The agents are told it too, as the first line of the brief, and it is in
 `profileFacts` — so a script may say the business's name without the fact check
 refusing it as an invention.
+
+## Handoff — 30 November 2026, SCAN (the v1.2 baseline is installed, four prose rules are now code, and six things need Vlad)
+
+**Written at the end of the session, for a fresh context.** Everything below
+was verified against git and `gh` rather than recalled.
+
+### What a user can now do
+
+Nothing visible changed on any screen, and the demo note is deliberately
+honest about that: this stretch was the baseline, the reconciliation and the
+machinery behind the $79 report's promise. There is no new screenshot, because
+none of it has a UI yet. What changed is that four things which were prose are
+now code with tests — what the guarantee means, what a complete brief is, how
+the 10+2 gate is scored, and what the twelve cases are.
+
+### Git state, verified
+
+| | |
+|---|---|
+| `origin/main` | **`3098b50`** (the #53 merge). CI **success**, `Production schema check` **success** |
+| SCAN worktree | `~/Developer/mirrorline/mirrorline` on **`feat/scan-two-legs` @ `6577237`** — PR #42. **Clean, nothing unpushed** |
+| Second SCAN worktree | `~/Developer/mirrorline/mirrorline-guarantee` on **`feat/guarantee-gate` @ `109d259`** — PR #49. **Clean, nothing unpushed** |
+| Sibling worktrees | `mirrorline-gen` (`feat/ai-generation-v4-dev-screen` @ `a25ba69`), `mirrorline-video` (`feat/video-v5-slice-1` @ `6aac84f`) — **other sessions', untouched** |
+| Removed | the two throwaway worktrees whose work merged, per `SCAN_IMPLEMENTATION.md` §4 step 6 |
+
+`Production schema check` is **green on every merge commit** — `f23d320`,
+`6b6e364`, `85e3c93`, `3098b50`. No migration shipped this session, so no drift
+was possible, and the check confirms it.
+
+### Pull requests
+
+**Merged this session, newest first:**
+
+| PR | Merge commit | What |
+|---|---|---|
+| **#53** | `3098b50` | The twelve 10+2 fixtures, frozen |
+| **#54** | `85e3c93` | The offer-ladder contradiction recorded; handoff updated |
+| **#52** | `6b6e364` | The 10+2 gate's arithmetic, frozen |
+| **#51** | `f23d320` | The brief contract — `briefCompleteness` |
+| **#50** | `c6338aa` | Evidence log, two operator registers, owner-run eval instructions |
+| **#48** | `7a9285d` | The ML-MASTER v1.2 baseline installed, hashes 4/4 |
+
+**Still open and mine:**
+
+| PR | State | What it needs |
+|---|---|---|
+| **#49** `feat/guarantee-gate` @ `109d259` | **CLEAN, all six checks green** | **Vlad merges.** Held on purpose — Needs Vlad 3 |
+| **#42** `feat/scan-two-legs` @ `6577237` | **CLEAN, not merged** | **EV-1, the 3/3 eval.** Untouched this session: no commit added, not merged |
+
+**Open and not mine** — do not touch: **#44** (VIDEO slice 1), **#46** (VIDEO
+slice 2 plan), **#47** (GEN dev screen).
+
+### Test results and evidence
+
+**115 new tests this session, all passing.** At the final head: `pnpm test`
+**1500 passed / 0 failed / 0 skipped** across 83 files; `pnpm lint` clean;
+`pnpm typecheck` Done on all four packages; `pnpm build` compiled;
+`pnpm licence-check` 443 packages allowed, GSAP scope clean.
+
+Every result is **fixture** or **local**. **No live run, no preview scan, no
+spend, no production access.** The seven observations are in
+`docs/evidence/scan/EVIDENCE_LOG.md` §1 — two of them **BLOCKED** because
+production is unreadable to me rather than because they were skipped, and cost
+recorded as unknown, never as zero.
+
+Gate status in that log: **E-00 PASS** (with the deploy half stated as not
+observable), **E-01 PASS** (verified in source and hermetic tests, not in a
+live run), **E-02 NOT_RUN** (the gate exists but is not wired, so unit
+evidence is not gate evidence), E-03 / E-04 / E-10 **NOT_RUN**. Every RD row
+and all twelve 10+2 rows are **NOT_RUN**.
+
+### Decision register status
+
+**SCAN's range D132–D139 is exhausted, and nothing from this session is
+logged.** D132–D138 are taken on #42; D139 was the last number, spent on the
+three owner decisions from `SCAN_IMPLEMENTATION.md` §6 — and the auto-mode
+classifier refused that append twice, so **even D139 is not in the file.** Its
+text is in #48's description, ready to paste.
+
+For a fresh session: **do not take the next number in `docs/DECISIONS.md`, and
+do not borrow from AI-GENERATION (D140–D149) or VIDEO PIPELINE (D150–D159).**
+Ask Vlad for a new block first. Seven packets of reasoning are currently
+recorded only in commit messages and PR descriptions.
+
+### What landed, one line each
+
+- **The guarantee is a gate** (#49, held). Three hooks of one format count
+  once; guidance alone never qualifies a format; `not-checked` fails like
+  `failed`; under three fails closed, and there is no `force` argument.
+  29 tests.
+- **The brief contract is checkable** (#51). `VideoIdea` carries 4 of the
+  eleven components, so `isComplete` is **false for every brief** — the honest
+  answer until the fields exist. The four-beat arc is enforceable on rows
+  written weeks ago, read off the label the agent already writes, with no
+  prompt change. 36 tests.
+- **The 10+2 arithmetic is frozen** (#52). Denominator always ten; a rejected
+  case is a failure rather than an exclusion; the qualified-only rate is
+  `null` rather than zero when nothing qualified; one fabrication anywhere
+  fails everything regardless of count. 27 tests.
+- **The twelve fixtures are frozen** (#53). Every URL on `example.com`, so no
+  fixture can point at a real person's post; a regex test bans statistics; D01
+  sparse and D02 self-contradicting by construction, and neither can qualify.
+  23 tests.
+
+**None of the four touches D134's seven gated files**, which is why none needed
+an eval. `git show --stat` on each commit is the proof.
+
+### The four documents are registered
+
+`docs/plan/` now holds `MirrorLine_MASTER_ARCHITECTURE_v1.2.md`,
+`MirrorLine_CONTROLLED_IMPLEMENTATION_PROMPT_v1.1.md`,
+`MirrorLine_EVIDENCE_PACK_v1.1.md` and the Sample Report HTML — all four
+SHA-256-verified against `SCAN_IMPLEMENTATION.md` §4.2 **before** being
+committed. The technology inventory sits under `docs/plan/reference/`
+unchanged; the three execution prompts under `docs/plan/execution/`.
+`CLAUDE.md` has a nine-line **Authoritative documents** block at the top, and
+the architecture design phase is closed.
+
+`BACKEND_PHASE.md` and `30_DAY_PLAN.md` are marked `> Historical` — one line
+each, nothing deleted. `ENGINE_WIRING.md`, the two GEN docs, `DESIGN_BACKLOG.md`
+and all of `docs/specs/` were deliberately **not** marked: master §6.1
+explicitly reuses the Niche Playbook's source allow-list, so marking the specs
+would have been wrong.
+
+### P0 is done and the numbers reconcile
+
+`docs/plan/REPORT_V1_PLAN.md`. Master §4's reported #42 values are **verified,
+not assumed**: search ceiling **32**, lease **1200 s**. The soft budget is 12 —
+the ceiling is the bound, 12 is the instruction. 24 existing capabilities are
+recorded as built and off-limits for rebuild.
+
+Three findings worth not rediscovering:
+
+1. **The PDF path is `window.print()` by design** (D120), so there is no
+   server-side file to checksum. Master §8.2's manual-delivery clause is the
+   interim: the operator saves it, the file is hashed and recorded out of git,
+   and nothing claims automated history exists.
+2. **The eval harness is not on `main`.** No `eval:*` script in main's
+   `package.json`, and `scan-eval.live.test.ts` is absent. Both arrive with
+   #42 — so **D134's gate cannot be run from `main` until #42 merges**, and #42
+   carries both the rebuild and the harness meant to validate it.
+3. **The sample's own copy carries retired offer terms** — "$750–1,500",
+   "posted for you", "day 14", "several posts a day", the 0–100 score, the
+   ranked five. A sales-material call, not a product one.
+
+### The guarantee is a gate now (#49)
+
+`apps/web/lib/guarantee/gate.ts`. `grep` for "guarantee" across `apps/web` used
+to return copilot copy and a site-map entry; now one pure function decides it.
+Three hooks of one format count once; guidance alone never qualifies a format;
+`not-checked` fails exactly like `failed`; fewer than three fails closed, and
+there is **no `force` argument**. 29 tests, written before the module.
+
+`refundIntent` is intent and nothing else — it moves no money and calls no
+payment API.
+
+### Needs Vlad
+
+1. **A new block of decision numbers for SCAN.** D132–D138 are taken on #42 and
+   D139 is spent on the three owner decisions from `SCAN_IMPLEMENTATION.md` §6.
+   **None left.**
+2. **D139 itself.** The append to `docs/DECISIONS.md` was refused twice by the
+   auto mode permission classifier — most likely because the text describes
+   refund and paid-report controls. I did not work around it. **The full text is
+   in #48's description, ready to paste.**
+3. **#49 is green but left for you.** It is a pure function with no migration
+   and no payment call, so D114 would let me merge it — but it implements the
+   *decision rule for when a refund is owed*, and payments is one of the five
+   D114 exceptions. The cautious reading costs a day; the other reading merges
+   refund logic without your eyes. Please read rule 2 in the module docs — that
+   is the one encoding what "evidence-backed" means, and master §6.3 leaves its
+   threshold to you.
+4. **EV-1, the #42 eval.** `pnpm eval:scan:dog` then `pnpm eval:scan`, **from
+   `feat/scan-two-legs`** or the command is not found. ~$5, bounded at $6 by the
+   $2 per-request ceiling. **3 of 3 needed.** Commands, costs and acceptance
+   criteria are in `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md`.
+5. **Two production env vars, yes/no only, never values** — are **both**
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set in Vercel production? If
+   either is missing, production leads are landing on an ephemeral filesystem
+   rather than in the `leads` table, and a real lead can vanish on redeploy.
+
+6. **Which price source a seller quotes from.** **Two commercial conflicts
+   outside the four documents**, both live on the public site, written up in
+   `docs/plan/REPORT_V1_PLAN.md` §9:
+
+   - `docs/specs/11_MARKET_RESEARCH.md` P3 sells "client keeps every file
+     forever"; master §1.1 retires the indefinite-storage promise.
+   - **⚠ The offer ladder and the live price list are different products.**
+     `09_SERVICES.md` §11 — the one place a price is written down (D38), and
+     the source of `pricing-tiers.ts` — sells five monthly plans. Master §2.1
+     sells a four-rung ladder. Three collisions: **§10 line 143 says "no
+     credits" as a product principle while master requires the $79 credited
+     once**; **Scale is $3,000/mo against master's $1,500–2,500 range**; and
+     **$79 means two different products** — a waitlisted monthly plan on the
+     site, a one-off report in the ladder.
+
+   Master wins on product policy in both. Neither is SCAN's surface to change,
+   and the second matters now rather than later: **D139 §3 authorises up to
+   three supervised paid sales, and whoever makes them will quote from one of
+   those two sources.**
+
+### Remaining work, with what each one waits on
+
+**Read the dependency column before picking anything up.** The forward queue
+runs through #49: three of the five items consume the guarantee gate, so a
+fresh session that starts them before #49 is in `main` will be building against
+a module that is not there.
+
+| # | Task | Waits on |
+|---|---|---|
+| 1 | **Wire `briefCompleteness` → the gate's `isComplete`** and call the gate from the scan. Closes **E-02**. Also the moment to delete the duplicate `EvidenceClass` — `gate.ts` keeps its own copy of a vocabulary `eval-fixtures.ts` also defines, flagged in #51 rather than left silent | **#49 merged** |
+| 2 | **The 10+2 runner** — turns a fixture into a `CaseResult` for `scoreEvaluation`. Its deterministic core is pure and testable; **the fixture-mode version is close to worthless** because with no API key the scan returns `canned.ts`'s one fixed report regardless of which profile it was given, so it would score the same report twelve times | **#49 merged** for the core; **EV-2** (~$20, bounded $24, Vlad's approval + cap) for anything meaningful |
+| 3 | **The brief-field half** — add the seven missing §7.1 components so the agent fills them. **Changes `IDEA_SCHEMA` and `SCRIPT_SYSTEM` in `first-videos.ts`, which is one of D134's seven gated files**, so it cannot merge without a live eval | **Vlad runs an eval** (~$5) |
+| 4 | **The five missing report components** — ScanMetrics, GuaranteeBlock, Plan30, ComplianceNote, OfferLadder — fed by one validated snapshot shared with the print path. The bundled report fonts (D139 §2, pre-approved) land here. RD-01 to RD-07 | **#49 merged** for GuaranteeBlock's constant; the rest is independent |
+| 5 | **The snapshot migration** — snapshot table, private bucket, delivery record, refund-intent state, double-credit prevention | **Vlad's `migrate-production` label, and nothing else.** Blocks RD-08 and SC-11 |
+
+**One cross-workstream gap, flagged not filled.** Master §16.4's **0–20%
+generated-visual cap exists nowhere in code** — no constant, no validator. It
+belongs to VIDEO under master §14 ("VIDEO owns schema, final validation"), so
+defining it in a SCAN module would be claiming another workstream's contract.
+Raised per `SCAN_IMPLEMENTATION.md` §12 rather than silently built.
+
+**What is genuinely independent right now is thin.** That is the honest
+position at the end of this session, and it is why the session stopped adding
+pull requests rather than inventing work: the two things that unblock the most
+are **merging #49** and **giving SCAN a decision range**.
 
 ## Handoff — 25 November 2026, end of session (the pipe is end-to-end; the next move is four fixes Vlad has in his head and not in this file)
 
@@ -7565,3 +8301,1251 @@ than blaming the prompt, which is a mapping that had to be added for it.
    field mapping and the conversion function is deliberately unwritten until
    their type lands in code. If they would rather this session land the union
    first, say so — it is theirs either way.
+
+---
+
+# SCAN · 30 November 2026 (evening) — the v1.2 commercial ladder, and the gate that refuses everything
+
+**Workstream:** SCAN. **Decision range:** D160–D169; **D160 taken**, D161–D169 free.
+
+## COMPLETED
+
+| PR | What | State |
+|---|---|---|
+| **#49** | The guarantee gate — `checkGuarantee`, pure, fails closed, no override | **merged** `692e29e` |
+| **#57** | Owner-run eval instructions: the unverified preview target and the operational spend cap | **merged** `b2d4014` |
+| **#58** | The gate's first caller, and the finding that it refuses every brief we can make | open, auto-merge armed |
+| **#56** | Five plans became the four rungs of §2.1 (D160) | open, **held for Vlad** |
+
+## EVIDENCE
+
+**Baseline reconciled, which the directive asked for.** `main` + #49 measures
+**1,526 tests / 84 files**. The reported 1,500/83 predates #49's 29 tests; the
+1,561 figure is PR #42's branch, carrying its own unmerged additions. Nothing
+was lost. After #56 and #58 the figure is **1,545 / 85**.
+
+Every gate run locally on each branch's HEAD: `lint`, `typecheck`, `test`,
+`build`, `licence-check` — all exit 0.
+
+**Rendered evidence for #56.** Screenshots at 1440px and 390px for `/`,
+`/pricing` and `/individuals`, against the production build. The four rungs
+render with the report marked *Suggested*, the Pilot showing its derived `$54 a
+day`, and the Retainer showing the band with no daily rate. Retired names and
+prices swept to **zero** across `/`, `/pricing`, `/individuals`, `/businesses`,
+`/compare` and `/agents`.
+
+## What #56 actually fixed, beyond the price list
+
+Two live defects, neither of them the goal:
+
+1. **The home page rendered `$null a day`.** It printed `perDayUsd(tier)`
+   unconditionally — correct while every sellable plan had a monthly figure,
+   wrong the moment three of four rungs had none. Root cause: `priceUsd ===
+   null` was standing in for three unrelated situations. A `priceKind` field
+   now makes the branch explicit.
+2. **The month-preview picker rendered an empty calendar**, because it seeded
+   from `isSuggested` and the suggested rung has no volume.
+
+And the e2e suite caught a third thing I had missed — `e2e/helpers/routes.ts`
+still pinned `/pricing`'s `<h1>` as "One flat price,". One table, three
+failing specs, one edit. That table was built to notice exactly this.
+
+## BLOCKED
+
+**The $79 report is not deliverable, and #58 now proves it in CI.**
+
+`briefCompleteness` reports complete only when all eleven of master §7.1's
+components are carried. `VideoIdea` has seven fields covering four components.
+The other seven — **objective, evidence, creative-direction, client-facts,
+restrictions, validation, handoff** — have no field at all. So `isComplete` is
+structurally false for every brief ever produced, and the guarantee gate fails
+closed on every report.
+
+This is the gate working as designed, not a bug. But it is the **critical path
+to the paid report**, and it is blocked twice over:
+
+- Adding those seven components means changing `scripts/first-videos.ts`,
+  which is **inside D134's eval-gated list**.
+- D134's gate is `pnpm eval:scan`, which lives only on `feat/scan-two-legs`
+  (#42) and **has never been run**.
+
+So: EV-1 unblocks #42, #42 brings the eval harness onto `main`, and the harness
+unblocks the schema work that unblocks the guarantee. That is the chain, and
+its first link is a command only Vlad can run.
+
+## APPROVAL NEEDED
+
+1. **PR #56 — the commercial ladder.** **Not auto-merged on purpose:** merging
+   deploys, and this changes the public price list. One judgement inside it is
+   mine rather than the directive's — **Creator ($499/mo) was not named as
+   superseded and I removed it anyway**, because §2.1's table reads as the
+   complete ladder and $499 sits below the only monthly band it approves. D160
+   records the reasoning; reversing it is one array entry and a band.
+2. **EV-1 — `pnpm eval:scan:dog`, 3/3, ~$5.** The exact commands, environment,
+   acceptance criteria and proposed hard caps ($8 for the dog case, $15 for the
+   full set) are in `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md`. First
+   engineering task in the queue and the head of the chain above.
+3. **The preview project ref is unverified.** `qypakxvxnjmsvxmxiynf` and
+   `uvwedufzjldfahlqtisk` both come from prose in this file, and **neither
+   appears among the five Supabase projects the connected account can see**.
+   Most likely they sit in an organisation this connection cannot reach — but
+   §12 forbids assuming an environment is safe because its name looks right.
+   One glance at the dashboard settles it. **Blocks any database push; blocks
+   no evaluation.**
+4. **Production environment variables** — are `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` both set in Vercel production? Yes or no only,
+   never the values. If either is missing, real leads are being written to a
+   git-ignored file on an ephemeral filesystem. Unanswered since the last
+   session.
+
+## NEXT, in dependency order
+
+1. Land #58 (auto-merge armed) and #56 (Vlad's call).
+2. **EV-1**, then merge #42 — which brings the eval harness onto `main`.
+3. **Extend `VideoIdea` to carry the seven missing §7.1 components.** The
+   critical path to a deliverable report, and the first thing that can make the
+   guarantee pass. Eval-gated, so it follows step 2.
+4. The report's customer-facing half (§8): filtering, expandable filming
+   instructions, weekly planning, the PDF and the immutable validated
+   snapshot. The studio report components are **not** in D134's list, so this
+   can proceed in parallel with step 3.
+
+## Deliberately not done, and why
+
+- **The studio app's sample plan chips.** `plan-card.tsx` still says "Upgrade
+  to Scale" and `workspace-switcher.tsx` still says "Growth plan". Sample data
+  behind a login with no price attached, and the switcher's wording comes from
+  a design-reference PNG that `DESIGN.md` locks. Different review needs from
+  the public price list; flagged rather than swept in.
+- **The per-week volume illustrations on the segment pages.** They read as
+  "what accounts like yours run at" rather than as a plan deliverable, so
+  changing them would alter those pages' argument rather than correct a price.
+  Worth Vlad's view.
+
+---
+
+# SCAN · 30 November 2026, closing — what was reachable, and where it stops
+
+Supersedes the section above on PR state; its findings still stand.
+
+## COMPLETED (merged)
+
+| PR | What | Commit |
+|---|---|---|
+| #49 | The guarantee gate, pure and failing closed | `692e29e` |
+| #57 | Eval instructions: the unverified preview target, the operational cap | `b2d4014` |
+| #59 | Mid-session handoff | `a324edb` |
+| #58 | The gate's first caller, and the finding that it refuses everything | `27d54be` |
+| #61 | The pre-sale qualification record | `84ae1ae` |
+
+**#62** (evidence-log refresh) is green with auto-merge armed.
+
+## EVIDENCE
+
+`1,568 tests / 86 files` on `main` after #61. Every branch ran `lint`,
+`typecheck`, `test`, `build` and `licence-check` to exit 0. Screenshots at
+1440 px and 390 px for `/`, `/pricing` and `/individuals`; the guarantee
+verified rendering verbatim against a production build.
+
+**Baseline reconciled**, as the directive asked: `main`+#49 was **1,526 / 84**.
+The reported 1,500/83 predates #49's 29 tests; 1,561 is PR #42's branch with
+its own unmerged additions. No coverage was discarded.
+
+## The theme of the session: things that existed but were not reachable
+
+Three, found by checking rather than by reading:
+
+1. **The guarantee gate had no caller.** `grep checkGuarantee` returned its own
+   definition and nothing else. #58 wired it.
+2. **The guarantee was never shown to anyone.** `GUARANTEE_TEXT` lived in
+   `gate.ts` and its test. #60 publishes it from the single constant.
+3. **The frozen 10+2 fixtures have no runner.** `eval-fixtures` is imported by
+   nothing but its own test.
+
+Each looked complete from its PR description and its passing tests. That is
+the failure mode the directive warns about, and the check that caught all
+three is cheap: **grep for a caller.**
+
+## BLOCKED
+
+**The $79 report is not deliverable.** Seven of master §7.1's eleven brief
+components — objective, evidence, creative-direction, client-facts,
+restrictions, validation, handoff — have no field on `VideoIdea`, so
+`briefCompleteness` is structurally false and the gate fails closed on every
+report. Asserted in `from-briefs.test.ts`, so the day the last field lands a
+test says so.
+
+Fixing it means editing `scripts/first-videos.ts`, which is inside D134's
+eval-gated list, whose eval exists only on #42 and has never run.
+
+**EV-1 → #42 → the schema → the guarantee.** One chain, and its first link is
+a command only Vlad can run.
+
+## APPROVAL NEEDED
+
+1. **#56** — the four-rung ladder. Green including e2e. Held because merging
+   deploys a public price change. Contains one judgement that is mine rather
+   than the directive's: Creator ($499/mo) was not named as superseded and I
+   removed it anyway (D160).
+2. **#60** — the published guarantee and the reconciled refunds page. Green.
+   Held because it publishes refund terms.
+3. **EV-1** — `pnpm eval:scan:dog`, 3/3, ~$5, proposed caps $8 and $15.
+4. **An observation-date field on the frozen fixtures — yes or no.** §9.1's
+   second pre-sale check is *observation date/source* and `FixtureEvidence`
+   records no date, so that check cannot be exercised. One field. Not done
+   unilaterally because §9.2 freezes the scenarios before testing, and
+   amending a frozen suite is a small version of moving the goalposts.
+5. **The preview project ref.** `qypakxvxnjmsvxmxiynf` appears in none of the
+   five Supabase projects this connection can see. Probably another
+   organisation; §12 says do not assume. Blocks database pushes only.
+6. **Production env vars** — `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+   set in Vercel production? Yes or no, never the values.
+
+## NEXT
+
+1. Land #56, #60, #62.
+2. EV-1, then #42 — which brings the eval harness to `main`.
+3. Extend `VideoIdea` with the seven missing components. Eval-gated, so it
+   follows 2. This is the critical path.
+4. §8's report surface — filtering, expandable instructions, weekly planning,
+   the PDF, the immutable snapshot. The studio report components are not in
+   D134's list, so this runs in parallel with 3.
+
+## A trap recorded for whoever picks this up
+
+**A fixture-mode 10+2 runner is not a cheap EV-2.** The fixtures hold inputs
+and no canned model output, so a runner over them can exercise the evidence
+rules and the §9.1 checks — worth having — and can say nothing about scan
+acceptance, brief completeness or the guarantee. Building one and reporting
+"9 of 10" would be the most plausible-looking wrong claim available right now.
+Written up in `EVIDENCE_LOG.md` §4a.
+
+---
+
+# SCAN · checkpoint, 30 November 2026 — EV-1 running, everything else parked
+
+**Written while Vlad executes EV-1 in his own Terminal.** Nothing in this
+checkpoint touched `~/Developer/mirrorline/mirrorline`, the worktree the
+evaluation runs from: no checkout, no fetch, no build, no file change there.
+All of it was done in `mirrorline-qual`.
+
+## Merged this session
+
+| PR | What | Commit |
+|---|---|---|
+| #49 | The guarantee gate — pure, fails closed, no override | `692e29e` |
+| #57 | Owner-run eval instructions | `b2d4014` |
+| #58 | The gate's first caller, and the finding that it refuses everything | `27d54be` |
+| #59 | Mid-session handoff | `a324edb` |
+| #61 | The pre-sale qualification record (§9.1) | `84ae1ae` |
+| #62 | Evidence-log corrections | `5aa9b4d` |
+| #63 | Session-close handoff | `9e75e9e` |
+| #64 | EV-1 execution card, verified line by line | `974c41a` |
+| #65 | EV-1 readiness — the four budget answers | `4bf4926` |
+| #67 | **D134 restored to `CLAUDE.md`**, decision range corrected | `80ee04f` |
+
+**#66** (fixture observation dates) — `verify`, `pipeline`, `changes` and
+Vercel all green; **`e2e` still running**; auto-merge armed, so it lands
+itself.
+
+## The five engineering gates
+
+Last full run, on #66's HEAD before push:
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | **exit 0** — no ESLint warnings or errors |
+| `pnpm typecheck` | **exit 0** — 4 workspace projects |
+| `pnpm test` | **exit 0** — **1,575 passed / 86 files** |
+| `pnpm build` | **exit 0** |
+| `pnpm licence-check` | **exit 0** — 443 packages allowed, GSAP scope clean |
+
+**The 1,575 baseline, reconciled end to end.** `main`+#49 measured 1,526 / 84.
+The directive's reported 1,500 / 83 predates #49's 29 tests; 1,561 is PR #42's
+branch carrying its own unmerged additions. From 1,526: +14 (#56, unmerged),
++16 (#58), +9 (#60, unmerged), +16 (#61), +7 (#66). No coverage was discarded
+at any point.
+
+## Governance, preserved deliberately
+
+**D134 is back in `CLAUDE.md` (#67).** PR #48's v1.2 restructure dropped the
+"scan eval gates the scan" bullet, which left the rule written nowhere on
+`main` — D134 itself is on #42's unmerged branch. Restored with its file list
+intact: `niche-scan/research.ts`, `write-leg.ts`, `notes.ts`, `scan.ts`,
+`report.ts`, `scripts/first-videos.ts`, `scripts/fact-check.ts`.
+
+**SCAN's decision range is D160–D169.** D132–D139 is spent. **D160 taken**
+(the v1.2 offer ladder); **D161–D169 free.** The stale `D132–D139` line was
+corrected in the same PR — left alone, the next session would have taken a
+number already in use.
+
+## RD-10 — a new mandatory acceptance test, recorded not written
+
+Adding `observedAt` made §9.1's date check runnable and created a hazard that
+did not exist before: **the codebase now holds dates that look exactly like
+observation dates and are not.** RD-10 in `EVIDENCE_LOG.md` §3 specifies the
+renderer test that must prove no synthetic source, evidence id, case id or
+date reaches a customer-publishable report or PDF — asserted on *provenance*,
+not on the literal value, across both surfaces and their shared snapshot.
+
+It is recorded rather than written because the renderer does not exist yet. A
+test against an absent renderer passes while proving nothing, which is the
+failure mode this whole session kept finding.
+
+## Outstanding, in the order they unblock
+
+1. **EV-1 result** — running now. 3/3 on `dog-trainers` is the bar.
+2. On a pass: complete #42's acceptance, then merge it — which brings the eval
+   harness onto `main`.
+3. **Extend `VideoIdea` with the seven missing §7.1 components.** The critical
+   path to a deliverable report, and eval-gated, so it follows 2.
+4. §8's report surface, then **RD-10 alongside the renderer**.
+
+## Held, and why
+
+- **#56** (four-rung ladder) and **#60** (published guarantee) — green, held
+  pending commercial readiness on Vlad's instruction. Neither may ship an
+  offer a customer could buy while the report is undeliverable.
+- **#42** — its mandatory 3/3 evaluation gate stands.
+
+## State at checkpoint
+
+Six worktrees, **all clean, zero unpushed**: `mirrorline`
+(`feat/scan-two-legs`, the eval worktree, untouched), `mirrorline-gen`,
+`mirrorline-guarantee`, `mirrorline-video`, `mirrorline-handoff`,
+`mirrorline-qual`. No unfinished operation anywhere.
+
+EV-1's execution card, the verified preview reference
+(`qypakxvxnjmsvxmxiynf`, confirmed by Vlad as `mirrorline-preview`), the
+spending projections and the interrupted-run cleanup procedure are all in
+`docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` and survive this checkpoint
+unchanged.
+
+---
+
+# SCAN · EV-1 accepted, and the wall in front of the $79 report came down
+
+**1 December 2026.** D161, D163 and D164 landed; D162 is written and waits on
+an eval.
+
+## What a user can now do — nothing, and that is the honest answer
+
+**No screen changed today, so there are no screenshots.** Every change was
+below the surface, and a demo note that implied otherwise would be the kind of
+claim this file exists to prevent.
+
+What became *possible* is the thing worth recording:
+
+**Before today, the $79 report could not be delivered to anybody, ever.**
+`briefCompleteness` reported `isComplete: false` for every brief that had ever
+been produced — not because any brief was bad, but because seven of master
+§7.1's eleven components had no field on `VideoIdea` to live in. So
+`checkGuarantee` returned `brief-incomplete` for every brief and the gate
+failed closed on every report. Correct behaviour, and a wall.
+
+The wall is down. The gate now passes a complete brief, through the real
+adapter, with **nothing overridden** — the test that proves it used to force
+`isComplete: true` by hand and admitted as much in a comment.
+
+## EV-1 — accepted, with the one thing that needed checking
+
+Vlad ran `pnpm eval:scan:dog` on `6577237`: **3/3, 569s, $1.74**, `withheld=0`
+in all three runs. Every acceptance criterion fixed *before* the run was met.
+Recorded as **SCAN-E-011** — live preview evidence, not fixture, not
+production.
+
+One thing was not taken on trust. `6577237` was **41 commits behind `main`**,
+so integrating #42 moved the head off the evaluated commit. `main`'s changes
+inside D134's seven gated paths turned out to be **purely additive** — six new
+files, 2408 insertions, **zero deletions and zero modifications** — and none of
+the seven gated runtime files was touched. The behaviour EV-1 measured is
+byte-identical after the merge, so the evidence still describes what merged.
+
+Gate **E-01**'s limitation is lifted for the bounds the run actually exercised,
+and left standing for the three it could not reach (`not-an-object`,
+`nothing-substantive`, duplicate-claim).
+
+## Merged
+
+| | |
+|---|---|
+| **#42** | the two-leg scan, the fact-check fix, the stall watchdog (D132–D138) — unblocked by EV-1 |
+| **#69** | the seven missing §7.1 brief components, and the three that must never be asked of a model (D161) |
+| **#71** | one frozen snapshot both report surfaces share, and RD-10 enforced on it (D163) |
+| **#72** | the sample report's eleven components mapped onto what a scan can prove (D164) — armed, awaiting CI |
+
+## The five engineering gates
+
+Run on every head before it was pushed. Final: `lint` clean · `typecheck` Done
+(4 packages) · **`test` 1896 passed / 98 files** · `build` passed ·
+`licence-check` 443 packages allowed, GSAP scope clean.
+
+Test baseline, reconciled rather than asserted: **1,575 / 86** →
+#42 **+147 / +7** → 1,722 / 93 → #69 **+82 / +2** → 1,804 / 95 →
+#71 **+59 / +2** → 1,863 / 97 → #72 **+33 / +1** → **1,896 / 98**. No prior
+coverage was dropped; the four test files whose `VideoIdea` builders needed the
+new fields were given them as `null`, so every earlier assertion still
+describes an incomplete brief and still holds.
+
+## Two findings that were bugs, not features
+
+**The script agent was being asked to cite sources it could not see.**
+`SCRIPT_SYSTEM` rule 8 says copy every `sourceRef` from "the EXAMPLES or
+SOURCES given to you below" — and `userPrompt` contained neither list. An agent
+given that has two options: return no evidence, or write a plausible URL. The
+second is a fabricated citation produced in good faith, it would pass every
+hermetic test we have, and in a live eval it would look like *grounding
+working* rather than the prompt being wrong. Fixed on #70, with a test
+asserting the instruction and the data use the same words.
+
+**Five of the sample report's eleven components have no data behind them.**
+Opportunity score; scan metrics' top-quartile median and posting-gap multiple;
+the five-account winner list; the gap analysis; and `FirstTen`'s ten briefs
+against our three. Building them means inventing a score, a quartile, five
+accounts and a client baseline — and the client side of the gap analysis would
+have come from `@mirrorline/mock`. Master §8.1 already decided it: omit
+deferred sections rather than show invented numbers. D164.
+
+## Held, and why
+
+- **#56** (price ladder) and **#60** (published guarantee) — commercial
+  readiness. Untouched. The report renders completely without the ladder, on
+  purpose.
+- **#70** (the script agent writes the four components) — **D134 eval.** Draft,
+  auto-merge deliberately not armed.
+
+## Outstanding, in the order they unblock
+
+1. **The eval on #70.** The exact command, scope, cost projection and
+   acceptance criteria are in the PR. Three criteria are specific to that
+   change, chiefly: *a run where every evidence reference is dropped is a
+   failure of #70 even if the scan passes 3/3.*
+2. **A brand check, or a decision not to have one.** `brand` is `not-checked`,
+   so the gate refuses every brief with `brand-check-not-run` and **the
+   guarantee cannot pass in production**. A deterministic avoid-list match was
+   considered and rejected: it cannot tell "use a prong collar" from "never use
+   a prong collar", so it would refuse exactly the content a force-free trainer
+   should be making. `brandCheck` is the seam. This is a product decision.
+3. **The report components and the PDF**, both from the view model. Not gated.
+   The *complete-report* screenshots depend on (1), because until the agent
+   fills the four components there is nothing to render in those sections.
+
+## Gate E-02, honestly
+
+Still **NOT_RUN**, and the reason changed. The schema blocker is gone.
+`buildReportSnapshot` is the first production-shaped consumer of
+`checkGuarantee` — before it, `from-briefs.ts` was imported by its own test and
+nothing else. But **no route calls the snapshot**, so no scan has been through
+it end to end, and the brand check has no producer. Two distinct blockers,
+neither of them the schema.
+
+---
+
+# 1 December 2026 — a client can open their report
+
+## What a user can now do that they could not yesterday
+
+**Open `/app/report/<id>` and read the $79 report.** Yesterday the snapshot and
+the view model existed and nothing called either of them; both documents said
+so in their own words. Today there is a route, and this is what it renders:
+
+![The report at 1440](screens-built/report--1440--light.png)
+
+![The report at 390](screens-built/report--390--light.png)
+
+Both screenshots are from a **real signed-in session against a seeded report**,
+taken by `e2e/report-route.spec.ts`. Not mocked, and not drawn by hand.
+
+On the page: the cover with the client's own trading name and the stored scan
+date, the research counts with their definitions, the findings with whether
+each came from posts or from guidance, the format cards with fit bars and
+beats, the guarantee verbatim from the constant with this report's actual
+verdict, the cadence, the compliance notes, and one block saying what the
+report does not claim.
+
+**Print or save as PDF** works on the same page and produces the same document
+— the existing print stylesheet, no new dependency.
+
+## The brand check exists, and it reads meaning rather than keywords
+
+D163 said there was no brand checker because the obvious one gets the
+semantics backwards. Vlad rejected removing the requirement, so there is now a
+better one (#74, merged).
+
+The case it was built around: a force-free trainer's avoid list contains
+"prong collars", and **four of these five sentences are content they want to
+publish** —
+
+| Sentence | Verdict |
+|---|---|
+| "Use a prong collar for a reactive dog" | **fails** |
+| "Never use a prong collar" | passes |
+| "A prong collar suppresses the bark and leaves the fear" | passes |
+| "What a prong collar does to a dog's throat" | passes |
+| "Instead of a prong collar, try a front-clip harness" | passes |
+
+A substring match refuses four good briefs for every bad one it catches. So
+the deterministic leg never touches the avoid list — it holds only the four
+conditions no sentence can rescue (a guaranteed platform outcome, an invented
+price, an unverifiable credential, an unlabelled AI scene) — and a second leg
+asks the model which of six things the brief is *doing* about each prohibited
+term, with a quote from the brief required for every answer.
+
+`passed` needs six positive conditions, evidence among them. A provider
+outage, an unparseable reply, an empty profile and a brief nobody read all
+produce `not-checked`, which the gate already refuses.
+
+## Evidence, by kind
+
+| Kind | What |
+|---|---|
+| **Actual functionality** | `ƒ /app/report/[reportId]` in the build output; `agent: 'compliance'` rows written per brief |
+| **Local fixture results** | 1,988 tests / 104 files; lint, typecheck, build, licence-check |
+| **Live preview evidence** | 4 Playwright tests against the preview database and a real session; both screenshots above |
+| **Production evidence** | **None.** Nothing here has run in production |
+
+The two e2e assertions worth naming, because they can be made nowhere else:
+the suite runs with an **empty `ANTHROPIC_API_KEY`**, so the guarantee must
+read "Needs review · 0 of 3 distinct formats qualify" — a "passed" there would
+mean an unchecked brief had qualified; and a report id this workspace may not
+see returns **404**, not a permission error.
+
+## Two defects that only looking at the page could find
+
+1. The storyboard frames are 9:16, so four across a full-width card stood
+   **440px tall** and the storyboard became the page. Capped.
+2. "This scan found nothing solid enough to report here" has no "here" when it
+   is one bullet in a list. Each disclosed omission now names its section:
+   *"Videos to film — …"*.
+
+Neither would ever have failed a test. That is the whole argument for the
+screenshot rule.
+
+## Still not true, said plainly
+
+- **No report with real briefs has been seen.** The keyless run has none to
+  show, so the briefs section, its format filter and its expandable filming
+  notes are covered by unit tests and by nothing visual. That needs a keyed
+  run, which is a paid run.
+- **Whether the model reads the five sentences correctly is unproven.** Every
+  brand-check test fakes the provider; what is tested is the wiring, which is
+  where "a 503 became a pass" lives. `lib/compliance/*` is outside D134's
+  gated set, so it merged without an eval — but the eval is worth adding now
+  that the route gives it somewhere real to run.
+- **Gate E-02 is still NOT_RUN.** One of its two blockers is gone: the
+  snapshot has a caller and the brand check has a producer. What remains is an
+  end-to-end scan through the new path, which needs a key.
+
+## Needs Vlad
+
+1. **The eval on #70** — the full card is in the PR and in
+   `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` § EV-4. ~$1.75 expected,
+   $8 cap, preview only, seven acceptance criteria fixed before the run.
+   **Three of them are new**, because a 3/3 pass would not have proved what
+   #70 claims.
+2. **Is the guarantee allowed on the report page while #60 is held?** The view
+   model (merged, D164) includes it and renders the constant verbatim. If the
+   hold covers this surface too, say so and it comes out.
+3. #56 and #60 stay held. Untouched.
+
+---
+
+## Handoff — 1 December 2026, context transition
+
+Written for whoever picks this up next. Every figure below was **re-verified
+on the merged `main` after the last merge**, not carried over from a branch.
+
+### Where the tree is
+
+| | |
+|---|---|
+| `main` | **`8f17d60`** |
+| Working tree | **clean** — 0 modified, 0 unpushed |
+| Stashes | **0** |
+| In-progress merge / rebase / cherry-pick | **none** |
+
+Worktrees, all clean and synced:
+
+| Path | Branch | Note |
+|---|---|---|
+| `mirrorline` | `main` | the working checkout |
+| `mirrorline-brief` | `feat/brief-agent-fields` | **PR #70's eval worktree — do not modify** |
+| `mirrorline-gen` | `feat/ai-generation-v4-dev-screen` | another workstream (#47) |
+| `mirrorline-guarantee` | `feat/commercial-ladder` | held (#56) |
+| `mirrorline-handoff` | `feat/guarantee-disclosure` | held (#60) |
+| `mirrorline-qual` | `docs/scan-checkpoint-ev1` | spent |
+| `mirrorline-video` | `feat/video-v5-slice-1` | another workstream (#44) |
+
+### Merged this session
+
+| PR | What | Status |
+|---|---|---|
+| **#74** | Contextual brand validation, a capability of the existing Compliance agent (**D165**) | **MERGED** |
+| **#75** | The report route — the snapshot's first caller (**D166**) | **MERGED** |
+| **#76** | `snapshot.ts` no longer claims the brand check has no producer | **MERGED** `2026-12-01T13:00:07Z`, all six checks SUCCESS |
+
+#76 existed because merging #74 and #75 made that file's own module note false
+in two places. It is the file a reader opens to learn whether the gate can
+pass, so a stale assertion there was worse than no comment.
+
+### The five gates, re-run on `8f17d60`
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | clean |
+| `pnpm typecheck` | 4 packages, all Done |
+| `pnpm test` | **1,988 passing / 104 files** |
+| `pnpm build` | passes; `ƒ /app/report/[reportId]` present |
+| `pnpm licence-check` | 443 packages, all allowed, GSAP scope clean |
+
+Plus **4 Playwright tests** for the report route against a real signed-in
+session and the preview database, with screenshots at 1440 and 390 in
+`docs/screens-built/`.
+
+### ⚠ The paid-render risk — implicit, and easy to reintroduce
+
+**Rendering `/app/report/[reportId]` costs money.** The route is
+`force-dynamic` and `readReportView` runs the brand check — one model call per
+brief, every render. That is deliberate: it is what keeps a verdict from being
+cached against a brief that has since been edited.
+
+Three consequences a future change must not undo:
+
+1. **The link on the Niche Scan screen carries `prefetch={false}`.** Without
+   it, Next's viewport-triggered prefetch renders the route with nobody having
+   clicked — so *scrolling that page* spends money. This was a live defect for
+   two commits. It is now load-bearing, with the reasoning at the call site.
+2. **Any new link to this route needs the same.** There is no lint rule for
+   it; this paragraph is the guard.
+3. **No caching without moving the check.** If cost becomes a problem the
+   honest fix is to run the brand check inside the scan job and persist the
+   verdict beside its brief — **not** a cache key here, which would have to
+   decide what counts as the same brief, the question identity-keyed verdicts
+   already answer properly.
+
+A keyless environment spends nothing and the gate refuses, which is correct
+and is asserted end to end.
+
+### EV-4 — the owner-run eval on PR #70
+
+**Do not run this autonomously. It is a paid run and the decision is Vlad's.**
+Full card: `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` § EV-4.
+
+```bash
+ln -s ~/Developer/mirrorline/mirrorline/apps/web/.env.local \
+      ~/Developer/mirrorline/mirrorline-brief/apps/web/.env.local
+cd ~/Developer/mirrorline/mirrorline-brief
+git rev-parse HEAD            # record this in the PR comment
+pnpm eval:scan:dog
+```
+
+**The symlink is step one, not a footnote.** `mirrorline-brief` has no
+`.env.local`; without it the scan runs in **sample mode** — fast, free, and a
+false pass.
+
+| | |
+|---|---|
+| Branch / worktree | `feat/brief-agent-fields` @ `~/Developer/mirrorline/mirrorline-brief` |
+| Last code-bearing commit | `edae637` — everything after it on that branch is documentation |
+| Target | preview **`qypakxvxnjmsvxmxiynf`** (SCAN-E-010). Never production |
+| Models | `claude-sonnet-5`, both legs, direct Anthropic SDK |
+| Expected | **~$1.75**, ~10–12 min (EV-1 measured $1.74 for this exact command) |
+| Arithmetic ceiling | $6 — 3 × the $2 per-request cap |
+| **Approved hard cap** | **$8**, enforced by the operator: the harness prints a running total and never aborts on one |
+| Writes | three temporary workspaces in preview, deleted in `afterAll`; a `Ctrl-C` leaves them under `Scan eval dog-trainers …` |
+
+**Acceptance — seven criteria, fixed before the run. Any one failing is a
+failed evaluation.**
+
+1. **3 of 3** repeats produce a report.
+2. Reports accepted — not rejected for `placeholder-text` or
+   `nothing-substantive`; `withheld=0`.
+3. **`briefs: 3/3 complete`, and no `missing:` line** — the four model-written
+   §7.1 components actually written.
+4. **`evidence ref(s) kept` > 0 per case** — asserted, so a zero fails.
+5. **`fact ref(s) kept` > 0 per case** — asserted.
+6. No invented URL: read the `[first-videos] … dropped` warnings **even when
+   it passes**.
+7. Existing quality and originality checks unchanged.
+
+**A run that passes 1, 2 and 7 but fails 3, 4 or 5 is a failed run** — the
+scan works and the brief is hollow. That combination is the entire reason
+criteria 3–5 exist: the eval as it stood asserted only that a scan ends in a
+report, and an idea whose every citation was discarded by grounding still
+renders, still counts in `videos`, and would have printed `PASS`.
+
+**Do not rerun a failure automatically.** Diagnose first; the rerun is a fresh
+decision and a fresh spend. **#70 stays a draft until all seven hold.**
+
+### Outstanding, in the order they unblock
+
+1. **The human-review interface.** `readReportView` returns `awaitingReview`
+   — a brief id and a reason in the client's words — and **nothing displays
+   it**. `needsHumanReview` is true for every non-`passed` verdict. This is
+   the same "contract with no caller" shape D163 and D164 left behind and that
+   this session spent its day closing, and it is what "preserve the mandatory
+   human-review requirements for the first supervised paying customers"
+   currently rests on. The obvious next increment.
+2. **PDF, the remaining half.** The mechanism is done and needs no new
+   dependency: the report sits inside `data-print-region`, `PrintButton` opens
+   the dialog, and the storyboard frames are `data-print-hide` so paper gets
+   the beats in words. **What has not happened is anybody printing it** — no
+   print preview has been inspected at A4, so page breaks mid-brief are
+   unverified.
+3. **The report with real briefs.** The keyless e2e has none, so the briefs
+   section, its format filter and its expandable filming notes are covered by
+   unit tests and by nothing visual.
+4. **A brand-check eval.** Every brand test fakes the provider, so what is
+   proved is the wiring — where "a 503 became a pass" lives — and not whether
+   the model reads the five prong-collar sentences correctly.
+   `lib/compliance/*` is outside D134's gated set, so #74 merged without one;
+   the route now gives an eval somewhere real to run.
+
+### Gate E-02 — still **NOT_RUN**
+
+Both of its old blockers are gone: the snapshot has a caller
+(`lib/report/read-report-view.ts`) and the brand check has a producer
+(`lib/compliance/brand-check.ts`). What remains is **an end-to-end scan
+through the new path**, which needs an API key and is therefore a paid run.
+**Nothing in this session has executed in production.**
+
+### Held, unchanged, untouched
+
+- **#56** — the four-rung priced ladder. Held on commercial readiness. The
+  report renders completely without it: `offerLadder` is omitted as
+  `commercially-held`, and that omission is deliberately **not** disclosed to
+  the client, because it is a fact about our price list rather than about
+  their research.
+- **#60** — the published guarantee. Held.
+- EV-1's success does **not** replace the mandatory commercial 10+2
+  evaluation (EV-2), which is still not runnable.
+
+### Decision numbers
+
+SCAN's range is **D160–D169**. Taken: D160, D161, D162 (on #70's branch),
+D163, D164, **D165** (brand check), **D166** (report route). **Free: D167,
+D168, D169.** Take the lowest free number inside the range, never the next
+number in the file.
+
+---
+
+## 1 December 2026, afternoon — what a user can now do, and the one thing only you can unblock
+
+Three pull requests. Two are mergeable and armed; **one is stopped and waiting
+for you**, and a fourth thing is blocked on repository secrets that do not
+exist.
+
+### What a user can now do that they could not this morning
+
+1. **Open their report as many times as they like without being billed for it.**
+   It used to cost one model call per brief per render: three briefs and four
+   page views was twelve paid calls and one actual question. Now a validated
+   report costs nothing to read — not a token, not a token count, not a ledger
+   read. (#79)
+2. **See which briefs a person still has to read, and decide about them.**
+   `needsHumanReview` had been computed since D165 and rendered nowhere. There
+   is now a panel showing every brief, what the check said, the quotes it
+   copied, our own rule violations with their matched text, and Accept / Ask
+   for a rewrite / Reject with a required reason. (#79)
+3. **Print the report and get the whole document.** Every brief's filming
+   notes, shot list, creative direction, restrictions and evidence links were
+   **missing from the PDF** — a native `<details>` prints collapsed, which the
+   component's own comment had warned about for the JavaScript case and never
+   fixed for the native one. The PDF also began on screen markup, because the
+   ink cover D122 built was wired to a different component. (#80)
+
+Screenshots and an actual PDF: `docs/screens-built/report.pdf`,
+`report-print--cover.png`.
+
+### ⛔ Stop here — two things need you
+
+**1. PR #79 cannot merge, and the reason is not the code.**
+
+It carries a migration, so it merges by your `migrate-production` label and by
+nothing else. But the label workflow requires `verify`, `pipeline` and `e2e`
+green, and **`e2e` cannot run**: the `preview-schema` job fails on any PR that
+changes `supabase/migrations/`, because the three preview secrets do not exist
+in the repository.
+
+```
+gh api repos/vlad7990/mirrorline/actions/secrets --jq '.secrets[].name'
+  NEXT_PUBLIC_SUPABASE_ANON_KEY
+  NEXT_PUBLIC_SUPABASE_URL
+  SUPABASE_PRODUCTION_ACCESS_TOKEN
+  SUPABASE_PRODUCTION_DB_PASSWORD
+  SUPABASE_PRODUCTION_PROJECT_REF
+  SUPABASE_SERVICE_ROLE_KEY
+```
+
+The job's own error says it plainly: *"This pull request changes
+supabase/migrations/ and preview cannot be migrated. Add
+SUPABASE_PREVIEW_PROJECT_REF, SUPABASE_PREVIEW_ACCESS_TOKEN and
+SUPABASE_PREVIEW_DB_PASSWORD."*
+
+**This is pre-existing and affects every migration PR**, not just this one. The
+last migration landed on 24 November, which is about when the label workflow
+was written — so this path has probably never been exercised.
+
+Three repository secrets to add (Settings → Secrets and variables → Actions):
+
+| Name | Value |
+|---|---|
+| `SUPABASE_PREVIEW_PROJECT_REF` | `qypakxvxnjmsvxmxiynf` |
+| `SUPABASE_PREVIEW_ACCESS_TOKEN` | a Supabase access token with access to that project |
+| `SUPABASE_PREVIEW_DB_PASSWORD` | that project's database password |
+
+I did not add them and will not: secrets are one of the four things I stop for.
+
+**2. EV-4 on PR #70** is ready and waiting for your run. The card is in
+`docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` on that branch; the verified
+execution instructions were given in chat today — worktree
+`~/Developer/mirrorline/mirrorline-brief`, branch `feat/brief-agent-fields`,
+HEAD `554bab3`, `.env.local` **absent and needing a symlink**, `pnpm
+eval:scan:dog`, ~$1.75 expected against your $8 cap, seven acceptance criteria.
+
+### Verified state
+
+| | |
+|---|---|
+| `main` | `1dc8f66` after #78 merged (**not** `161c709`, which is an ancestor) |
+| Gates on `main` | lint · typecheck 4 packages · **2002 tests / 105 files** · build · licence-check 443 packages |
+| #78 | **merged** — the guarantee's release control (D167) |
+| #79 | **open, no auto-merge, waiting for your label.** `verify` ✅ `pipeline` ✅ `changes` ✅ `Vercel` ✅ · `preview-schema` ❌ (secrets) · `e2e` skipped |
+| #80 | open, auto-merge armed — the printed report (D169) |
+| #70 | open, awaiting EV-4 |
+| #56, #60 | held, untouched |
+
+### Gate E-02 — still NOT_RUN, and now for one reason
+
+Both old blockers are gone and the third is new: the snapshot has a caller, the
+brand check has a producer **and a persisted store**, and the review interface
+exists. What is left is an end-to-end paid run through the whole path, which
+cannot happen until #70 and #79 are on `main`. The order is EV-4 → #70 → the
+preview secrets → #79 → E-02. I will not run any of it unprompted.
+
+### Decision numbers — SCAN's block is spent
+
+D167 (guarantee release control), D168 (validate once per revision + human
+review), D169 (the printed report) take the last three. **D160–D169 is now
+fully used.** The next decision needs a new range from you.
+
+---
+
+## SCAN context checkpoint — 1 December 2026, end of session
+
+Written at the owner's request before a context transition. Nothing below
+started new work.
+
+### Verified state
+
+| | |
+|---|---|
+| `main` | **`e0f1aa6`** (merge of #80) |
+| Working tree | **clean** — 0 modified, 0 stashes, no merge/rebase/cherry-pick in progress |
+| Worktrees | 7, all clean: `mirrorline` (main), `-brief` `554bab3`, `-gen` `a25ba69`, `-guarantee` `0f6cf02`, `-handoff` `111a40e`, `-qual` `fa2c2d2`, `-video` `6aac84f` |
+
+### Merged this session — preserved on `main`
+
+- **#78 · D167** — the guarantee is enforced on every report and promised on
+  none. `guaranteeReleased` defaults false, omits as `commercially-held`, the
+  same mechanism as the offer ladder. The constant is untouched, the gate still
+  runs, the omission is not disclosed. Three layers of visibility test,
+  including a sweep of every file under `app/(marketing)` and `app/(auth)`.
+- **#80 · D169** — the printed report. Two defects: every `<details>` printed
+  collapsed (losing each brief's shot list, creative direction, restrictions
+  and evidence links) and the PDF opened on screen markup because D122's ink
+  cover was wired to a different component. Plus a third found only by reading
+  the output: the screen cover's metadata repeated under the printed cover.
+  Evidence: `docs/screens-built/report.pdf` and `report-print--cover.png`,
+  regenerated on every chromium e2e run.
+- **#81** — the afternoon note.
+
+A regression I introduced and CI caught: `PrintCover` duplicated the trading
+name in the DOM, tripping a neighbouring spec's strict-mode locator. Fixed with
+`filter({ visible: true })`, **not** `.first()` — the print cover is first in
+DOM order, so `.first()` would have asserted the hidden element and gone green
+while proving nothing.
+
+### ⚠ PR #79 — the migration PR, and the thing the next session must know first
+
+**The owner has configured all three Supabase preview repository secrets.**
+Confirmed present by name and timestamp, values never read:
+
+| Secret | Added |
+|---|---|
+| `SUPABASE_PREVIEW_PROJECT_REF` | 2026-12-01T21:19:32Z |
+| `SUPABASE_PREVIEW_ACCESS_TOKEN` | 2026-12-01T22:18:12Z |
+| `SUPABASE_PREVIEW_DB_PASSWORD` | 2026-12-01T22:19:59Z |
+
+**Their functionality is unverified, and #79's CI result is stale.** That run
+(`46675772699`) was created at **15:09:46Z** — roughly six hours *before* the
+first secret existed. So its red `preview-schema` and skipped `e2e` describe
+the old world and prove nothing about the new one.
+
+The consequence matters: the `migrate-production` label reads the **current**
+check state, so labelling #79 today would be refused on a stale failure. A
+fresh run has to happen first. **This session did not trigger one, because the
+directive said not to rerun CI.**
+
+Current #79 checks, all from the stale run: `verify` ✅ · `pipeline` ✅ ·
+`changes` ✅ · `Vercel` ✅ · `preview-schema` ❌ · `e2e` skipped. Auto-merge is
+**not** armed and must not be.
+
+#### What #79 still has to satisfy
+
+1. A **fresh** CI run with `verify`, `pipeline` and `e2e` green.
+2. `preview-schema` applying `20261201150000_brand_validations.sql` to preview
+   for the first time. **The migration has never been executed anywhere** — no
+   Docker and no local Postgres on this machine, so it is verified by reading
+   only. The structural risk was checked: the composite foreign key references
+   exactly the four columns of `brand_validations_one_per_revision`, in the
+   same order, which is what Postgres requires. `migration-safety` reports it
+   additive.
+3. Its **two new browser tests have never run**, for the same reason:
+   - `the review panel lists the brief, unchecked, and names the cost` — the
+     panel renders as a `region`, the seeded brief shows **Not checked**, the
+     cost sentence appears *before* the button, and the client-facing document
+     above still contains no refund clause.
+   - `pressing the check with no key refuses, and spends nothing` — the
+     refusal names the missing key and the brief is **still** unchecked
+     afterwards.
+   Locators were verified statically: `Card` forwards `as="section"` and
+   `aria-labelledby`, so the `region` role is real, and `StatusChip` renders
+   its children.
+4. It merges by the owner's **`migrate-production` label and by nothing else**
+   — never the Merge button, never auto-merge, never `gh pr merge`.
+
+### EV-4 on PR #70 — unchanged and still awaiting the owner's run
+
+Card: `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` on `feat/brief-agent-fields`.
+
+| | |
+|---|---|
+| Worktree | `~/Developer/mirrorline/mirrorline-brief` |
+| Branch / HEAD | `feat/brief-agent-fields` / **`554bab3`** (last code-changing commit `edae637`; the two after it are documentation) |
+| `.env.local` | **absent** — must be symlinked from the main worktree, and the command must refuse rather than overwrite |
+| Preview project | `qypakxvxnjmsvxmxiynf`, never `uvwedufzjldfahlqtisk` |
+| Command | `pnpm eval:scan:dog` (3 × dog-trainers) |
+| Expected / ceiling / cap | ~$1.75 · $6 arithmetic · **$8, enforced by the owner watching, not by the harness** |
+
+**Seven acceptance criteria. All must hold; any one failing is a failed run.**
+
+1. **3 of 3** repeats produce a report.
+2. Reports accepted, not rejected for `placeholder-text` or
+   `nothing-substantive` (`withheld=0`).
+3. **The four §7.1 components are actually written** — `briefs: 3/3 complete`,
+   no `missing:` line.
+4. **≥ 1 evidence reference survives grounding, per case.**
+5. **≥ 1 profile fact survives grounding, per case.**
+6. **No invented URL reaches the report** — read every `[first-videos] …
+   dropped` warning even on a pass.
+7. Existing quality and originality checks still hold.
+
+**A run passing 1, 2 and 7 but failing 3, 4 or 5 is a failed run** — the scan
+works and the brief is hollow, which is the exact case the card exists to
+catch. A `complete` status does not override it. **Do not rerun a failure
+automatically**; diagnose first, and the rerun is a fresh spend decision.
+
+### Governance preserved
+
+- **D134** — the scan eval gates the scan. Before merging any change to
+  `niche-scan/research.ts`, `write-leg.ts`, `notes.ts`, `scan.ts`, `report.ts`,
+  `scripts/first-videos.ts` or `scripts/fact-check.ts`, run `pnpm eval:scan` on
+  preview and put its summary in the PR. ~$5 a run.
+  `pnpm eval:scan:dog` ×3 is the bar for a change to the legs themselves.
+- **D114** — own green PRs may be auto-merged, with five exceptions reserved
+  for the owner: **migrations, payments, auth, account deletion, secrets**.
+  Never push to `main`. Never force-push `main`; `--force-with-lease` only, and
+  only on one's own branch.
+- **D130** — a PR carrying a migration merges by the label and by nothing else.
+
+### Commercial holds — unchanged, untouched
+
+- **#56** — the four-rung priced ladder. Held on commercial readiness. The
+  report renders completely without it (`commercially-held`, not disclosed).
+- **#60** — the published guarantee. Held. D167 built the switch and left it
+  **off**; turning it on is the owner's decision.
+
+No public commercial release, no live purchasing, no refunds, no production
+payment operations.
+
+### Gate E-02 — NOT_RUN, and what is still owed
+
+Both original blockers are gone — the snapshot has a caller, the brand check
+has a producer and (in #79) a persisted store — and the review interface
+exists. It stays **NOT_RUN** because no scan has been through the whole path
+live. Marking it passed because #74, #75 and #79 merged would be the error the
+directive names.
+
+Its integrated run must demonstrate, in one pass: live evidence-backed
+research · complete filming briefs · valid evidence references · contextual
+brand validation · applicable human review · guarantee eligibility · immutable
+snapshot creation · customer-facing report rendering · professional PDF
+generation.
+
+**Order it unblocks in:** EV-4 → #70 merged → a fresh green CI on #79 → the
+`migrate-production` label on #79 → E-02. Rough cost when it runs: one live
+scan (~$2 at the per-request cap) plus one brand check per brief at
+`BRAND_MAX_REQUEST_USD` $0.05. The owner-run card will be written once #70 and
+#79 are on `main` — writing it now would name a SHA that does not exist yet.
+
+### Decision numbers — SCAN's range is exhausted
+
+**D160–D169 is fully spent.** D167, D168 and D169 took the last three.
+**The next decision requires a new range from the owner.** Do not borrow from
+AI-GENERATION (D140–D149) or VIDEO (D150–D159); a borrowed number is the same
+collision with more confidence.
+
+### Other workstreams' open PRs, for awareness only
+
+#44 and #46 (VIDEO), #47 (AI-GENERATION). Not this session's, not touched.
+
+> Amended the same evening: **#44 turned out to matter very much** to this
+> session, through the shared preview database rather than through any file.
+> See below.
+
+## 1 December 2026, late evening — the preview secrets were the easy half
+
+### The secrets work
+
+You configured the three preview secrets at 21:19, 22:18 and 22:19 UTC, so
+PR #79's original CI run — started **15:09:46Z**, six hours earlier — had been
+judging credentials that did not exist yet. I reran run **46675772699** in full
+on the same head, `cd4cbe1`.
+
+**The credentials are correct and they point where you said.** The guard logged
+`Preview ref ends ...iynf, and is not the production ref`, the CLI named the
+project `mirrorline-preview`, `supabase link` finished, and the additive-only
+gate passed inside the job. Three confirmations of the target, none of which
+required reading a secret: `supabase/config.toml:17` declares
+`project_id = "qypakxvxnjmsvxmxiynf"`, the guard's own suffix check, and the
+CLI's own output.
+
+The first failure was `IPv6 is not supported on your current network` —
+GitHub runners are IPv4-only, and `db.<ref>.supabase.co` is IPv6 without the
+dedicated IPv4 add-on. You chose remedy **A** and enabled it.
+
+### Your $4 did what it promised
+
+`db.qypakxvxnjmsvxmxiynf.supabase.co` now answers with an **A record
+(`100.29.255.91`) and no AAAA**, and `supabase migration list --remote`
+succeeded against preview for the first time — a full table, printed in the log.
+
+**One correction I owe you.** I told you production had IPv4 and preview did
+not. The production half was wrong: `db.uvwedufzjldfahlqtisk.supabase.co` has
+**no A record at all**, and *Production schema check* still connects for real
+(full table, names `mirrorline-production`, and not vacuously — the gate
+variable is `true` and `migration-drift.mjs` exits 1 on empty stdin, which I
+checked). So production reaches its database by some other IPv4-capable route,
+most likely the pooler. The preview diagnosis was right and the add-on fixed
+it; but it may not have been strictly *necessary*, and preview and production
+now connect by different routes rather than the same one. Keeping or dropping
+the $4 is yours to decide with that in hand.
+
+### The second failure is PR #44, not #79
+
+`db push --dry-run` then refused:
+
+```
+Remote migration versions not found in local migrations directory.
+  supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653_video_pipeline.sql` lives on **one** branch:
+`feat/video-v5-slice-1` — **PR #44**, open since 25 November, currently
+conflicting against `main`. Its CI applied it to preview. I confirmed that
+against preview directly, status codes only: `video_assets`, `transcripts`,
+`renders` → **200**; `brand_validations`, `brand_reviews` → **404**.
+
+So `preview-schema` pushes every PR's migrations into **one shared** database,
+and `db push` refuses while the remote ledger holds a version the tree lacks.
+The first PR whose migration lands in preview blocks every other open PR until
+it merges. #44 has held that spot for six days; #79 inherited it as a red check
+that looks like its own fault. Written up as **D170**.
+
+### Needs Vlad — two commands, preview only
+
+```bash
+supabase link --project-ref qypakxvxnjmsvxmxiynf
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Names preview explicitly; production never addressed. `--status reverted`
+deletes **no** table, column or row — one ledger row, and the three video
+tables stay. Safe to leave them because #44's migration is idempotent
+throughout (`if not exists`, `create or replace function`,
+`drop policy if exists`), so when #44 is rebased its own run re-applies it
+cleanly and the row comes back. Then rerun #79's checks.
+
+I cannot run it: the preview access token and DB password are GitHub secrets
+only, and the Supabase CLI logged in on this machine is a different account
+with no Mirrorline project.
+
+**I did not relax the drift check, and I did not add an auto-repair step to the
+migration workflow.** Either would have made the red check green by removing
+the thing that reports preview and the tree disagreeing.
+
+### PR #83 took 23 minutes to get a CI run, and that was a red herring
+
+For a while #83 had only its two Vercel checks: opened 22:42, pushed to, and no
+Actions run existed for `docs/preview-schema-ipv6` — while **no run had been
+created repo-wide since 22:28:59Z**. A `workflow_dispatch` I fired at 23:02 ran
+immediately, so Actions itself was alive.
+
+I guessed at `ci.yml`'s documented `GITHUB_TOKEN` rule — *"events triggered by
+the `GITHUB_TOKEN` … will not create a new workflow run"* — as the cause.
+**That guess was wrong, and is recorded here only because I had already written
+it down.** The very next push, at 23:05, created a `pull_request` run
+(`46766338568`) normally. Nothing is wrong with the trigger; those 33 minutes
+were a transient delay in run creation on GitHub's side. No change was made to
+`ci.yml`, and none was needed.
+
+Two things learned that *are* durable:
+
+- **A `workflow_dispatch` run cannot stand in for a PR's required checks.** Run
+  `46765853459` finished `changes` ✅ `verify` ✅ `pipeline` ✅
+  `preview-schema` ❌ `e2e` skipped, and **its checks never attached to #83's
+  rollup** — the PR still showed only Vercel. Dispatch is a diagnostic, not a
+  route past a required check.
+- **`workflow_dispatch` has no base to diff**, so `changes` falls back to
+  "running everything" and a documentation-only branch gets the full
+  `preview-schema` treatment — which is how that dispatch hit the same ledger
+  drift. On a real `pull_request` event the same branch is correctly classified
+  `code=false` and the job no-ops.
+
+#83 was also genuinely `CONFLICTING` for a while — `main` moved under it when
+#82 merged, and both touched `docs/PROGRESS.md`. Resolved by merging `main` in
+and keeping both sections in date order; #83 is now `MERGEABLE`.
+
+### Decision numbers — D170–D189 allocated to SCAN
+
+Answering the previous section's "the next decision requires a new range". You
+allocated the block; I verified it unused before writing it down — the highest
+number in use anywhere is D169, and no `D17x`/`D18x` token exists in `docs/`,
+in any source file, or in any of the seven worktrees, so it collides with
+neither AI-GENERATION (D140–D149) nor VIDEO (D150–D159). `CLAUDE.md` now
+records D170–D189 as the live block with both spent blocks preserved. **D170 is
+taken** by the preview-ledger decision above; D171 is the lowest free number.
+No decision was renumbered and none was removed.
+
+## 1 December, night — the repair is off, PR #44 is the route
+
+You ruled out the ledger repair, and on better grounds than the proposal:
+marking `20261125183653` reverted while `video_assets`, `transcripts`,
+`renders`, their indexes, policies and `approve_render(...)` **remain applied**
+leaves the ledger disagreeing with the database in the other direction. That is
+a second drift with a tidier log. **Nothing was repaired, dropped, reset,
+relaxed or automated.** Recorded as **D171**; D170's diagnosis stands, D170's
+remedy is marked superseded.
+
+### Merging #44 needs no repair at all, and the arithmetic says so
+
+| | |
+|---|---|
+| Newest migration on `main` | `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the whole repo | **exactly two** — #44 and #79 |
+
+When #44 merges, `main`'s tree **equals preview's ledger exactly**, and #79 —
+updated from `main` — then holds everything preview holds plus its own one
+migration to push. That is precisely what `db push` requires. #79 unblocks with
+no repair, no flag, no exception, and **no third migration exists anywhere to
+re-block it.**
+
+### What integrating #44 actually costs — measured, not guessed
+
+`git merge-tree` against `origin/main`, touching no worktree: **three
+conflicts, one of them code.** `docs/DECISIONS.md` and `docs/PROGRESS.md` are
+append-at-the-end. The real one is `services/worker/src/index.ts`, where `main`
+added D135's graceful draining and #44 added `WORKER_KINDS`/`render-cuts`
+dispatch — **orthogonal, so the resolution is the union, not a choice.** No
+decision-number collision (#44 uses D150/D151; no `D15x` on `main`). The
+migration file itself does not conflict. 11 ahead, **93 behind**, checks green
+but six days stale.
+
+That is a conflict resolution and a gate re-run, **not substantial additional
+development** — so the smaller alternatives (a foundational migration-only PR,
+or isolated preview validation) are not proposed. Neither would proceed without
+your explicit approval anyway.
+
+Two things I flagged to VIDEO rather than decided: #44 adds
+`.github/workflows/migrate-preview.yml`, a **second** preview-migration
+mechanism that does not exist on `main` and overlaps `preview-schema`; and it
+adds `tus-js-client` plus a `licence-check` allowance for `combine-errors`,
+which non-negotiable 10 governs.
+
+**The coordination instruction is written:**
+[`docs/coordination/VIDEO_PR44_INTEGRATION.md`](coordination/VIDEO_PR44_INTEGRATION.md).
+It states plainly that #44 is not to be merged merely to unblock SCAN, that it
+merges only through Vlad's `migrate-production` label, and that SCAN has
+modified nothing VIDEO owns. One honest gap: there is no artefact in the tree
+named "Canonical Video Manifest" — the document #44's code cites is
+`docs/plan/V5_VIDEO_PIPELINE_PLAN.md §3.3` — so the instruction asks VIDEO to
+name it rather than assuming.
+
+### Shared-preview governance — the smallest reliable fix
+
+Assessed in D171. A **serialized migration queue does not fix it** (the problem
+is persistence after the job ends, not interleaving). **Dependency-aware
+integration helps only partly.** **Isolated per-PR databases fix it properly
+but need new infrastructure**, which you excluded.
+
+Recommended, and not implemented — you asked for a recommendation and the CI
+architecture is not being redesigned autonomously:
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, print which branch and PR owns it. Finding that `20261125183653`
+   was #44's took a hand sweep of every remote branch; it is a `git ls-tree`
+   across `git branch -r`. Purely additive, weakens nothing.
+2. **One migration-bearing PR open at a time**, recorded beside the
+   decision-range rule in `CLAUDE.md`. The repo has had two ever, so it costs
+   nothing and removes the lock by construction.
+
+### The CI trigger worry is closed — it was me, not the repo
+
+You asked me to investigate why PR events from this credential were not
+starting workflows. **They are.** My earlier claim was wrong and I have already
+corrected it: #83's push created `pull_request` run `46766338568` normally, and
+#83 then went green on all required checks and **merged at 23:08:01Z**. The
+33-minute gap was a transient delay in run creation on GitHub's side — no run
+of any kind was created repo-wide between 22:28:59Z and 23:02Z. Nothing was
+weakened, no check was forced, no permission expanded and no token created.
+
+The one durable lesson: a `workflow_dispatch` run's checks **never attach to a
+PR's rollup**, so dispatch is a diagnostic and not a route past a required
+check.
+
+### Do not build a richer print fixture — #79 already has one, and the lean default is deliberate
+
+Correcting something I said earlier this evening. I read the committed
+`docs/screens-built/report.pdf` and reported that its thin content — **0 public
+posts observed, 1 source consulted**, one format card, three components omitted
+— made it preview-rendering evidence rather than customer-publishable
+evidence, and implied a richer print fixture was work waiting to be done.
+
+**That work already exists on PR #79, and the lean default is a decision rather
+than a gap.** `e2e/helpers/test-accounts.ts` on `feat/validate-once` adds a
+`SEEDED_BRIEF` constant and a `withBrief?: boolean` option to
+`seedNicheReport`, and defaults it to **false**, saying why:
+
+> with no briefs the report renders its formats and its cadence and omits the
+> brief section, which is the state the document screenshots were taken in and
+> is worth keeping stable.
+
+So building a fuller fixture here would have duplicated #79's work **and**
+conflicted with it head-on — `report-print.spec.ts` imports `seedNicheReport`
+from exactly that file. **No print-fixture work is open.** When #79 lands, a
+fuller printed report is a matter of passing `withBrief: true`, which is #79's
+call to make, not SCAN's to pre-empt.
+
+What does survive as an observation, and is narrower than what I first said:
+the seeded report has **no observed posts**, which is separate from briefs, so
+the PDF exercises the "published guidance only" path. Whether that is also
+deliberate is for whoever owns the seed to say — I am not changing it.
+
+The printed document itself looks right: cover metadata grid, section eyebrows,
+Geist Serif display headings, format cards with a fit meter, and an honest
+*"What this report does not claim"* block listing each omission with its
+reason. The one cosmetic nit is the e2e uniqueness suffix leaking into the
+client-facing headline (`independent dog trainers mx4wace6pjpl`, twice) — a
+fixture artefact, in #79's file, deliberately left alone.
