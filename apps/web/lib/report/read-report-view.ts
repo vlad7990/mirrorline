@@ -73,6 +73,16 @@ export interface ReportViewRequest {
    * correct but is not what a paying client is owed.
    */
   readonly runBrandCheck?: boolean
+  /**
+   * Show the refund guarantee as an active promise. Defaults to false.
+   *
+   * Held while the commercial release is held — `ReportViewInput`'s note
+   * carries the reasoning. Threaded through rather than hard-coded here so the
+   * surfaces allowed to show it (local development, a labelled fixture
+   * demonstration, internal review, an authorised preview) say so at their own
+   * call site, where somebody reading that file can see the choice.
+   */
+  readonly guaranteeReleased?: boolean
   readonly now?: Date
 }
 
@@ -146,6 +156,10 @@ export async function readReportView(request: ReportViewRequest): Promise<Report
     // The ladder stays held pending commercial readiness. The report renders
     // completely without it, which is the point of the omission being typed.
     offerLadderReleased: false,
+    // And so does the guarantee, for the same reason and through the same
+    // mechanism. The gate still ran — `snapshot.guarantee` above — so what is
+    // held is the promise on the page, never the rule behind it.
+    guaranteeReleased: request.guaranteeReleased ?? false,
   })
 
   return { view, snapshot, awaitingReview: brand.awaitingReview }

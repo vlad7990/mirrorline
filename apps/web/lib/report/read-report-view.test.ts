@@ -263,4 +263,34 @@ describe('the view it returns', () => {
 
     expect(view.offerLadder.state).toBe('omitted')
   })
+
+  test('the guarantee stays held unless the caller asks for it', async () => {
+    // The default is what the route gets, so the default is what is asserted.
+    // A caller that forgets the flag must not publish a refund promise.
+    const { view } = await readReportView(request([briefWith()]))
+
+    expect(view.guarantee.state).toBe('omitted')
+    if (view.guarantee.state === 'omitted') {
+      expect(view.guarantee.reason).toBe('commercially-held')
+    }
+  })
+
+  test('the guarantee renders for a caller authorised to show it', async () => {
+    const { view } = await readReportView({
+      ...request([briefWith()]),
+      guaranteeReleased: true,
+    })
+
+    expect(view.guarantee.state).toBe('rendered')
+  })
+
+  test('holding the guarantee does not hold the gate', async () => {
+    // The snapshot still decides. If this ever passes while `isPublishable` is
+    // true on a report with an unchecked brief, the hold has started relaxing
+    // the rule rather than hiding the sentence.
+    const { view, snapshot } = await readReportView(request([briefWith()]))
+
+    expect(view.guarantee.state).toBe('omitted')
+    expect(snapshot.isPublishable).toBe(false)
+  })
 })
