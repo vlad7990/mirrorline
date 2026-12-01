@@ -33,14 +33,17 @@ target for any evaluation.
 > Supabase dashboard that `qypakxvxnjmsvxmxiynf` is the preview project.** One
 > glance settles it.
 >
-> **Narrowed on 30 November, after a second read-only pass.** EV-1 *does* write
-> to a database — see its execution card — so this matters more than the first
-> version of this note assumed. What has since been established: `.env.local`
-> targets `qypakxvxnjmsvxmxiynf`; Vercel keeps **separate** `SUPABASE_URL`
-> entries for production and preview; and the documented production ref is a
-> different string. **So the eval will not write to the documented production
-> project.** What is still unproven is that this ref is *preview* rather than a
-> third environment — one dashboard glance, and it is the only assumption left.
+> **✅ RESOLVED 30 November 2026 by the owner.** Vlad verified in the Supabase
+> dashboard: organization **Mirrorline (Pro)**, project **`mirrorline-preview`**,
+> ref **`qypakxvxnjmsvxmxiynf`**, status Healthy, endpoint
+> `https://qypakxvxnjmsvxmxiynf.supabase.co`. The ref this repo uses locally is
+> the preview project. **SCAN-E-010.**
+>
+> The warning above is kept rather than deleted, because the reasoning is what
+> made the check happen: the refs came from prose in an earlier session, the
+> connected Supabase account could not see them, and EV-1 turned out to *write*
+> to whatever it points at. The resolution is the owner's observation; the
+> caution was correct until he made it.
 
 ### Environment, verified this session
 
@@ -123,6 +126,126 @@ drafts. Each row names where it was checked.
 | Per-request spend cap | `SCAN_MAX_REQUEST_USD = 2`, applied | `scan.ts:134`, `scan.ts:387` |
 | Run-level spend cap | **None in code** | totals summed at `scan-eval.live.test.ts:262`, printed only at `:278` |
 
+### Budget and cleanup — the four pre-execution answers
+
+#### 1 · Maximum billable requests
+
+Counted from the constants, not estimated. Per scan attempt:
+
+| Stage | Model requests, worst case | Why that number |
+|---|---|---|
+| Research leg | **6** | `RESEARCH_MAX_ATTEMPTS = 2`, and each attempt may be resumed `RESEARCH_MAX_CONTINUATIONS = 2` times → 2 × (1 + 2) |
+| Write leg | **2** | `WRITE_MAX_ATTEMPTS = 2` |
+| First videos | **1** | `first-videos.ts` has no retry loop — one `messages.create` |
+| **Per attempt** | **9** | |
+| **× `SCAN_EVAL_REPEATS=3`** | **27** | |
+
+**Web searches: 32 per scan, hard-capped, 96 across the run.**
+`RESEARCH_SEARCH_CEILING = 32` and it is a **total across attempts**, not per
+attempt — a retry carries `searchesSoFar` into the ceiling, so a second
+research attempt cannot buy 32 more. At `WEB_SEARCH_USD_PER_SEARCH = 0.01`
+that is **≤ $0.32 per scan, ≤ $0.96 for the run**.
+
+A second research attempt is **earned only by a stall** — not by a search or
+time budget firing. A stalled attempt produced nothing, so it carries little
+token cost with it.
+
+#### 2 · Can the $8 be enforced automatically?
+
+**Largely yes — and this corrects what I told you earlier.** I previously said
+the run-level cap was operator-enforced. That is literally true (nothing sums
+a running total and halts) but it understated the protection, because the
+number of billable paths is fixed and every one of them is capped before it
+starts:
+
+| Path | Pre-flight ceiling | Per attempt |
+|---|---|---|
+| Scan envelope — research + all write attempts + all searches, **one check** | `SCAN_MAX_REQUEST_USD = 2` | $2.00 |
+| First videos — its own separate check | `SCRIPT_MAX_REQUEST_USD = 0.5` | $0.50 |
+| | | **$2.50** |
+
+Three attempts → an admission ceiling of **$7.50, under the approved $8**.
+
+**The caveat that matters, stated plainly.** The $2 is compared against a
+*projection*, and the projection is deliberately **not** the theoretical worst
+case. `RESEARCH_OUTPUT_PROJECTION = 36_000` where three full resumed legs
+could emit 72k, and `research.ts:52–67` says why: projecting 72k "would refuse
+every scan we have ever run". It is sized at ~1.7× the worst output actually
+measured across six runs. **So the cap is admission control, not a meter.** A
+run that emits far more than projected can cost more than the projection said,
+and nothing stops it mid-flight.
+
+**To make $8 bind harder, one environment variable.** Both call sites fall
+back to `monthlyCapUsd(env)`, which reads `COPILOT_MONTHLY_CAP_USD` (default
+$20). The eval creates a fresh workspace per attempt, so this acts as a
+**per-attempt cumulative cap**:
+
+```bash
+COPILOT_MONTHLY_CAP_USD=2.60 pnpm eval:scan:dog
+```
+
+Worst case 3 × $2.60 = **$7.80**. It binds the *second* call in each workspace
+— so if the scan actually overran its projection, first-videos is refused
+rather than added on top. Optional; the run is already inside $8 without it.
+
+#### 3 · Does the $2 cap act before or after the money is spent?
+
+**Before. It is preventive, not a post-hoc report.**
+
+`checkAgentSpend` (`agents/ledger.ts:113`) calls `projectRequestUsd(...)` and
+compares it with the ceiling **before any request is issued**. On refusal
+`scan.ts:389` records the run at `status: 'refused'` with `NO_USAGE`, and the
+comment is explicit: *"The call was never made, and that is exactly the fact
+worth being able to see later."*
+
+Two further properties worth knowing:
+
+- **It fails closed.** If the ledger read fails, the answer is refuse, not
+  assume zero — *"guessing zero here would turn one database hiccup into an
+  uncapped month."*
+- **It projects at the ceiling, not at an expected value** for searches and
+  output, so the projection errs high — except on resumed research output, as
+  §2 above sets out.
+
+The limitation is the one in §2: it prevents an over-budget request from
+*starting*. It cannot halt one already in flight.
+
+#### 4 · Safe cleanup if a run is interrupted
+
+`afterAll` deletes every workspace it created and the report, trends, drafts
+and runs cascade with it. **It does not run if the process is killed**, so a
+Ctrl-C can leave orphans.
+
+They are trivially identifiable: `workspaces.name` is
+`Scan eval dog-trainers <runId>#<attempt>`.
+
+**Read first, delete second.** In the Supabase SQL editor on
+**`qypakxvxnjmsvxmxiynf`** — confirm the project in the dashboard header
+before running anything:
+
+```sql
+-- 1. Look. Read-only, and it shows exactly what step 2 would remove.
+select id, name, created_at
+from workspaces
+where name like 'Scan eval %'
+order by created_at desc;
+```
+
+```sql
+-- 2. Only if step 1 listed rows you recognise as the interrupted run.
+--    Deleting the workspace cascades to its report, trends, drafts and runs.
+delete from workspaces
+where name like 'Scan eval %';
+```
+
+Three rules for that second statement: **never run it without running step 1
+first**, never run it on any project but the preview one, and never widen the
+`like` pattern — `'Scan eval %'` is what the harness names its rows and
+nothing else in the schema uses that prefix.
+
+Leaving the orphans costs nothing and breaks nothing. They are a handful of
+rows on preview, so cleanup is tidiness rather than repair.
+
 ### ⚠ It writes to a database. This is not a read-only evaluation.
 
 Easy to assume otherwise from the word "evaluation", so stated plainly:
@@ -159,18 +282,29 @@ Established on 30 November, read-only, without decrypting anything:
   `bfomdugfdcxxcneocihl`, and **neither** Mirrorline ref is among them — a
   different organisation.
 
-**Proven:** the eval will not write to the project this repo documents as
-production, because it writes to a different ref than production is
-documented to use.
+**Proven from code and configuration:** the eval will not write to the project
+this repo documents as production, because it writes to a different ref than
+production is documented to use.
 
-**Not proven:** that `qypakxvxnjmsvxmxiynf` is *the preview project* rather
-than some third environment. Closing that needs either a decrypted comparison
-against Vercel's preview `SUPABASE_URL` — which presence-only verification
-forbids — or one look at the Supabase dashboard.
+#### ✅ Closed by the owner, 30 November 2026
 
-**Vlad: confirm from the dashboard that `qypakxvxnjmsvxmxiynf` is
-`mirrorline-preview` before running.** It is a glance, and it is the last
-unverified assumption on this card.
+Vlad verified the project in the Supabase dashboard and reported:
+
+| | |
+|---|---|
+| Organization | **Mirrorline (Pro)** |
+| Project name | **`mirrorline-preview`** |
+| Project reference | **`qypakxvxnjmsvxmxiynf`** |
+| Status | Healthy |
+| Database endpoint | `https://qypakxvxnjmsvxmxiynf.supabase.co` |
+
+The ref `.env.local` targets **is** the preview project. The last unverified
+assumption on this card is resolved, and the endpoint matches the subdomain
+read from `SUPABASE_URL`.
+
+Recorded as **SCAN-E-010** in `EVIDENCE_LOG.md`, with the reviewer as Vlad
+rather than Claude Code — it is the owner's observation, not mine, and the log
+should say so.
 
 ### The command
 
