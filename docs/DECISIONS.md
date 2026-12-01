@@ -11415,3 +11415,82 @@ what it searches for.
 PR #60's public release stays held. This grants no authorisation to publish the
 promise anywhere — it builds the switch and leaves it off. Turning it on is the
 owner's decision and is one of the four things to stop for.
+
+---
+
+## D169 — the printed report had never been looked at, and lost the half a client films from
+
+**1 December 2026.** Two defects in the print path, both invisible from every
+test we had, both found by emulating print and looking at the page.
+
+### The filming notes printed collapsed
+
+`report-briefs.tsx` chose a native `<details>` over a JavaScript accordion and
+wrote the reason down:
+
+> A JavaScript accordion prints collapsed, which would put a brief on paper
+> with its shot list missing.
+
+The reasoning was right and the second half was never written. **A native
+`<details>` prints collapsed too.** So the printed brief lost the shot list,
+the creative direction, the restrictions and the evidence links — everything
+inside the disclosure, which is everything a person films from. What printed
+was the hook, the beats and a summary line reading "Filming notes, shot list
+and evidence" with nothing under it.
+
+The fix is two rules rather than one, because engines disagree about how a
+closed `<details>` hides its content — the same pair `.footer-group` already
+needs for the opposite reason. The summary stays as the section's heading and
+stops being a control: a disclosure triangle on paper is an instruction the
+reader cannot follow.
+
+### The PDF opened on screen markup
+
+`globals.css` has carried a complete `.report-cover` print treatment since
+D122 — ink bleed to the paper's edge, the serif display face, a meta grid, the
+AI note, `print-color-adjust: exact` so the one deliberate background survives
+— and **the $79 report used none of it.** D122 built that cover for
+`niche-report-panel.tsx`, and when the report got its own route nobody checked
+what it printed.
+
+`PrintCover` reuses those classes rather than adding a second set. The cover's
+look is decided and reviewed; a parallel implementation would be two covers
+drifting apart, which is the shape D121 and D131 both corrected elsewhere.
+
+A third thing came out of actually looking at it: the on-screen cover's
+metadata repeated immediately under the printed cover that had just stated it.
+`data-print-hide` on that one list. The heading and the lead stay, because page
+two needs an opening.
+
+### `AI_NOTE` moved rather than being copied
+
+It was private to `niche-report-panel.tsx`, which was right while that panel
+was the only thing anybody printed. Non-negotiable 4 requires AI work to be
+labelled, and a second copy of a disclosure is a second copy that can be edited
+alone — so it is one exported constant now, and both covers render the same
+sentence.
+
+### Why a stylesheet now has a test
+
+Because a regex over `globals.css` is the cheap guard that runs on every
+commit, and it names which rule went missing. It cannot prove a rule *wins* —
+only the browser can — so the pairing is deliberate: `print-styles.test.ts`
+makes a silent deletion loud, and `report-print.spec.ts` opens print media,
+asserts the cover appears only in print, and **produces an actual PDF**.
+
+`MINIMUM_PDF_BYTES` exists for one specific failure: `body * { visibility:
+hidden }` plus a missing `data-print-region` yields a perfectly valid,
+perfectly empty PDF. A size floor tells "it rendered" from "it hid everything".
+
+### No library, and that is still the decision
+
+`page.pdf()` drives the same stylesheet the button does, so the artefact is the
+document a client receives rather than an approximation. A PDF library would
+lay the document out a second time with a second engine and the two would drift
+the first time anybody changed one. **No new dependency.**
+
+### Evidence
+
+`docs/screens-built/report.pdf` — 215 kB, generated from a seeded preview
+report through the route — and `report-print--cover.png`. Both regenerate on
+every chromium e2e run.

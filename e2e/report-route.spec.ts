@@ -112,9 +112,22 @@ test('a stored report renders as a document, and says what it does not claim', a
     // workspace switcher, which is D131 working rather than a duplicate — the
     // sidebar prefers the brand name over the workspace label too. An unscoped
     // locator matches three elements and says nothing about the cover.
+    // `visible: true` is load-bearing rather than defensive. D169 added a
+    // print-only cover that carries the trading name too, so inside `#main`
+    // the name is in the DOM twice: once hidden for screen (`hidden
+    // print:block`) and once on the page. An unfiltered locator matches both
+    // and trips strict mode — which is the gate working, and is how the
+    // duplicate was found.
+    //
+    // Filtering to the visible one keeps the assertion saying what it always
+    // said: the client reads their trading name on the cover. `.first()` would
+    // have "fixed" it by asserting the *hidden* element, which is the version
+    // that passes and proves nothing.
     const document = page.locator('#main')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(report.niche)
-    await expect(document.getByText('Maya Torres Coaching')).toBeVisible()
+    await expect(
+      document.getByText('Maya Torres Coaching').filter({ visible: true }),
+    ).toBeVisible()
 
     // The research counts, with their definitions beside them.
     await expect(page.getByRole('heading', { name: 'The research behind this' })).toBeVisible()

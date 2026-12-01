@@ -6,7 +6,9 @@ import { ReportBriefs } from '@/components/report/report-briefs'
 import { WeekPlan } from '@/components/report/week-plan'
 import { PrintButton } from '@/components/studio/print-button'
 import { storyboardFromBeats } from '@/components/trends/trend-beats'
+import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
 import { FIT_MAX } from '@/lib/niche-scan/report'
+import { AI_NOTE } from '@/lib/report/print-notes'
 import type { ReportSnapshot } from '@/lib/report/snapshot'
 import {
   materialOmissions,
@@ -81,6 +83,11 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
       {/* Non-negotiable 7. The sample is labelled where it cannot be missed,
           including on paper, because this is the artefact somebody forwards. */}
       {snapshot.isSample ? <SampleDataLabel /> : null}
+
+      {/* Page one of the PDF, and nothing on screen. See `PrintCover`. */}
+      {view.cover.state === 'rendered' ? (
+        <PrintCover data={view.cover.data} isSample={snapshot.isSample} timeZone={timeZone} />
+      ) : null}
 
       {view.cover.state === 'rendered' ? (
         <Cover data={view.cover.data} isSample={snapshot.isSample} timeZone={timeZone} />
@@ -163,7 +170,15 @@ function Cover({
     <header className="space-y-3">
       <Eyebrow>Niche Scan</Eyebrow>
       <h1 className="m-0 font-serif text-display text-text">{data.niche}</h1>
-      <dl className="m-0 grid gap-x-8 gap-y-2 text-meta text-text-muted sm:grid-cols-2">
+      {/* Print-hidden, because `PrintCover` has already said all of it on page
+          one. Leaving it would repeat "Prepared for / Scanned / Report"
+          immediately beneath the cover that just stated them, which is what a
+          document looks like when nobody has read it on paper. The heading and
+          the lead stay: page two needs an opening. */}
+      <dl
+        className="m-0 grid gap-x-8 gap-y-2 text-meta text-text-muted sm:grid-cols-2"
+        data-print-hide
+      >
         {data.brandName === null ? null : (
           <CoverRow label="Prepared for">{data.brandName}</CoverRow>
         )}
@@ -185,6 +200,115 @@ function Cover({
         </p>
       )}
     </header>
+  )
+}
+
+/**
+ * Page one of the PDF, and nothing on screen.
+ *
+ * ============================================================================
+ * Why the printed report needs a front of its own
+ * ============================================================================
+ *
+ * D122 built exactly this for the Niche Scan panel and gave the argument: the
+ * report "is the artefact we hand to a prospect, and until now it began
+ * mid-sentence with a grid of format cards". The $79 report had the same
+ * problem and nobody had noticed, because its print path had never been looked
+ * at — `globals.css` carries a full `.report-cover` print treatment and **this
+ * document used none of it**, so the PDF opened on screen-styled markup.
+ *
+ * It reuses those classes rather than adding a second set. The cover's look is
+ * already decided and already reviewed; a parallel implementation would be two
+ * covers drifting apart, which is the shape D121 and D131 both corrected
+ * elsewhere.
+ *
+ * ============================================================================
+ * It renders the same data as the screen cover, and invents nothing
+ * ============================================================================
+ *
+ * The same `CoverData`, the same `formatReportDate` call, and the same rule
+ * about absence: a row with no value is **left out** rather than filled with
+ * "Not stated". A cover is the formal face of the document, and a blank where
+ * a fact belongs reads as a template somebody forgot to finish.
+ *
+ * `hidden print:block` is the whole mechanism — no second route, no PDF
+ * library, no second layout engine. The browser's typesetter agrees with the
+ * screen by construction, which is why this file chose print over a renderer
+ * in the first place.
+ */
+function PrintCover({
+  data,
+  isSample,
+  timeZone,
+}: {
+  readonly data: CoverData
+  readonly isSample: boolean
+  readonly timeZone: string | null
+}) {
+  const scanned = data.scannedAt === null ? null : formatReportDate(data.scannedAt, timeZone)
+
+  return (
+    <div className="report-cover hidden print:block">
+      {/* `text-on-ink-900` on the word, not only on the mark: `LogoWordmark`
+          defaults the word to near-black, which is invisible on ink. The same
+          correction `niche-report-panel.tsx` records. */}
+      <LogoWordmark className="text-on-ink-900" markClassName="text-gold-bright" size={28} />
+
+      <p className="report-cover-eyebrow">Niche Scan</p>
+
+      <h2 className="report-cover-title">What is working in {data.niche}</h2>
+
+      <dl className="report-cover-meta">
+        {data.brandName === null ? null : (
+          <div>
+            <dt>Prepared for</dt>
+            <dd>{data.brandName}</dd>
+          </div>
+        )}
+        {data.serviceArea === null ? null : (
+          <div>
+            <dt>Where they work</dt>
+            <dd>{data.serviceArea}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Niche</dt>
+          <dd>{data.niche}</dd>
+        </div>
+        {scanned === null ? null : (
+          <div>
+            <dt>Scanned</dt>
+            <dd>{scanned}</dd>
+          </div>
+        )}
+        {data.platforms.length === 0 ? null : (
+          <div>
+            <dt>Observed on</dt>
+            <dd>{data.platforms.join(' · ')}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Prepared by</dt>
+          <dd>Mirrorline</dd>
+        </div>
+        {/* The report id on the cover, because this is the artefact that gets
+            forwarded and a support question about it starts with "which one". */}
+        <div>
+          <dt>Report</dt>
+          <dd>{data.reportId}</dd>
+        </div>
+      </dl>
+
+      {/* Non-negotiable 7, on the face of the document rather than inside it. A
+          sample that is going to be handed to somebody must say so where a
+          reader meets it first. */}
+      {isSample ? <p className="report-cover-sample">{SAMPLE_REPORT_LABEL}</p> : null}
+
+      <p className="report-cover-note">
+        {isSample ? `${SAMPLE_REPORT_NOTE} ` : ''}
+        {AI_NOTE}
+      </p>
+    </div>
   )
 }
 
