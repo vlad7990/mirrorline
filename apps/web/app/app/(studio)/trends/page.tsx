@@ -1,6 +1,7 @@
 import { AlertBar, EmptyState, PageHeader } from '@mirrorline/ui'
 import { Info } from 'lucide-react'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 
 import { runNicheScanAction, saveClientProfileAction } from '@/app/app/(studio)/trends/actions'
 import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
@@ -178,7 +179,41 @@ export default async function TrendsPage() {
           tone="warning"
         />
       ) : (
-        <NicheReportPanel
+        <>
+          {/*
+            The way to the report document (D166).
+
+            The route existed before this link did, which made it a page only
+            somebody who knew the URL could reach — a feature with no way to
+            use it. Shown only for a real report: the sample has no stored id,
+            and a link that 404s from the sample is worse than no link.
+          */}
+          {reportResult.report === null ? null : (
+            <p className="m-0">
+              <Link
+                className="text-body font-medium text-accent"
+                href={`/app/report/${reportResult.report.id}`}
+                /*
+                 * **`prefetch={false}` is load-bearing, not a micro-
+                 * optimisation.** The report route is `force-dynamic`, and
+                 * rendering it runs the brand check — a model call per brief.
+                 * A prefetching link fires when it enters the viewport, with
+                 * nobody having clicked anything, so the default would let
+                 * *scrolling this page* spend money on a report the client
+                 * never opened.
+                 *
+                 * How much of a dynamic route Next prefetches varies by
+                 * version, which is the argument for being explicit rather
+                 * than for reasoning about it: being wrong here costs a bill,
+                 * and being right costs one navigation that is not pre-warmed.
+                 */
+                prefetch={false}
+              >
+                Open the full report →
+              </Link>
+            </p>
+          )}
+          <NicheReportPanel
           /*
            * The cover names the client (D122). Read here rather than in the
            * panel: the page already holds the workspace, and a component that
@@ -209,8 +244,9 @@ export default async function TrendsPage() {
            * short count with no explanation is the bug, and "we could not read
            * the decisions" is a different sentence from "there were none".
            */
-          withheld={drafts === null ? null : withheldFrom(drafts)}
-        />
+            withheld={drafts === null ? null : withheldFrom(drafts)}
+          />
+        </>
       )}
 
       {/*

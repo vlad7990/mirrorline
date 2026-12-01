@@ -415,3 +415,36 @@ export function omittedComponents(view: ReportView): readonly OmittedComponent[]
     (component): component is OmittedComponent => component.state === 'omitted',
   )
 }
+
+/**
+ * Omissions a reader needs told about, as opposed to all of them.
+ *
+ * ## The distinction, and why it is a function rather than a judgement call
+ *
+ * Every omission is recorded internally — that is what the typed reasons are
+ * for. But a client-facing report listing all of them would be a page of
+ * diagnostics about our own roadmap, and one listing none of them would be
+ * quietly thinner than the sample it was sold from. Neither is honest.
+ *
+ * The line is **whether the absence changes how the rest of the page should be
+ * read**:
+ *
+ * - `account-aggregates-absent` — a reader who expected "who is winning" needs
+ *   to know we looked at posts rather than ranking accounts. Material.
+ * - `client-baseline-unavailable` — "you versus the top of your niche" is
+ *   absent because we do not hold your numbers. Material, and actionable.
+ * - `not-measured` — we do not compute it. Material: the alternative is a
+ *   reader assuming we did and found nothing.
+ * - `nothing-found` — this scan found nothing solid. **Material**, and the
+ *   most important of the four: a thin section with no explanation reads as a
+ *   statement about the client's niche.
+ * - `commercially-held` — not published yet. **Not material.** It is a fact
+ *   about our price list rather than about this research, and a client reading
+ *   their own report has no use for it.
+ *
+ * A function rather than a per-surface decision, so the screen and the PDF
+ * cannot disagree about what the client was told.
+ */
+export function materialOmissions(view: ReportView): readonly OmittedComponent[] {
+  return omittedComponents(view).filter((component) => component.reason !== 'commercially-held')
+}
