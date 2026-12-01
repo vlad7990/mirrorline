@@ -11588,11 +11588,148 @@ Two consequences worth stating rather than burying:
 - But **the add-on may not have been strictly necessary**, if whatever route
   production uses could have been made to work for preview. Preview and
   production now reach their databases by *different* routes, which is less
-  alike than before, not more. Whether to keep the $4/month is Vlad's call with
-  that correction in hand.
+  alike than before, not more.
+
+**Vlad's ruling, 1 December: keep the add-on on preview for now**, and record
+that **production's actual connection mechanism is NOT conclusively
+established.** The pooler is the obvious candidate and nothing here proves it.
+What is established is narrow, and worth keeping separate from the guess:
+
+| Established | Not established |
+|---|---|
+| `db.uvwedufzjldfahlqtisk.supabase.co` has an AAAA record and **no A record** | *how* production connects from an IPv4-only runner |
+| *Production schema check* connects for real — full table, names `mirrorline-production` | whether that route would have worked for preview |
+| It is not passing vacuously — `PRODUCTION_MIGRATIONS_ENABLED` is `true`, and `migration-drift.mjs` exits 1 on empty stdin (verified) | whether the $4/month is permanently needed |
+
+**Production connectivity and credentials are not to be modified** to find out.
+Establishing the mechanism is a read-only investigation for later, not a
+licence to experiment against production.
 
 ### Evidence
 
 Run **46675772699**, job **143061841850**, head
 `cd4cbe1797550937ef5fa4cb983dbc6ca69b86c1`. Full write-up in
 `docs/evidence/preview/PR79_PREVIEW_SCHEMA.md`.
+
+**Superseded in part by D171:** the repair D170 proposed is **not** being run.
+Vlad's ruling, 1 December, is that a version must not be marked reverted while
+its objects remain applied without a reviewed reconciliation procedure. The
+resolution is to integrate PR #44 instead. D170's diagnosis stands; its remedy
+does not.
+
+## D171 — a worktree is not a database, and the fix is to merge PR #44 rather than edit preview's ledger
+
+**1 December 2026.** Vlad's ruling after D170's diagnosis, plus the governance
+assessment he asked for.
+
+### The structural problem, stated once
+
+**Separate Git worktrees do not provide separate database schemas.** Seven
+worktrees share one preview project. `preview-schema` runs
+`supabase db push --remote --yes` on every pull request, into that one
+database, and the applied migration **outlives the job, the branch and the
+pull request**. `db push` then refuses for everybody else, because the remote
+ledger holds a version their tree lacks.
+
+So **any migration-bearing pull request silently takes a lock on every other
+migration-bearing pull request** from the moment its CI first runs until it
+merges. PR #44 took that lock on 25 November. PR #79 hit it on 1 December and
+the symptom arrived as a red check on #79 — the wrong pull request entirely.
+
+D111 said a branch switch isolates only what git tracks. This is the same
+sentence one level up: the preview database survives a branch, not just a
+checkout.
+
+### Why the ledger is not being edited
+
+D170 proposed `supabase migration repair --status reverted 20261125183653`.
+**Vlad has ruled that out for now**, and the reasoning is better than the
+original proposal: marking a version reverted while `video_assets`,
+`transcripts`, `renders`, their indexes, policies and
+`approve_render(...)` **remain applied** leaves the ledger disagreeing with the
+database in the opposite direction. That is not a repair, it is a second drift
+with a tidier log. Reconciliation of objects and ledger needs an explicit
+reviewed procedure, and none exists.
+
+Therefore: **no ledger edit, no dropped objects, no preview reset, no relaxed
+drift validation, and no automated migration-history repair.** The VIDEO
+tables, functions, indexes, policies and data are preserved exactly as they
+are.
+
+### The resolution, and why it needs no repair at all
+
+Integrate **PR #44**. The arithmetic is exact, and it is the whole reason this
+works:
+
+| | |
+|---|---|
+| Migrations on `main` | newest is `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the entire repository | **exactly two** — #44 (`20261125183653`) and #79 (`20261201150000`) |
+
+When #44 merges, `main` gains `20261125183653` and **`main`'s tree then equals
+preview's ledger exactly.** #79, updated from `main`, holds everything preview
+holds plus one new migration to push — which is precisely the state
+`db push` requires. **#79 unblocks with no repair, no flag and no exception.**
+No third migration exists anywhere to re-block it.
+
+### What integrating #44 actually costs
+
+Computed with `git merge-tree` against `origin/main`, touching no worktree:
+
+- **Three conflicting files, one of them code.** `docs/DECISIONS.md` and
+  `docs/PROGRESS.md` are append-at-the-end conflicts. The real one is
+  `services/worker/src/index.ts`.
+- **That conflict is orthogonal, not contradictory.** `main` added D135's
+  graceful draining (`./draining`, the `inFlight` record, signal handling);
+  #44 replaced the literal `CLAIMED_KINDS` with a `WORKER_KINDS`-driven
+  `claimedKinds()`, added `render-cuts` and `runRenderJob`. Both sides edited
+  the import block and the region around `runOnce`. The resolution is the union
+  of the two, not a choice between them.
+- **No decision-number collision.** #44 uses **D150 and D151**, inside VIDEO's
+  allocated D150–D159, and no `D15x` exists on `main`.
+- **The migration file itself does not conflict** and is #44's only new one.
+- 11 commits ahead, **93 behind**; all checks green but stale since 25 November.
+
+This is a conflict resolution and a re-run of the gates. It is **not**
+substantial additional development, so the smaller alternatives — a separately
+reviewed foundational migration PR, or isolated preview validation — are not
+needed and are not proposed. **#44 is not to be merged merely to unblock
+SCAN**: it merges on its own acceptance, through its own gates, under the
+existing migration governance, with Vlad's `migrate-production` label as the
+only merge route. SCAN does not modify VIDEO-owned implementation.
+
+### Governance — the three options assessed, and the smallest reliable one
+
+| Option | Does it fix it? | Cost |
+|---|---|---|
+| **Serialized shared-preview migration queue** (CI concurrency group) | **No.** The problem is not interleaving — it is that an *unmerged* migration persists after the job ends. Serialising two PRs still leaves the first blocking the second | low |
+| **Dependency-aware migration integration** (merge queue, ordering) | **Partly.** Shortens the window by merging migration PRs promptly and in order, but the window still exists | medium |
+| **Isolated temporary database per migration PR** (Supabase branching) | **Yes, properly.** Removes the shared ledger entirely | **new infrastructure and recurring cost — excluded by Vlad** |
+
+**Recommended, and the smallest thing that reliably prevents a repeat:**
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, the log should say which branch and pull request owns it. Finding
+   that `20261125183653` belonged to PR #44 took a sweep of every remote branch
+   by hand; it is a `git ls-tree` across `git branch -r` and turns a
+   forty-minute investigation into one line. Purely additive, weakens nothing,
+   changes no connection or credential.
+2. **One migration-bearing pull request open at a time**, recorded in
+   `CLAUDE.md` beside the decision-range rule, which already exists precisely
+   because parallel sessions cannot see each other's branches. The repository
+   has had exactly two migration PRs ever, so this costs nothing in practice
+   and removes the lock by construction.
+
+Both use mechanisms already in the repository. **Neither is implemented here**
+— §4 asked for a recommendation, and the CI architecture is not being
+redesigned autonomously. Isolated per-PR databases remain the right long-term
+answer whenever the migration rate makes rule 2 uncomfortable.
+
+### Evidence
+
+`git merge-tree --write-tree --name-only origin/main origin/feat/video-v5-slice-1`
+→ three conflicts. Migration inventory across all seven open pull requests →
+only #44 and #79 carry one. Preview probed by status code only:
+`video_assets`/`transcripts`/`renders` **200**,
+`brand_validations`/`brand_reviews` **404**.
