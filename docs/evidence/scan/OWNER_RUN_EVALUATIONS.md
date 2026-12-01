@@ -95,12 +95,107 @@ that is why.
 
 ---
 
-## EV-1 · The #42 release eval — **the one blocking merge**
+## EV-1 · The #42 release eval — ✅ **RUN AND PASSED, 30 November 2026**
 
 PR #42 carries D132–D138: the two-leg rebuild, the fact-check fix, the stall
 watchdog, partial-JSON recovery and derived sources. D134 requires an eval
-before any scan change merges, and **it has not been run.** This is the first
-engineering task in SCAN's queue.
+before any scan change merges.
+
+**The owner ran it on 30 November 2026 and it passed 3 of 3.** The result is
+recorded below in full. The execution card is kept rather than rewritten,
+because it is what makes the result attributable to a specific commit.
+
+### ✅ Result — owner-executed, live preview
+
+Run by Vlad in a separate Mac Terminal, not by Claude Code. **This is live
+preview evidence**: real Anthropic calls, real web searches, real rows written
+to the preview Supabase project. It is not a fixture and not production.
+
+| | |
+|---|---|
+| Command | `pnpm eval:scan:dog` |
+| Worktree | `/Users/vladb/Developer/mirrorline/mirrorline` |
+| Branch / commit evaluated | `feat/scan-two-legs` @ **`6577237`** — identical to the execution card below |
+| Database | preview Supabase **`qypakxvxnjmsvxmxiynf`**, owner-verified in the dashboard |
+| Date | 30 November 2026 |
+
+```
+[scan-eval] 3/3 succeeded (100%) · 569s total · $1.74 total
+PASS dog-trainers#1  171s  16 searches  $0.571  formats=4  videos=3  withheld=0
+PASS dog-trainers#2  208s  18 searches  $0.520  formats=4  videos=3  withheld=0
+PASS dog-trainers#3  190s  27 searches  $0.646  formats=4  videos=3  withheld=0
+
+Test Files  1 passed (1)
+Tests  4 passed (4)
+Duration  571.85s
+```
+
+All three outcomes returned `status: complete` and `isSample: false`. Report
+ids: `02c219d4-c140-4269-bc13-626aa5716834`,
+`235b215c-2cea-4b55-a37b-3ce51af40d42`,
+`01c8ff19-f9dd-4575-8fc0-55134457d43a`. **The ids do not establish that those
+rows still exist** — the harness cleans up after itself, so treat them as run
+identifiers rather than as fetchable reports.
+
+Per-run detail, as reported:
+
+| Run | Research | Write | Write attempts | Formats | Videos kept | Sources | Placeholders |
+|---|---|---|---|---|---|---|---|
+| 1 | 108s | 42s | **2** — first rejected for placeholder text, second accepted on the existing research notes | 4 | 3 | 12 | 0 |
+| 2 | 133s | 53s | 1 | 4 | 3 | 12 | 0 |
+| 3 | 150s | 24s | 1 | 4 | 3 | 9 | 0 |
+
+Totals: **61 searches, 9 retained video ideas, ~$0.58 average per scan.** Trend
+Scout and Remake Producer reported success in all three runs.
+
+A non-blocking Vite configuration compatibility warning was present
+(`configLoader: 'native'` vs ESM syntax in `vitest.config.ts`). It is recorded
+as technical debt and was deliberately not fixed here — an unrelated config
+change inside a release eval is how an eval stops measuring what it claims to.
+
+### Every acceptance criterion, checked against that output
+
+| Criterion (as written below, before the run) | Required | Observed | |
+|---|---|---|---|
+| Success rate on the dog case | 3 of 3 | **3 of 3 (100%)** | ✅ |
+| Report accepted, not `placeholder-text` / `nothing-substantive` | all 3 | all 3 accepted, 0 placeholders in accepted output | ✅ |
+| Search ceiling | ≤ 32 per run | 16, 18, 27 | ✅ |
+| Lease | ≤ 1200s per run | 171s, 208s, 190s | ✅ |
+| Fact check does not refuse the client's own facts (the D138 failure) | `withheld=0` | `withheld=0` ×3 | ✅ |
+| Spend | ≤ $8 approved hard cap | **$1.74** total | ✅ |
+| Per case: time, searches, cost | recorded | recorded above | ✅ |
+
+**One honest note, not a failure.** Run 1 needed two write attempts: the first
+was rejected by our own placeholder guard and the second was accepted. That is
+the retry path working as designed — the guard caught a bad draft and the run
+recovered without a fresh research leg — and the accepted output contained zero
+placeholders. It is reported because "3/3 passed" alone would hide that one of
+the three leaned on a retry to get there.
+
+**Is a separate full `pnpm eval:scan` still required before #42 merges? No.**
+D134's own wording makes `eval:scan:dog` — the reviewed profile three times —
+"the bar for a change to the legs themselves", and #42 changes the legs. The
+acceptance criteria written below, fixed before the run, ask for 3 of 3 on the
+dog case and nothing else. The broader five-case `pnpm eval:scan` is named
+further down as "for the broader picture", never as a merge gate. It stays
+available and it is still the right instrument for a change whose blast radius
+is wider than the legs; it is not an outstanding #42 requirement.
+
+### What the merge did to the evaluated commit
+
+`6577237` was 41 commits behind `main`, so integrating #42 required merging
+`main` in, which moves the head away from the commit that was evaluated. That
+is worth checking rather than waving through, so it was checked:
+
+`main`'s changes inside D134's seven gated paths since the merge base
+(`e24580d`) are **purely additive** — six new files, 2408 insertions, **zero
+deletions and zero modifications**: `eval-fixtures.ts`, `eval-scoring.ts`,
+`brief-contract.ts` and their tests. **None of `research.ts`, `write-leg.ts`,
+`notes.ts`, `scan.ts`, `report.ts`, `first-videos.ts` or `fact-check.ts` was
+touched on `main`.** The behaviour EV-1 measured is byte-identical after the
+merge, so the evidence still describes the code that merged. The only merge
+conflict was in `CLAUDE.md`, where both sides stated D134 and `main`'s side was
+the superset.
 
 ### Execution card — every line verified 30 November 2026, 21:13 EST
 
