@@ -12076,3 +12076,133 @@ deliberately **not** being added to #44 — the directive asks for it in a
 separate packet, #44 is the critical path for SCAN's #79, and a contract GEN
 consumes should not arrive inside an integration merge. Recorded here so the
 next session does not go looking for a file that was never written.
+
+---
+
+## D172 — configuring the preview secrets turned an advisory gate into a blocking one, so the stuck migration now freezes every pull request, not just the ones carrying a migration
+
+**1 December 2026, evening.** D170 diagnosed the shared-preview ledger and
+D171 ruled that the resolution is to integrate PR #44 rather than edit
+preview's history. Both described the blast radius as *migration-bearing pull
+requests*. **That was measured before the preview secrets existed, and it is
+now wrong in a way that matters: the freeze covers every pull request that
+changes code.** Recorded as its own decision rather than an edit to D170,
+because the mechanism is different and the scope is the thing people act on.
+
+### How a gate that was green became a gate that is red, with nothing in between
+
+`preview-schema` in `ci.yml` decides whether to do anything from
+`changes.outputs.code`:
+
+```yaml
+RUN: ${{ needs.changes.outputs.code != 'false' }}
+HAS_MIGRATION_CHANGE: ${{ needs.changes.outputs.migrations }}
+```
+
+So it wakes for **any** code change and sleeps only for a documentation-only
+diff. `HAS_MIGRATION_CHANGE` is not what gates the work; it is consulted once,
+inside the guard, and only on the unconfigured path:
+
+```bash
+if [ -z "$PREVIEW_REF" ] || [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+  echo "configured=false" >> "$GITHUB_OUTPUT"
+  if [ "$HAS_MIGRATION_CHANGE" = "true" ]; then exit 1; fi   # a migration cannot pass unchecked
+  echo "::warning::Preview migration secrets are not set, so preview's schema was not checked."
+  exit 0                                                      # code-only is waved through
+fi
+```
+
+That branch is a reasonable design — refuse a migration you cannot verify,
+warn about everything else. **Its effect, though, was that from 25 November to
+1 December a code-only pull request passed `preview-schema` without the job
+ever contacting preview.** PR #70's own green `preview-schema` on `554bab3`,
+18 seconds, is one of those: a pass that proved nothing.
+
+Adding `SUPABASE_PREVIEW_PROJECT_REF`, `SUPABASE_PREVIEW_ACCESS_TOKEN` and
+`SUPABASE_PREVIEW_DB_PASSWORD` on 1 December — done for #79, and correct to do
+— took the `configured=false` branch away. Every code-changing pull request now
+reaches `supabase db push --remote --dry-run`, which fails against the ledger
+D170 describes:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653` is PR #44's `video_pipeline.sql`. And the second half of the
+blast radius is one line further down the workflow:
+
+```yaml
+e2e:
+  needs: [changes, preview-schema]
+```
+
+`e2e` does not run when `preview-schema` fails — it reports **skipping** — and
+`e2e` is one of the three checks the `main` ruleset requires, with `verify` and
+`pipeline`. A skipped required check is not a satisfied one.
+
+### Measured the same evening, across workstreams
+
+| PR | Owner | Carries a migration? | `verify` | `pipeline` | `preview-schema` | `e2e` | Can merge? |
+|---|---|---|---|---|---|---|---|
+| **#70** | SCAN | **no** | ✅ | ✅ | ❌ | **skipping** | **no** |
+| **#47** | GEN | **no** | ✅ | ✅ | ❌ | **skipping** | **no** |
+| **#79** | SCAN | yes | — | — | ❌ | — | no, as before |
+| #44 | VIDEO | yes | ✅ stale | ✅ stale | not run | ✅ stale | no — `DIRTY` |
+
+**Two of the three blocked pull requests carry no migration at all.** #70 is
+six documentation and two source files; #47 is a dev screen. Neither can reach
+`main`, and neither did anything wrong.
+
+Documentation-only pull requests still merge, because `code` is `false` and
+both jobs short-circuit — which is how #83, #84 and #85 landed today, and how
+this decision reaches `main`.
+
+### What follows, and what explicitly does not
+
+**The root cause has not changed, and neither has the remedy.** One unmerged
+pull request's migration sits in a shared mutable ledger. D171's answer — merge
+#44 properly — remains the answer, and it now unblocks three pull requests
+rather than one.
+
+Two alternatives exist and **neither is taken here**:
+
+1. **Gate the dry run on `HAS_MIGRATION_CHANGE` instead of `code`**, so a pull
+   request that touches no migration is not asked to prove preview's schema.
+   This is arguably the workflow's own stated intent, and it is also a
+   **reduction in coverage** — `e2e` runs against preview, so keeping preview
+   in step with every code change is part of why the job runs at all. It is a
+   relaxation of a drift check, which this session is explicitly forbidden to
+   make, so it is written down and left to Vlad.
+2. **Remove the three preview secrets again**, restoring the warn-only path.
+   That unblocks #70 and #47 and re-blocks #79 harder, trades a real check for
+   a cosmetic one, and is a credential change. Also Vlad's alone.
+
+**What was not done, and will not be:** no `migration repair`, no ledger edit,
+no `--status reverted`, no dropped objects, no preview reset, no automatic
+history repair, and **no edit to `ci.yml`**. The gate is behaving exactly as
+written; what changed is that it is finally switched on.
+
+### The lesson worth keeping past this week
+
+**A gate that cannot run is indistinguishable from a gate that passes**, and
+`preview-schema` reported the same green tick for both for six days. The
+warn-and-continue branch was written for a repository that had not configured
+its secrets yet, which is a sensible thing to accommodate once and a dangerous
+thing to leave in place, because the day the secrets arrive, every previously
+green result silently stops meaning what it meant. The 18-second pass on
+`554bab3` is the artefact: it is cited in PR #70's own evaluation card as
+evidence the branch was clean against preview, and it was never evidence of
+anything.
+
+### Evidence
+
+`gh pr checks 70` after the 1 December reconciliation → `preview-schema` fail
+33s/18s, `e2e` skipping, `verify` and `pipeline` pass. The same shape on
+`gh pr checks 47`. Failure log, run `46783662240`: `HAS_MIGRATION_CHANGE:
+false`, `Target: project mirrorline-preview · production`, then `Remote
+migration versions not found in local migrations directory` naming
+`20261125183653`. `ci.yml:272–374` for the guard and `ci.yml:375–379` for
+`e2e`'s `needs`. Ruleset read from the API: `main` requires `verify`,
+`pipeline`, `e2e`. D172 verified unused in all seven worktrees before it was
+taken.
