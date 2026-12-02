@@ -133,8 +133,21 @@ COPY services/pipeline/pyproject.toml services/pipeline/uv.lock services/pipelin
 # installed: it wants torch 2.8, torchvision, transformers and pyannote-audio,
 # whose models are gated behind accepted Hugging Face conditions, for word
 # timings faster-whisper already provides. See the plan's §2.1.
+#
+# **`--locked` is not tidiness, it is the fix for a bug this line shipped.**
+# Without it `uv sync` re-resolves at build time and takes the newest thing
+# each constraint allows, so the image could differ from every environment it
+# was tested in — and did: `faster-whisper` asks only for `av>=11`, PyAV 19
+# removed the `metadata_errors` keyword its `decode_audio` passes to
+# `av.open`, and the result is `TypeError` on the first transcription. The
+# `av<19` bound in `pyproject.toml` closes the hole and `--locked` is what
+# makes the image take the same answer the lockfile and CI took.
+#
+# It also fails the build loudly if `uv.lock` and `pyproject.toml` have
+# drifted, instead of quietly resolving something nobody reviewed. Verified
+# with `uv lock --check` and a locked sync: av 18.1.0, faster-whisper 1.2.1.
 RUN cd services/pipeline \
-  && uv sync --no-editable --extra transcribe
+  && uv sync --locked --no-editable --extra transcribe
 
 # ------------------------------------------------------------------------------
 # The Whisper weights, baked in

@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { DEMO_STATE_PARAM, parseDemoState } from '@/components/upload/upload-data'
 import { UploadScreen } from '@/components/upload/upload-screen'
 import { VideoPanel } from '@/components/video/video-panel'
+import { isVideoEnabled } from '@/lib/video/feature-flag'
 
 import { approveRenderAction, createFootageUploadAction, startRenderAction } from './video-actions'
 
@@ -38,11 +39,23 @@ export default async function UploadPage({ searchParams }: UploadPageProps) {
 
   return (
     <div className="flex flex-col gap-10">
-      <VideoPanel
-        createUpload={createFootageUploadAction}
-        startRender={startRenderAction}
-        approve={approveRenderAction}
-      />
+      {/*
+       * `VIDEO_ENABLED` gates the real panel (D154). This is the **second**
+       * line and never the only one: the three actions refuse on their own,
+       * because a server action is a public endpoint whether or not anything
+       * renders a button for it. Hiding this stops us offering a client
+       * something we would then refuse; it is not what makes the refusal true.
+       *
+       * The sample screen below is untouched by the flag — it is mock data
+       * with no upload, no job and no storage behind it.
+       */}
+      {isVideoEnabled() && (
+        <VideoPanel
+          createUpload={createFootageUploadAction}
+          startRender={startRenderAction}
+          approve={approveRenderAction}
+        />
+      )}
       <UploadScreen state={parseDemoState(params[DEMO_STATE_PARAM])} />
     </div>
   )

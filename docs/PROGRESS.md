@@ -96,9 +96,16 @@ this is what it would have verified, in a container, at the worst moment.
 `av<19` is pinned in the `transcribe` extra, which is the only place that binds
 both paths. PyAV is BSD-3-Clause; the licence surface is unchanged.
 
-### The release finding — merging #44 activates a dead end for every client
+### The release finding — merging #44 activates a dead end for every client · **FIXED, D154**
 
-Found during the production-impact pass, and it changes the recommendation.
+> **Resolved 1 December by `VIDEO_ENABLED`**, which Vlad approved into #44
+> rather than into a follow-up. The dead end described below is what the flag
+> prevents; it is kept here because it is the reason the flag exists and the
+> thing to re-read before anyone switches it on. Enforcement is in the three
+> server actions, not the hidden panel — `/app/upload` is `ƒ` (dynamic), so the
+> flag is read per request rather than baked at build.
+
+Found during the production-impact pass, and it changed the recommendation.
 
 `VideoPanel` is rendered **unconditionally** on `/app/upload`
 (`apps/web/app/app/(studio)/upload/page.tsx`) — there is no feature flag. So
@@ -120,14 +127,21 @@ One upload permanently disables the feature for that workspace, while telling
 them work is in progress. **The database, the RLS and the migration are all
 sound — this is purely that the UI ships ahead of the worker.**
 
-Either of two things clears it, and both are Vlad's:
+Vlad chose the second of the two options — gate it — so #44 now carries:
 
-- **Create the `video-worker` Railway service first** (settings in
-  `V5_VIDEO_PIPELINE_PLAN.md §3.3`), so the feature works on arrival; or
-- **gate `VideoPanel`** behind an env flag, so the merge is schema-and-code
-  only and the panel appears when the worker does.
+| | |
+|---|---|
+| `VIDEO_ENABLED` | `apps/web/lib/video/feature-flag.ts`. **Closed by default**: absent, empty, `false`, `0`, invalid — all off. Only `1`/`true`/`yes`/`on` enable |
+| Enforced in | all three server actions, **before** the session in the upload case, so no storage token is minted and no `render-cuts` row is inserted |
+| Not enforced by | hiding the panel. That is done too, but a server action is a public endpoint whether or not a button exists |
+| No client override | no `NEXT_PUBLIC_` prefix, so the value is never in the browser bundle |
+| Tests | **57**, asserting the downstream modules are *never reached* rather than that a refusal came back |
+| Unaffected | the sample `UploadScreen`, the niche scan, every other upload |
 
-The second is the smaller change and the one a revert can undo.
+**The artifact evidence** from the 1 December rehearsal is preserved at
+`test-artifacts/v5-rehearsal-20261201/` (gitignored — multi-megabyte MP4s do
+not belong in git). `short.mp4` sha256 `a370a075…`, `source.mp4` sha256
+`8e6972e4…`.
 
 ### Still open, in priority order
 

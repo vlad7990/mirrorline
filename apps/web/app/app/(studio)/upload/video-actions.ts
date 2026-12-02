@@ -33,6 +33,7 @@ import {
 } from '@/lib/drafts/approve-reply'
 import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server-client'
 import { createFootageUpload, type CreateUploadOutcome } from '@/lib/video/create-upload'
+import { isVideoEnabled, VIDEO_DISABLED_MESSAGE } from '@/lib/video/feature-flag'
 import { startRender, type StartRenderOutcome } from '@/lib/video/start-render'
 import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 
@@ -55,6 +56,10 @@ interface UploadRequestShape {
  * that "a function body limit is not an upload strategy".
  */
 export async function createFootageUploadAction(input: unknown): Promise<CreateUploadOutcome> {
+  // Before the session, and before the workspace. A disabled feature should
+  // not mint a storage token, and should not need a signed-in user to say so.
+  if (!isVideoEnabled()) return { status: 'refused', message: VIDEO_DISABLED_MESSAGE }
+
   const workspace = await getOwnedWorkspace()
   if (workspace === null) return { status: 'failed', message: NO_WORKSPACE }
 
@@ -84,6 +89,12 @@ export async function startRenderAction(
   assetId: unknown,
   draftId: unknown,
 ): Promise<StartRenderOutcome> {
+  // The one that matters most: this is the call that inserts the `render-cuts`
+  // row. With no worker to claim it, a job created here is the dead end in
+  // `feature-flag.ts` — and `jobs_one_pending_per_kind` makes the first one
+  // permanent for that workspace.
+  if (!isVideoEnabled()) return { status: 'refused', message: VIDEO_DISABLED_MESSAGE }
+
   const workspace = await getOwnedWorkspace()
   if (workspace === null) return { status: 'failed', message: NO_WORKSPACE }
 
@@ -117,6 +128,13 @@ export async function startRenderAction(
  * purpose, and two parsers for one shape is how the two drift.
  */
 export async function approveRenderAction(renderId: unknown): Promise<ApproveDraftResult> {
+  // Gated too, though it creates neither a job nor storage. Approval is the
+  // step that marks a video fit to go out, and a feature that is switched off
+  // should not be able to bless an artifact on the way past. Nothing is
+  // stranded by this: with the flag off from the start, production holds no
+  // render to approve.
+  if (!isVideoEnabled()) return { status: 'error', message: VIDEO_DISABLED_MESSAGE }
+
   if (typeof renderId !== 'string' || renderId === '') {
     return { status: 'error', message: DRAFT_NOT_FOUND_MESSAGE }
   }

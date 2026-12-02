@@ -10893,6 +10893,19 @@ the schema rather than by a component somebody remembers to update.
 
 ## D151 — preview is migrated by a dispatch, and it has no ref box to mistype
 
+> **Superseded 1 December 2026 by D154 §2, and the workflow is deleted.**
+> PLATFORM's assessment found what this decision missed: removing the `ref`
+> *input* did not remove the ref. The checkout takes `github.ref`, so whichever
+> branch the dispatch is launched from is the branch applied to the **shared**
+> preview ledger, and nothing restricts which branch that may be. The
+> production-ref comparison below guards the *target* and never the *source*,
+> which is the half I did not think about. `ci.yml`'s `preview-schema` job —
+> which did not exist when this was written — now does the same job per pull
+> request, with the branch implied by the PR rather than chosen at dispatch
+> time. Vlad approved the removal. The reasoning below is kept because the
+> `--ref`-versus-`-f ref=` trap it documents is still true of
+> `migrate-production.yml`.
+
 **25 November 2026.** `.github/workflows/migrate-preview.yml`: dispatch-only,
 applies `supabase/migrations/` to the **preview** project, and the branch it is
 dispatched on is the branch it applies.
@@ -12284,3 +12297,96 @@ migration versions not found in local migrations directory` naming
 `e2e`'s `needs`. Ruleset read from the API: `main` requires `verify`,
 `pipeline`, `e2e`. D172 verified unused in all seven worktrees before it was
 taken.
+
+---
+
+## D154 — slice 1 integrates switched off, and three release-safety corrections land with it
+
+**1 December 2026.** VIDEO range D150–D159; D152 is reserved by #46 and D153
+is the reconciliation, so this is D154. Four changes inside #44, all approved
+by Vlad, all narrow. The separation they encode is the point: **integrating
+slice 1 and activating it are two decisions, and only the first is being
+taken.**
+
+### 1. `VIDEO_ENABLED`, enforced in the actions rather than the interface
+
+The release blocker was not a bug in slice 1. The schema, the RLS, the
+migration and the render path are all sound. The problem was *sequencing*: the
+merge is also the production deploy, `VideoPanel` rendered unconditionally on
+`/app/upload`, and no production render worker exists. A client would have
+uploaded, consumed storage, queued a `render-cuts` job nothing could claim,
+read "Making your video…" indefinitely, and then been refused every retry by
+`jobs_one_pending_per_kind`. **One upload would have disabled the feature
+permanently for that workspace while claiming to be working.**
+
+`apps/web/lib/video/feature-flag.ts` is the switch, and three properties
+matter more than the code:
+
+- **It defaults closed.** Absent, empty, `false`, `0`, `maybe`, a typo — all
+  disabled. Only `1`, `true`, `yes`, `on` enable it. A flag that defaults open
+  fails open the first time a deployment forgets it, and for this feature
+  failing open *is* the dead end.
+- **It is server-only.** No `NEXT_PUBLIC_` prefix, so it is never inlined into
+  the browser bundle and there is no client-side override to flip.
+- **Enforcement is in the three server actions, not the page.** A server
+  action is a public endpoint whether or not a component calls it — the
+  file's own header already said so about workspace spoofing. Hiding the panel
+  is done too, for the ordinary reason that offering something you will refuse
+  is a bad interface, but it is the second line and never the first.
+
+`startRenderAction` is the one that matters most, because it is the insert.
+`createFootageUploadAction` is gated **before the session is read**, so a
+disabled feature mints no storage token and does not need a signed-in user to
+say no. `approveRenderAction` is gated as well, which strands nothing: with
+the flag off from the start, production holds no render to approve.
+
+The boundary tests assert the downstream modules are **never reached** rather
+than that a refusal came back — a refusal returned *after* the job insert is
+precisely the failure being prevented. 57 tests across the two files, covering
+absent, `false`, invalid, each action, the full client sequence, the
+unauthenticated case, and the enabled path in an isolated fixture environment.
+The sample `UploadScreen`, the niche scan and every other upload are untouched
+by the flag; they have no job and no storage behind them.
+
+### 2. `migrate-preview.yml` is deleted, and D151 was half-right
+
+Removing the `ref` **input** did not remove the ref. The checkout takes
+`github.ref`, so the branch the dispatch is launched from is the branch applied
+to the shared preview ledger, and nothing restricted which branch that could
+be. D151's production-ref comparison guards the *target* and never the
+*source*. PLATFORM found it; the reading is correct and I agree with it.
+
+`ci.yml`'s `preview-schema` job did not exist when D151 was written and now
+does the same work per pull request, with the branch implied by the pull
+request rather than chosen at dispatch time. Two mechanisms against one shared
+mutable ledger is one too many, and the one being kept is the one that cannot
+be pointed at an arbitrary branch. No replacement workflow. Nothing else in
+shared CI touched — PLATFORM owns that.
+
+### 3. `Dockerfile.video` installs `--locked`
+
+The same hole as D153 §3, from the other side. Without `--locked`, `uv sync`
+re-resolves at build time and the image can differ from every environment the
+code was tested in — which is not hypothetical, because that is exactly how
+PyAV 19 would have reached the container after `av<19` was already in
+`pyproject.toml`. The bound fixes the resolution; `--locked` is what makes the
+image take it. It also fails the build loudly on lockfile drift instead of
+quietly resolving something nobody reviewed.
+
+Verified before the change, not asserted after it: `uv lock --check` reports no
+drift, and `uv sync --locked --no-editable --extra transcribe` resolves to
+av 18.1.0 and faster-whisper 1.2.1 — the versions the tests ran against.
+
+### 4. What this explicitly does not claim
+
+The flag makes #44 safe to *integrate*. It does not make video ready, and the
+list is not being quietly shortened: the shipping container has still **never
+been built** (no container tooling on this machine, and installing it is not
+authorised), there has been **no real owner-supplied footage**, no production
+worker, no canonical manifest, no provenance or content-class enforcement, no
+caption-contrast fix, no VT-01–VT-12, and no four-video rehearsal. The
+1 December render proved the pipeline runs and found a defect; it is not
+commercial acceptance and must not be cited as any.
+
+The flag stays **off in production** until those are satisfied. Turning it on
+is a separate decision, on a separate day, with separate evidence.
