@@ -921,21 +921,98 @@
      lose the evidence, which is exactly the failure D115 corrected in the
      schema. So the link text carries its own address on paper.
      --------------------------------------------------------------------------- */
-  [data-print-region] a[href^='http']::after {
+  /* RQ-13: except where the link text already *is* the address. The evidence
+     rows render `<a href={url}>{url}</a>`, so this rule printed every source
+     twice — the claim once, the URL twice under it. `data-href-shown` is set
+     by the component that knows. */
+  [data-print-region] a[href^='http']:not([data-href-shown])::after {
     content: ' (' attr(href) ')';
     font-size: 0.75em;
     word-break: break-all;
   }
 
-  /* A finding should not be split across a page break if it can be helped. */
+  /* ---------------------------------------------------------------------------
+     RQ-06 and RQ-12: what `break-inside: avoid` on `section` actually did.
+
+     The intent was "a finding should not be split across a page break". On a
+     report whose sections are short that is invisible; on one carrying three
+     filming briefs it is the reason pages 4, 6 and 8 came out nearly empty. A
+     section taller than the space left cannot fit, so the whole thing moves to
+     the next page and the remainder of the current one is abandoned. The
+     briefs section is *pages* tall, and it was being treated as one
+     indivisible block.
+
+     So the rule is narrowed to the things that are genuinely atomic — a single
+     evidence row, one labelled field, one beat — and the long containers are
+     allowed to flow. `orphans`/`widows` do the job the blanket rule was
+     reaching for: paragraphs break, but never one line adrift.
+     --------------------------------------------------------------------------- */
   [data-print-region] section,
-  [data-print-region] li {
+  [data-print-region] article,
+  [data-print-region] details,
+  [data-print-region] ol,
+  [data-print-region] ul {
+    break-inside: auto;
+  }
+
+  /* `li` is where the first attempt at this still went wrong. Each filming
+     brief is an `<li>` (`report-briefs.tsx`), and a brief with its notes
+     expanded is about a page tall — so "keep a list item together" meant
+     "never split a brief", and a brief that could not fit the space left
+     jumped to a fresh page and stranded the rest of the previous one. Pages 4,
+     6 and 8 of the second PDF are that rule, not the original one.
+
+     So the atomic set excludes anything explicitly marked as flowing. The
+     brief carries `data-print-flow`; a bullet in a shot list does not. */
+  [data-print-region] li:not([data-print-flow]),
+  [data-print-region] dl > div,
+  [data-print-region] figure {
     break-inside: avoid;
   }
 
-  [data-print-region] h2,
-  [data-print-region] h3 {
+  [data-print-region] li[data-print-flow] {
+    break-inside: auto;
+  }
+
+  /* A section heading and its eyebrow travel with the content under them.
+     "Scope / What this report does not claim" was landing alone at the foot of
+     a page because the heading group is two elements, and `break-after` on the
+     `h2` says nothing about the label above it. */
+  [data-print-region] header {
+    break-inside: avoid;
     break-after: avoid;
+  }
+
+  [data-print-region] p,
+  [data-print-region] li {
+    orphans: 2;
+    widows: 2;
+  }
+
+  [data-print-region] h2,
+  [data-print-region] h3,
+  [data-print-region] h4 {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  /* ---------------------------------------------------------------------------
+     RQ-14: a printed page has no dropdowns.
+
+     The week plan uses a `<select>` per brief so a client can move a post
+     around on screen. Printed, each one came out as a bevelled control with a
+     disclosure arrow — a screenshot of software rather than a document. The
+     control is hidden and the component prints the chosen day as text instead.
+     --------------------------------------------------------------------------- */
+  [data-print-region] select,
+  [data-print-region] input,
+  [data-print-region] textarea,
+  [data-print-region] button {
+    display: none !important;
+  }
+
+  [data-print-region] [data-print-only] {
+    display: inline !important;
   }
 
   /* -------------------------------------------------------------------------
@@ -958,7 +1035,10 @@
      ------------------------------------------------------------------------- */
   [data-print-region] .report-cover {
     margin: -16mm -16mm 0;
-    padding: 28mm 16mm;
+    /* Was 28mm/16mm, which put the wordmark and the title closer to the trim
+       than anything else in the document. A cover is the one page where the
+       margin is the design. */
+    padding: 34mm 24mm;
     min-height: 200mm;
     background: var(--color-ink-900);
     color: var(--color-on-ink-900);
