@@ -58,7 +58,13 @@
  * is wrong full."*
  */
 
-import type { Claim, FormatFinding, LengthFinding, NicheReportFindings } from '../niche-scan/report'
+import type {
+  Claim,
+  FormatFinding,
+  LengthFinding,
+  NicheReportFindings,
+  ReportSource,
+} from '../niche-scan/report'
 
 import type { ReportSnapshot, SnapshotBrief } from './snapshot'
 
@@ -145,6 +151,62 @@ export interface CoverData {
    * from the numbers the metrics section prints.
    */
   readonly evidenceBasis: string
+  /** The report's title, already matched to what the evidence can carry. */
+  readonly title: string
+}
+
+/**
+ * What the evidence behind this report actually is, in three states (V31-2).
+ *
+ * The report's two largest claims were unconditional strings: the printed
+ * cover's `What is working in {niche}` and the format section's `What is
+ * working, decoded`. Both assert measured performance. The earlier correction
+ * made the summary prose and the cover's lead sentence evidence-dependent and
+ * left the headings alone — so a report that observed no posts still opened, in
+ * its largest type, with a performance claim it spent the next page
+ * disclaiming. A heading outranks the sentence beneath it.
+ *
+ * Three states rather than two, because **observed posts alone do not
+ * establish that anything performed**. Seeing a post tells you it exists; it
+ * does not tell you it succeeded. The scan does store `views` and
+ * `viewsPerFollower` on an example, so the distinction is real rather than
+ * theoretical — and when every example comes back with both null, which is the
+ * common case, "working" is not earned and the heading must not claim it.
+ *
+ * - `measured` — posts observed **and** at least one carries a view figure.
+ *   The only state in which "what is working" is a true sentence.
+ * - `observed` — posts observed, no view figures. We saw what is being made,
+ *   not what succeeded.
+ * - `guidance` — no posts observed. Published guidance only.
+ */
+export type EvidenceStanding = 'measured' | 'observed' | 'guidance'
+
+export function evidenceStanding(findings: NicheReportFindings): EvidenceStanding {
+  if (findings.examples.length === 0) return 'guidance'
+
+  const measured = findings.examples.some(
+    (example) => example.views !== null || example.viewsPerFollower !== null,
+  )
+  return measured ? 'measured' : 'observed'
+}
+
+/**
+ * The report's title, as a claim the evidence can carry.
+ *
+ * Returned from here rather than templated at the call site, so the printed
+ * cover and anything else that titles the document cannot drift apart.
+ */
+export function reportTitle(niche: string, standing: EvidenceStanding): string {
+  if (standing === 'measured') return `What is working in ${niche}`
+  if (standing === 'observed') return `What is being posted in ${niche}`
+  return `What we recommend for ${niche}`
+}
+
+/** The format section's heading, under the same rule and the same three states. */
+export function formatsHeading(standing: EvidenceStanding): string {
+  if (standing === 'measured') return 'What is working, decoded'
+  if (standing === 'observed') return 'What is being posted, decoded'
+  return 'What we recommend, decoded'
 }
 
 /**
@@ -155,7 +217,13 @@ export interface CoverData {
  * plainly rather than hedging: a reader who gets no further than the cover
  * should still know the formats are direction rather than measurement.
  */
-export function coverEvidenceBasis(counts: ScanCountsData): string {
+export function coverEvidenceBasis(
+  // Narrowed to the two fields it reads rather than taking the whole
+  // `ScanCountsData`. It does not consult the source list or the caveat, and a
+  // parameter that demanded them would make every caller and every test supply
+  // data this function ignores.
+  counts: Pick<ScanCountsData, 'postsObserved' | 'sourcesConsulted'>,
+): string {
   const sources = `${counts.sourcesConsulted} published ${counts.sourcesConsulted === 1 ? 'source' : 'sources'}`
 
   if (counts.postsObserved === 0 && counts.sourcesConsulted === 0) {
@@ -288,6 +356,17 @@ export interface ScanCountsData {
   readonly sourcesConsulted: number
   /** Set when the scan itself said the evidence was thin. */
   readonly evidenceCaveat: string | null
+  /**
+   * The sources the count counts, so it can be checked (V31-3).
+   *
+   * `sourcesConsulted` was a bare number: the report said "Sources consulted —
+   * 4" and never named one, so the client could neither audit the figure nor
+   * follow a finding back to where it came from. The list travels **with** the
+   * count, in the same component, which is what makes them impossible to
+   * disagree — both come off `findings.sourcesUsed`, one as `.length` and one
+   * whole.
+   */
+  readonly sources: readonly ReportSource[]
 }
 
 export interface KeyFindingData {
@@ -404,6 +483,9 @@ function scanCounts(findings: NicheReportFindings): ScanCountsData {
     postsObserved: findings.examples.length,
     sourcesConsulted: findings.sourcesUsed.length,
     evidenceCaveat: findings.evidenceCaveat,
+    // The same array the count is taken from, not a filtered or re-ordered
+    // copy. Anything dropped here would make the number unverifiable again.
+    sources: findings.sourcesUsed,
   }
 }
 
@@ -543,6 +625,15 @@ export interface ReportViewInput {
 }
 
 export interface ReportView {
+  /**
+   * What this report's evidence can carry, decided once (V31-2).
+   *
+   * On the view rather than on a component, because two surfaces word
+   * themselves from it — the cover's title and the formats heading — and a
+   * heading that disagreed with the cover above it would be worse than either
+   * wording alone.
+   */
+  readonly standing: EvidenceStanding
   readonly cover: Component<CoverData>
   readonly scanMetrics: Component<ScanCountsData>
   readonly keyFindings: Component<readonly KeyFindingData[]>
@@ -594,6 +685,11 @@ export function reportView(input: ReportViewInput): ReportView {
   // evidence consists of and must say the same thing the metrics section does.
   const counts = scanCounts(findings)
 
+  // One standing, read once, used by the title and the formats heading. Two
+  // call sites deriving it separately is how the cover and the section inside
+  // it end up making different claims about the same evidence.
+  const standing = evidenceStanding(findings)
+
   const cover: Component<CoverData> = render('cover', {
     niche: snapshot.niche,
     reportId: snapshot.reportId,
@@ -602,6 +698,7 @@ export function reportView(input: ReportViewInput): ReportView {
     scannedAt: input.scannedAt,
     platforms: platformsObserved(findings),
     evidenceBasis: coverEvidenceBasis(counts),
+    title: reportTitle(snapshot.niche, standing),
   })
 
   const scanMetrics: Component<ScanCountsData> =
@@ -653,6 +750,7 @@ export function reportView(input: ReportViewInput): ReportView {
       : omit('offer-ladder', 'commercially-held')
 
   const view: Omit<ReportView, 'ordered'> = {
+    standing,
     cover,
     scanMetrics,
     keyFindings: keyFindingsComponent,

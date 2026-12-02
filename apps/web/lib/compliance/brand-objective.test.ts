@@ -10,7 +10,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { APPROVED_FACTS, briefWith, FORCE_FREE_TRAINER, PRONG_SENTENCES } from './brand-fixtures'
-import { objectiveViolations } from './brand-objective'
+import { depictsCustomerOutcome, objectiveViolations } from './brand-objective'
 import { brandRequirementsFor } from './brand-requirements'
 
 const requirements = brandRequirementsFor(FORCE_FREE_TRAINER, APPROVED_FACTS)
@@ -327,5 +327,42 @@ describe('every violation carries its own evidence', () => {
       expect(violation.quote.length).toBeGreaterThan(0)
       expect(violation.why.length).toBeGreaterThan(0)
     }
+  })
+})
+
+/**
+ * V31-1. The predicate the brief UI uses to decide whether offering
+ * "label it if generated" would contradict the prohibition beside it.
+ *
+ * Shared with `fabricated-outcome-scene` on purpose: a second regular
+ * expression living in a component is a second definition of "outcome", and
+ * the day the two disagree is the day the UI offers a permission the gate
+ * refuses.
+ */
+describe('depictsCustomerOutcome', () => {
+  test.each([
+    'The day-one and day-seven pair, side by side',
+    'A before and after of the same dog',
+    'before/after on one screen',
+    'The client testimonial, filmed on a phone',
+    "The owner's results after six weeks",
+    'Real results from the first month',
+    'Week 1 to week 6, same angle',
+  ])('treats %j as an outcome depiction', (line) => {
+    expect(depictsCustomerOutcome(line)).toBe(true)
+  })
+
+  test.each([
+    'Wide at the park, phone on a fence post',
+    'Close on the lead going slack as the dog turns',
+    'Show the progress of the three steps',
+    'A title card with the format name',
+    'Overhead of the hand placing a treat',
+    'Mat down, no cue, pay any weight that drops onto it',
+  ])('leaves %j alone', (line) => {
+    // The negative half matters more. Every one of these is an ordinary shot
+    // note, and a predicate that fired on them would strip the AI label from
+    // B-roll where disclosure is exactly the right instrument.
+    expect(depictsCustomerOutcome(line)).toBe(false)
   })
 })

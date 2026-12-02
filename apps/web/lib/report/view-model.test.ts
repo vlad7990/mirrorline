@@ -27,9 +27,12 @@ import {
   KEY_FINDINGS_WANTED,
   REPORT_COMPONENTS,
   coverEvidenceBasis,
+  evidenceStanding,
   fitBand,
   formatCards,
+  formatsHeading,
   keyFindings,
+  reportTitle,
   materialOmissions,
   opportunitySummary,
   reportReference,
@@ -897,13 +900,13 @@ describe('the executive opportunity summary (RQ-16)', () => {
 
 describe("the cover's evidence disclosure", () => {
   it('says what was observed and what was consulted', () => {
-    expect(coverEvidenceBasis({ postsObserved: 12, sourcesConsulted: 4, evidenceCaveat: null })).toBe(
+    expect(coverEvidenceBasis({ postsObserved: 12, sourcesConsulted: 4 })).toBe(
       'Based on 12 observed posts and 4 published sources.',
     )
   })
 
   it('singularises one of each', () => {
-    const text = coverEvidenceBasis({ postsObserved: 1, sourcesConsulted: 1, evidenceCaveat: null })
+    const text = coverEvidenceBasis({ postsObserved: 1, sourcesConsulted: 1 })
 
     expect(text).toBe('Based on 1 observed post and 1 published source.')
   })
@@ -912,14 +915,14 @@ describe("the cover's evidence disclosure", () => {
     // The cover used to disclose this by *not rendering a row*, and an absent
     // row tells a reader nothing. With zero posts the sentence has to say so,
     // because a cover is where a forwarded PDF is read.
-    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 4, evidenceCaveat: null })
+    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 4 })
 
     expect(text).toContain('no observed posts')
     expect(text).toContain('informed direction, not as measured performance')
   })
 
   it('says nothing is a measurement when neither was found', () => {
-    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 0, evidenceCaveat: null })
+    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 0 })
 
     expect(text).toContain('nothing in it is a measurement')
   })
@@ -929,7 +932,6 @@ describe("the cover's evidence disclosure", () => {
       const text = coverEvidenceBasis({
         postsObserved: 0,
         sourcesConsulted: sources,
-        evidenceCaveat: null,
       })
 
       // No "N observed posts" for any non-zero N, and none of the old
@@ -937,5 +939,112 @@ describe("the cover's evidence disclosure", () => {
       expect(text).not.toMatch(/\b[1-9]\d* observed post/)
       expect(text).not.toContain('read from public posts')
     }
+  })
+})
+
+/**
+ * V31-2. The two largest claims on the report, and the rule that they may not
+ * outrun the evidence underneath them.
+ */
+describe('evidence standing and the headings it decides', () => {
+  const measuredExample = { ...example('tiktok', 'https://instagram.com/p/m'), views: 41_000 }
+  const ratioOnly = {
+    ...example('tiktok', 'https://instagram.com/p/r'),
+    viewsPerFollower: 2.4,
+  }
+
+  it('is guidance when no post was observed', () => {
+    expect(evidenceStanding(findings({ examples: [] }))).toBe('guidance')
+  })
+
+  it('is observed when posts were seen but none carries a view figure', () => {
+    // The common case, and the one the old headings got wrong. Seeing a post
+    // tells you it exists. It does not tell you it worked.
+    expect(evidenceStanding(findings())).toBe('observed')
+  })
+
+  it('is measured only when an observed post carries a view figure', () => {
+    expect(evidenceStanding(findings({ examples: [measuredExample] }))).toBe('measured')
+  })
+
+  it('counts views-per-follower as a measurement too', () => {
+    expect(evidenceStanding(findings({ examples: [ratioOnly] }))).toBe('measured')
+  })
+
+  it('is measured when any one of several examples carries a figure', () => {
+    const mixed = [example('tiktok', 'https://instagram.com/p/a'), measuredExample]
+
+    expect(evidenceStanding(findings({ examples: mixed }))).toBe('measured')
+  })
+
+  it('claims performance in the title only when it was measured', () => {
+    expect(reportTitle('dog trainers', 'measured')).toBe('What is working in dog trainers')
+    expect(reportTitle('dog trainers', 'observed')).toBe('What is being posted in dog trainers')
+    expect(reportTitle('dog trainers', 'guidance')).toBe('What we recommend for dog trainers')
+  })
+
+  it('claims performance in the formats heading only when it was measured', () => {
+    expect(formatsHeading('measured')).toBe('What is working, decoded')
+    expect(formatsHeading('observed')).toBe('What is being posted, decoded')
+    expect(formatsHeading('guidance')).toBe('What we recommend, decoded')
+  })
+
+  it('never says "working" unless the standing is measured', () => {
+    for (const standing of ['observed', 'guidance'] as const) {
+      expect(reportTitle('dog trainers', standing)).not.toContain('working')
+      expect(formatsHeading(standing)).not.toContain('working')
+    }
+  })
+
+  it('puts one standing on the view, and titles the cover from it', () => {
+    // The point of holding it on the view rather than deriving it twice: the
+    // cover and the section inside it cannot disagree about the same evidence.
+    const guidance = viewOf({ examples: [] })
+
+    expect(guidance.standing).toBe('guidance')
+    expect(guidance.cover.state === 'rendered' ? guidance.cover.data.title : '').toBe(
+      reportTitle(guidance.cover.state === 'rendered' ? guidance.cover.data.niche : '', 'guidance'),
+    )
+  })
+
+  it('titles a measured report as working', () => {
+    const measured = viewOf({ examples: [measuredExample] })
+
+    expect(measured.standing).toBe('measured')
+    expect(measured.cover.state === 'rendered' ? measured.cover.data.title : '').toContain(
+      'What is working in',
+    )
+  })
+})
+
+/** V31-3. A count nobody can check is not a count. */
+describe('the sources behind the count', () => {
+  it('carries the sources the count counted', () => {
+    const view = viewOf({})
+    const metrics = view.scanMetrics
+
+    expect(metrics.state).toBe('rendered')
+    if (metrics.state !== 'rendered') return
+
+    expect(metrics.data.sources).toHaveLength(metrics.data.sourcesConsulted)
+    expect(metrics.data.sources[0]?.url).toBe('https://realsite.test/g')
+  })
+
+  it('keeps the list and the number in step for any number of sources', () => {
+    const three = [
+      { title: 'One', url: 'https://a.test/1', domain: 'a.test', kind: 'guide' as const },
+      { title: 'Two', url: 'https://b.test/2', domain: 'b.test', kind: 'post' as const },
+      { title: 'Three', url: 'https://c.test/3', domain: 'c.test', kind: 'guide' as const },
+    ]
+    const metrics = viewOf({ sourcesUsed: three }).scanMetrics
+
+    expect(metrics.state).toBe('rendered')
+    if (metrics.state !== 'rendered') return
+
+    // Not just the same length — the same entries. A filtered or re-ordered
+    // copy would make the printed number unverifiable again, which is the
+    // whole defect.
+    expect(metrics.data.sourcesConsulted).toBe(3)
+    expect(metrics.data.sources).toEqual(three)
   })
 })
