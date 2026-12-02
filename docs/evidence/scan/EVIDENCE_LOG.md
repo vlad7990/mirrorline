@@ -194,6 +194,58 @@ fixture basis, snapshot reference, reviewer.
 live evidence sufficiency; a live evaluation needs Vlad's approval and a spend
 cap.
 
+### What must be integrated before E-02 can execute — measured 1 December 2026
+
+E-02 is **NOT_RUN** and stays so. This is the prerequisite map, not a schedule.
+**No cost is estimated here**: the per-case figure can only be derived from the
+harness that will actually run it, and that harness does not yet report what
+E-02's scoring above requires. A number invented now would be the kind of
+estimate that gets quoted back as a measurement.
+
+The nine demonstrables, against what exists today:
+
+| # | Demonstrable | State | What it waits on |
+|---|---|---|---|
+| 1 | Live niche research | **Evaluated** — EV-4, 3/3 | **#70** merging |
+| 2 | Complete filming briefs | **Evaluated** — 9/9 complete | **#70** merging |
+| 3 | Grounded evidence and profile facts | **Evaluated** — 10 and 11 retained, 0 rejections | **#70** merging |
+| 4 | Revision-bound persisted brand validation | Built, unproven live | **#79**, which waits on **#44**'s migration |
+| 5 | Human-review decisions | Built, unproven live | **#79** → **#44** |
+| 6 | Correct guarantee eligibility | **Not scorable yet** | #70 (evidence classes) + #79 (fact/brand verdicts) + **#87** wired into the harness |
+| 7 | Immutable report snapshot | **Demonstrated** — `report-brief*` artefacts | nothing |
+| 8 | Interactive premium report | **Demonstrated** — filters, expandable notes, week plan, 1440 and 390 | nothing |
+| 9 | Complete professional PDF from the same snapshot | **Demonstrated** — 11 pages, briefs printed expanded | nothing |
+
+**Three of nine are demonstrated** from fixtures on preview, today, with no paid
+call. The other six are integration-blocked, and the chain is one deep:
+**#44 → #79 → #70/#87 → E-02**.
+
+**The harness gap is the one nobody is tracking.** §4's scoring demands, per
+case, a *distinct passing brief count* and a *final guarantee status*.
+`scan-eval.live.test.ts` reports `evidence ref(s) kept` as a single
+unclassified total and never calls the gate, so **E-02 cannot be scored as
+written even once its inputs land.** `measureEvidenceBacking` (#87) is the
+missing instrument; wiring it into the harness is the last non-paid step and
+it is not started, because the harness version that would carry it lives on
+#70's branch.
+
+**Artifact collection, per case, when it runs.** The list in §4 above stands
+unchanged. Three additions the EV-4 run showed were needed and are free to
+capture:
+
+1. The **evidence class split** per report — `post_observation` versus
+   `industry_guidance`. EV-4 could not say whether its two `examples=0/0` runs
+   were guarantee-eligible, and a total cannot answer that.
+2. The **grounding-rejection warnings**, captured rather than skimmed —
+   `[first-videos] … cited a source we do not hold`. EV-4's criterion 6 stayed
+   open for hours purely because stderr was not kept with the summary.
+3. The **`report accepted:` line verbatim**, which is where `examples=n/m`,
+   `lengths`, `placeholders` and the thin-evidence caveat actually appear.
+
+**Still unauthorised, and unchanged by any of the above:** paid provider calls,
+production deployment, migrations, payments, refunds and commercial release.
+The 10+2 commercial evaluation remains outstanding.
+
 ---
 
 ### 4a. Two gaps found on 30 November, and why neither was quietly fixed

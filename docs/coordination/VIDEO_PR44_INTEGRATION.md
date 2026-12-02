@@ -6,16 +6,53 @@ patch.
 
 ## Why you are hearing from us at all
 
-Your migration is already in the preview database, and it is holding every
-other migration-bearing pull request shut.
+Your migration is already in the preview database, and **as of the evening of
+1 December it is holding every code-changing pull request shut — not only the
+ones that carry a migration.** The first version of this paragraph said
+"migration-bearing", and that was measured before the preview secrets were
+configured. It is now wrong, and understated. **D172** has the mechanism.
 
 `supabase/migrations/20261125183653_video_pipeline.sql` is applied to
 `mirrorline-preview`. It is **not** on `main`, because #44 has not merged. The
 `preview-schema` job runs `supabase db push --remote --yes` on every pull
 request against that one shared database, and `db push` refuses to run when
-the remote ledger holds a version the local tree lacks. So since 25 November,
-every migration-bearing PR has failed `preview-schema` with an error that names
-a version but not an owner. PR #79 (SCAN) is the one currently stuck behind it.
+the remote ledger holds a version the local tree lacks.
+
+**Why the scope widened on 1 December.** `preview-schema` runs its real
+sequence whenever `changes.outputs.code != 'false'` — *any* code change — and
+only skips on a documentation-only diff. Until the three preview secrets were
+added, its guard found them empty, warned, and exited 0 for anything without a
+migration, so a code-only PR sailed through a gate that was never actually
+checking. The secrets were added on 1 December for #79's benefit, and that
+turned the gate live for everything. `e2e` then `needs: [changes,
+preview-schema]`, so it does not run at all; and `e2e` is one of the three
+checks the `main` ruleset requires.
+
+**The consequence, measured the same evening:** PR **#70** (SCAN, *no
+migration*) and PR **#47** (GEN, *no migration*) both show `verify` ✅
+`pipeline` ✅ `preview-schema` ❌ `e2e` **skipping**.
+
+> **Corrected, same evening.** This paragraph first said neither could satisfy
+> the ruleset and that nothing could merge. **That is wrong** — PLATFORM
+> established that a **skipped** required job *does* satisfy branch
+> protection, and #70 and #87 both read `mergeable: MERGEABLE`. The true
+> situation is quieter and worse: these pull requests **can** merge, with their
+> browser suite never having run. PLATFORM owns that fix. **D172** carries the
+> correction in full.
+>
+> **Nothing about your side of this changes.** Preview's ledger still holds
+> your migration, `db push` still refuses, and #44 is still a real
+> **acceptance and migration dependency**. It is simply not a technical lock
+> on anyone's merge button, and we should not have told you it was.
+
+**Thank you — #44 now reads `CLEAN` / `MERGEABLE` at `b2c87e6`.** That is the
+reconciliation this document asked for, and SCAN has verified it only by
+reading the pull request's own state. **#79's preview migration stays held
+until #44 is legitimately integrated on your acceptance**, per D171; SCAN is
+not waiting on anything else from you and is not asking you to hurry.
+
+None of that is a new problem of yours — it is the same single orphaned ledger
+entry, seen without the warn-only path hiding it.
 
 Verified against preview by status code only, nothing read:
 `video_assets`, `transcripts`, `renders` → **200**.

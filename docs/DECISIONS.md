@@ -10752,6 +10752,229 @@ label is Vlad's; a storage bucket would need its own RLS review, which
 VIDEO session's bucket to land, per Vlad's rule that no migration comes from
 this session until theirs does.
 
+---
+
+## D150 — the video pipeline's first slice, and the four decisions inside it
+
+**25 November 2026.** V5 slice 1: an approved four-beat script plus the
+client's own upload becomes one captioned 9:16 short, as a `render-cuts` job.
+Planned in `docs/plan/V5_VIDEO_PIPELINE_PLAN.md`, approved by Vlad with five
+decisions, four of which changed the shape of the code.
+
+**Numbering, now allocated by session** (Vlad, 25 November 2026). Three
+sessions write decisions in parallel against branches that cannot see each
+other's, so the numbers are ranges rather than a queue:
+
+| Range | Session |
+|---|---|
+| **D132–D139** | SCAN — `lib/niche-scan`, the script agent |
+| **D140–D149** | AI-GENERATION — the generator adapters |
+| **D150–D159** | VIDEO — this pipeline |
+
+This decision was written as D137 and renumbered to **D150**, which is the
+first of the video range. The AI-GENERATION session records the ranges in
+`docs/PROGRESS.md`; this table is the same allocation seen from the decisions
+log, and if the two ever disagree, `PROGRESS.md` is the one being maintained.
+
+### 1. ffmpeg is the pinned LGPL build, and a gate holds it there
+
+The worker's `Dockerfile` had deferred this in writing: "if the engine is ever
+shipped inside a container image with ffmpeg in it, that needs a licence review
+first (LGPL build, or a decision)". The answer is the LGPL build, and three
+things make that more than a label:
+
+- **It is pinned by digest** — `autobuild-2026-11-25-12-41`, asset
+  `…-linux64-lgpl-9.0.tar.xz`, sha256 checked in the image build. The rolling
+  `latest` tag was rejected: a pin somebody else's cron job can move is a
+  licence claim that can be falsified without us touching anything.
+- **The build proves itself at build time.** The image fails if `libopenh264`
+  or the `ass` filter is missing, or if `ffmpeg -version` mentions
+  `--enable-gpl`.
+- **`pnpm licence-check` reads the Dockerfile's ARGs** and fails if the artefact
+  stops saying `lgpl`, if the tag is `latest`, or if the digest is not a sha256.
+  The comment is not the enforcement.
+
+The cost, stated rather than discovered: **no libx264**, so H.264 comes from
+openh264 (BSD-2-Clause). `pick_h264_encoder` prefers openh264 *even where x264
+exists*, so the output being judged is the output the container produces rather
+than a nicer one from a laptop.
+
+What it buys is larger than what it costs: the LGPL build carries **libass**,
+which the Homebrew ffmpeg on this machine does not (D16). So captions are a
+real `.ass` subtitle file burned with `-vf ass=`, not PNGs composited one per
+line. `captions.py` and its Pillow path stay, because `make-samples` still runs
+on the laptop.
+
+### 2. Video is its own Railway service, and the idle cost was re-estimated
+
+The plan's §3.4 priced an always-on 4 GB / 2 vCPU service at $80/month by
+multiplying Railway's published rates by the *reserved* size. **Vlad corrected
+the premise: Railway bills measured usage, not reserved size.** Re-estimated on
+that basis, an idle poller — `WORKER_IDLE_POLL_MS` between claims, no ffmpeg
+running — holds about 150 MB and almost no CPU, so idle is **$1–2/month**, and
+the 4 GB / 2 vCPU figure becomes a *replica limit*: the ceiling a render may
+reach, not a monthly bill. Cost per finished video is unchanged at ~$0.01–0.02,
+and the honest total for a service that renders occasionally is single-digit
+dollars rather than eighty.
+
+The split itself stands on the other two reasons, which are not about money: an
+OOM during an encode must not kill the process draining the scan queue, and the
+two images have nothing in common (~250 MB versus ~1.5 GB).
+
+It cost one environment variable. `WORKER_KINDS` decides what a container
+claims, `claim_job(job_kinds, lease_seconds)` already took the kinds, and
+`worker_heartbeats.id` already came from `RAILWAY_SERVICE_NAME`, so the second
+service gets its own heartbeat row by being named. **No migration.**
+
+### 3. The render job has its own lease, because transcription cannot be hurried
+
+`JOB_LEASE_SECONDS` is 900, and `budget.test.ts` asserts the scan's budgets fit
+inside it with a third to spare. An hour of audio through faster-whisper
+`small` on two vCPUs is twenty minutes, and no amount of care makes that fit in
+fifteen. The failure mode of trying is the expensive one — `claim_job` reclaims
+an expired lease, so a second worker starts the same encode.
+
+So the lease moved to fit the work: `RENDER_JOB_LEASE_SECONDS` is one hour, the
+video worker passes it per claim, and `apps/web/lib/video/budget.test.ts` is the
+same arithmetic for the new kind — transcribe (24 min) + render (10 min) +
+transfer (5 min) = 39 min, against 60, leaving 35%. It also asserts the pair
+that nobody was watching: `MAX_SOURCE_SECONDS` × 0.4 ≤ the transcription
+budget, so raising the hour limit cannot silently outrun the clock.
+
+### 4. The beat aligner refuses rather than approximating
+
+The genuinely new logic. `moments.py` scores sentences for interestingness,
+which is right when nobody has said what the video is about. Here somebody has:
+four beats, screened by the Originality Gate and the fact check, approved by the
+client. So `beats.py` scores **agreement with a sentence they already approved**
+— what fraction of a beat's content words appear in a window — and when no
+window clears the floor it raises `BeatNotFound`, which reaches the client as
+"the Payoff beat is not in this footage (best match 18% of its words)".
+
+Coverage rather than similarity, deliberately: a client paraphrases, word order
+carries no information between a written line and somebody talking around it,
+and "7 of 9 words" is a sentence a person can act on where "cosine 0.71" is not.
+Beats are assigned best-first rather than in script order, because a podcast
+does not say the four lines in the order a script lists them and a weak beat
+must not take the window a strong one needed.
+
+The alternative — always return something — produces a video whose Payoff is
+forty seconds of unrelated conversation. That costs the client the watch to find
+out, and teaches them our cuts need checking.
+
+### 5. One shared module is the seam with the generation session
+
+`apps/web/lib/video/segment.ts` holds a discriminated union: a `Segment` is
+either a window of the client's own footage or a `generated` clip. The renderer
+concatenates segments and cannot tell which kind it got. Two sessions build
+either side of that file and neither reads the other's code.
+
+**`GeneratedSegment.label` is required, and the database agrees.**
+`renders_ai_scene_is_labelled` makes an unlabelled generated scene a *failed
+insert* for every role including the worker's service role, which is what lets
+the slot ship before a single generator exists — non-negotiable 4 enforced by
+the schema rather than by a component somebody remembers to update.
+
+### Two smaller things that were decided by being hit
+
+- **`renders_job_cut` is not a partial index.** The obvious spelling adds
+  `where job_id is not null`, and `on conflict (job_id, cut_index)` cannot infer
+  a partial index unless the statement repeats the predicate — which PostgREST
+  cannot express. The worker's upsert is the whole reason the index exists, so
+  it is written in the form the upsert can use. A unique index already ignores
+  null pairs, so nothing was lost.
+- **`combine-errors` is allow-listed by name, not by widening the list.** It is
+  a transitive dependency of `tus-js-client` (the resumable client Supabase's
+  own docs point at), ships the full MIT text in `License.md`, and omits the
+  `license` field in `package.json`. `UNKNOWN` keeps failing, because an
+  undeclared licence is all-rights-reserved by default; the exception names the
+  package and the evidence file. This is the shape `LGPL_DYNAMIC_BINARY_EXCEPTIONS`
+  already established.
+
+## D151 — preview is migrated by a dispatch, and it has no ref box to mistype
+
+> **Superseded 1 December 2026 by D154 §2, and the workflow is deleted.**
+> PLATFORM's assessment found what this decision missed: removing the `ref`
+> *input* did not remove the ref. The checkout takes `github.ref`, so whichever
+> branch the dispatch is launched from is the branch applied to the **shared**
+> preview ledger, and nothing restricts which branch that may be. The
+> production-ref comparison below guards the *target* and never the *source*,
+> which is the half I did not think about. `ci.yml`'s `preview-schema` job —
+> which did not exist when this was written — now does the same job per pull
+> request, with the branch implied by the PR rather than chosen at dispatch
+> time. Vlad approved the removal. The reasoning below is kept because the
+> `--ref`-versus-`-f ref=` trap it documents is still true of
+> `migrate-production.yml`.
+
+**25 November 2026.** `.github/workflows/migrate-preview.yml`: dispatch-only,
+applies `supabase/migrations/` to the **preview** project, and the branch it is
+dispatched on is the branch it applies.
+
+### The problem it solves is a password in a conversation
+
+Preview had no route but a laptop that happened to be `supabase link`ed. A
+session working in a fresh checkout could not migrate preview at all, and the
+only unblocking move on offer was to pass the database password to whoever was
+asking. Two repository secrets replace that: the password lives in one place,
+scoped to this repo, printed in no log, and the agent that needs the migration
+applied never holds it. That is a smaller surface than the alternative, not a
+larger one.
+
+Both secrets or neither. `supabase link` talks to the Management API and needs a
+personal access token; `db push` connects to Postgres and needs the database
+password. Supplying one produces a failure a long way from its cause, so
+`preflight` names whichever is missing and the run stops with a notice rather
+than a red cross — an unconfigured gate is not a broken one.
+
+### No `ref` input, which is the part worth copying
+
+`migrate-production.yml` takes one, and CLAUDE.md has to carry a warning about
+it: the CLI form is `-f ref=<branch>`, because `--ref <branch>` selects the
+branch the *workflow file* comes from. The two read identically in every
+summary view, and D130's third addendum exists partly to explain that a run
+which applied a feature branch reports `main` everywhere.
+
+Here the checkout is `github.ref` and there is no input at all, so
+`gh workflow run migrate-preview.yml --ref feat/my-branch` means what it looks
+like. One less thing to get wrong, and the production workflow keeps its input
+because there the ref is a deliberate, reviewed choice rather than "the branch I
+am on".
+
+### It cannot reach production, and that is checked
+
+The target comes from `supabase/config.toml`'s own `project_id` — public, in
+every dashboard URL, and therefore not a secret. A branch could edit that file,
+so the value is compared against `SUPABASE_PRODUCTION_PROJECT_REF` and the run
+**fails** if they match.
+
+So both routes to production are closed: there is no ref to type, and a
+rewritten config is refused. Production keeps exactly one route and it is the
+label (non-negotiable 11, D130). This workflow merges nothing, comments on
+nothing, and never runs on a pull request.
+
+### What it does not replace
+
+The SCAN session's `preview-schema` job, which applies migrations to preview on
+every pull request before e2e. That one keeps preview ahead of the browser
+tests automatically; this one applies a branch's migration on demand, which is
+what a session needs when its own feature is the thing being tried. Both read
+the same two secrets.
+
+**Addendum, the same day.** A `workflow_dispatch` workflow is only triggerable
+once its file is on the **default branch** — dispatching it from the branch
+that introduced it answers `HTTP 404: workflow migrate-preview.yml not found on
+the default branch`. Tested rather than assumed, because the consequence is
+counter-intuitive: **this workflow cannot apply its own introducing branch.**
+
+So the sequence for the pull request that brings it is: add the two secrets,
+merge, then dispatch. That is not a gap in the slice it arrived with — every
+read in the video panel fails soft, so CI is green with the tables absent — but
+it is the reason the SCAN session's per-pull-request `preview-schema` job is
+the right tool for "preview must be ahead *before* this merges", and this one
+is the right tool for "apply that branch now".
+
+---
+
 ## D161 — the brief's missing seven components are a field problem, and three of them must never be asked for
 
 1 December 2026. SCAN range D161–D169; D160 is the offer ladder on PR #56.
@@ -11810,3 +12033,482 @@ answer whenever the migration rate makes rule 2 uncomfortable.
 only #44 and #79 carry one. Preview probed by status code only:
 `video_assets`/`transcripts`/`renders` **200**,
 `brand_validations`/`brand_reviews` **404**.
+
+---
+
+## D153 — #44 is reconciled by merge rather than rebase, and the reconciliation found a broken transcriber
+
+**1 December 2026.** VIDEO range D150–D159; D152 is reserved by #46, so this is
+D153. Answers the SCAN session's request in
+`docs/coordination/VIDEO_PR44_INTEGRATION.md` and the P0 reconciliation check
+in `docs/plan/execution/VIDEO_IMPLEMENTATION.md §7`.
+
+Every premise in that request was reverified before anything was touched, and
+all of it held: three conflicts from `git merge-tree`, exactly one migration in
+#44 and none on `main` that #44 lacks, `D150`/`D151` free of collision, and
+preview probed by status code only — `video_assets`/`transcripts`/`renders`
+**200**, `brand_validations`/`brand_reviews` **404**. The only drift was
+arithmetic: SCAN measured 93 commits behind and it was 97 by the time I read it.
+
+### 1. Merge, not rebase
+
+Eleven commits ahead and ninety-seven behind, with four of those eleven
+touching `docs/DECISIONS.md` and two touching the worker. A rebase replays
+every one of them against the drift and asks the same question up to eleven
+times; a merge asks it once. It also needs no force-push, so the branch an open
+pull request points at is never rewritten under a reviewer.
+
+The cost is a merge commit in a feature branch, which is the honest record of
+what happened: two sessions wrote into the same three files without being able
+to see each other.
+
+### 2. The worker file is a union, and the join is the interesting part
+
+`services/worker/src/index.ts` was the only code conflict. `main` added D135's
+graceful draining; #44 added `WORKER_KINDS`, the `render-cuts` dispatch and the
+longer lease. Neither replaces the other, so both are kept whole.
+
+The join is one line — `const work = handle(supabase, job)`, #44's
+two-argument signature going through `main`'s `inFlight` path — and it is the
+whole point of the conflict rather than a detail of it. **`inFlight` is what
+lets a `SIGTERM` release a lease instead of stranding it, and a render needs it
+more than a scan does:** `RENDER_JOB_LEASE_SECONDS` is an hour where
+`JOB_LEASE_SECONDS` is twenty minutes, so a render that skipped the assignment
+would hold a dead lease for three times as long as the fourteen-minute incident
+D135 was written for. A resolution that took either side alone would have been
+conflict-free and wrong.
+
+*(Noted in passing, not fixed here: the doc comment above `JOB_LEASE_SECONDS`
+on `main` still says "Fifteen minutes" where the constant is now `1200`. It is
+`main`'s line and a one-word fix, and it does not belong in a 46-file
+integration.)*
+
+### 3. Transcription was broken, and both places that would have caught it were blind
+
+The reconciliation's real finding, and it is not a merge artefact.
+`faster-whisper` asks only for `av>=11`; PyAV 19 removed the `metadata_errors`
+keyword that faster-whisper 1.2.1 passes to `av.open`, so **every real
+transcription died** on `TypeError: open() got an unexpected keyword argument
+'metadata_errors'` — the first call a render makes after probing.
+
+It survived six days because the two things that should have seen it both
+could not:
+
+- **CI installs the engine with `uv sync --no-editable --dev`, without
+  `--extra transcribe`.** With faster-whisper absent, `resolve_transcriber`
+  falls back to the script-sidecar adapter, so the real transcriber is never
+  constructed and the broken call is never reached. CI does not skip those
+  tests — **it passes them**, which is worse, because a skip is at least
+  visible. Run 46785936135's `pipeline` job reported `147 passed`, zero
+  skipped, on the very commit whose transcriber could not open a file.
+
+  *(Corrected 1 December, same day: this paragraph first said the tests
+  `skip` in CI and cited "143 passed, 4 skipped" as the evidence. Both were
+  wrong. That 143/4 was a **local** run on 25 November, and its four skips
+  were `needs_ass` in `test_short.py` — ffmpeg 8.1.1 had no libass — which is
+  a different four tests and nothing to do with transcription. The conclusion
+  is unchanged and the mechanism is not: fallback, not skip.)*
+- **`Dockerfile.video` installs that extra without `--locked`**, so the image
+  resolves fresh at build time and would have taken PyAV 19 as well. The image
+  has never been built, which is why "the first Railway build is the
+  verification" was the plan — and this is what it would have verified.
+
+`av<19` in the extra is the only bound that binds both paths, so that is where
+it went. PyAV is BSD-3-Clause, so non-negotiable 10 is unaffected.
+
+**The lesson is the shape of the hole, not the pin.** A silent adapter
+fallback and an unlocked install are each individually defensible, and
+together they made a dead code path look tested — a green `147 passed` over a
+transcriber that could not open a file. Either `--extra transcribe` belongs in
+CI, or the container install belongs behind `--locked`; both are larger than
+this pull request and are written up as the next VIDEO packet rather than done
+here.
+
+### 4. Four Engine v0 tests fail, and they are a real finding that is not this PR's
+
+Installing the extra makes four `tests/test_cli.py` cases fail that pass
+everywhere else: `make-samples` refuses with "found no window between 18 and
+45 seconds that ends cleanly".
+
+The cause is adapter precedence. The fixture is a video **with a sidecar
+transcript**, but `resolve_transcriber(default)` prefers a real transcriber
+when one is installed, so faster-whisper transcribes a synthetic clip with no
+speech, finds no sentence breaks, and the moment-finder correctly declines.
+Arguably the explicit sidecar should win over inference — that is a change to
+Engine v0's transcriber selection, and `VIDEO_IMPLEMENTATION.md §6` says
+discover and verify, do not rebuild.
+
+Scope, stated plainly so it is not mistaken for a pass, and measured rather
+than argued:
+
+- **It does not affect CI.** Not because the tests skip — they do not — but
+  because CI has no faster-whisper, so the sidecar adapter is selected and the
+  fixture behaves as its author intended. `147 passed` on run 46785936135.
+- **It does not affect V5's render path.** `cli_short.py` does not import
+  `resolve_transcriber`; it reads the transcript from the plan. Now proven
+  positively rather than by inspection: the 1 December rehearsal ran
+  `transcribe-source` and `render-short` with faster-whisper installed and
+  produced a playable 1080×1920 short (§7).
+- **It does not affect production scans.** The scan path is `runNicheScan` in
+  TypeScript; nothing under `apps/web/lib/niche-scan` or the worker's scan
+  branch shells out to Python. Only `services/worker/src/render/` does.
+
+It is pre-existing, it is Engine v0's, and the narrow correction —
+`--transcriber script-sidecar` in those four fixtures, which is what the flag
+exists for — belongs in its own pull request. It is not averaged away, it is
+not skipped to buy a green suite, and no assertion is weakened.
+
+### 5. The two items SCAN flagged, confirmed rather than waved through
+
+- **`migrate-preview.yml` (D151) overlaps the `preview-schema` job** that
+  arrived on `main` after this branch was cut. Both are kept, because they
+  answer different questions: `preview-schema` is per-pull-request and asks
+  "is preview ahead of this branch *before* it merges"; the dispatch asks
+  "apply *that* branch to preview *now*", which is the only one that can
+  bootstrap a branch whose migration preview has never seen. The overlap is
+  intentional and both are read-only with respect to production. No change.
+- **`tus-js-client` and `MANIFEST_OMITS_LICENCE`.** Confirmed deliberately
+  under non-negotiable 10 rather than inside a 46-file diff.
+  `tus-js-client` is MIT and is what Supabase's own resumable-upload
+  documentation points at. The exception admits exactly one transitive package,
+  `combine-errors`, which ships the full MIT text in `License.md` and omits the
+  `license` field in `package.json`; it is named individually with its evidence
+  file, and `UNKNOWN` keeps failing for everything else. `pnpm licence-check`
+  passes.
+
+### 6. A correction to an authoritative document
+
+`VIDEO_IMPLEMENTATION.md §6` lists, among what #44 already carries, "the
+versioned Video Manifest (JSON Schema canonical, generated TS/Python models)".
+**It does not, and nothing in the repository does.** Searched: no
+`*.schema.json` anywhere, and no `schemaVersion`, `revision`, `rewriteAttempt`
+or `contentClass` in `apps/web/lib/video` or `services/pipeline/src`. The only
+occurrences of the word are in planning documents. SCAN reached the same
+conclusion independently.
+
+So §109's "add only missing fields to the existing schema" has no existing
+schema to add to: the manifest is **new work**, not an amendment. It is
+deliberately **not** being added to #44 — the directive asks for it in a
+separate packet, #44 is the critical path for SCAN's #79, and a contract GEN
+consumes should not arrive inside an integration merge. Recorded here so the
+next session does not go looking for a file that was never written.
+
+### 7. A video exists, and rendering one found a defect that nothing else could
+
+Slice 1 had never produced a frame. On 1 December it produced one, locally,
+through the real CLIs the worker shells out to — `transcribe-source` then
+`render-short` — and the result decodes cleanly end to end: **1080×1920, H.264
+High, AAC LC 48 kHz, 13.967 s, 419 frames at 30 fps**, with a poster and an
+`.ass` beside it.
+
+**The input was locally synthesised narration** (macOS `say` over a `testsrc2`
+visual), because the only footage in the repository is twelve silent 5-second
+UI loops in `apps/web/public/reels`, and a transcriber needs speech. That is
+stated rather than buried: the *input* is synthetic, the *output* is a real
+render through the real path. **It is not the real-footage acceptance** —
+human paraphrase, framing and a real room are exactly what it cannot stand in
+for — and it does not discharge the four-video rehearsal or VT-01–VT-12.
+
+What it does establish, which inspection could not:
+
+- **The beat aligner works against paraphrase.** The plan's beats were
+  deliberately *not* the spoken lines. Coverage: Hook **83.3%**, Setup
+  **85.7%**, Payoff **100%**, Call to action **66.7%** — all far above the 40%
+  floor. The lowest is the honest one: Whisper heard "gait" as "gate", and a
+  homophone costs roughly a word of coverage. **The 40% floor looks correctly
+  placed** on this evidence, and the open question from 25 November — whether a
+  beat written as a direction can be found in adjacent speech — now has a
+  number rather than an opinion against it.
+- **Captions land on the words.** Four frames sampled inside four beats each
+  carried exactly the line `captions.ass` places at that timestamp, and the
+  segment boundaries on the output timeline (0–3.44, 3.44–7.80, 7.80–10.80,
+  10.80–13.96) sum to the file's actual duration.
+- **Compliance passed, `aiScenes` empty, and the summary under-claims
+  correctly:** `encoder.isLgpl: false` for the Mac's `libx264`, and
+  `font.isBrandFont: false`. Neither pretends to be the container's answer.
+
+**The defect — the hook overlay is near-illegible, and it is a one-line
+cause.** `AssStyle.highlight_hex` defaults to coral `#FF5A36`, which is chosen
+to be seen. `short.py:_style_for` overrides it with `brand.colours[-1]`, and
+its comment reasons "(deep teal first, coral third)" — but
+`examples/brand.sample.json` has **four** colours and the last is **ink
+`#14171C`**. So the Overlay style renders near-black text with a near-black
+outline (`Style: Overlay,Arial,51,&H001C1714,…,&H00000000`), while the body
+captions stay correctly white-on-black. The same wrong colour is what the
+bold-highlight caption emphasis uses.
+
+The irony is exact: `_style_for`'s own comment says "a caption in the brand's
+dark primary over somebody's dark living room is unreadable", and the overlay
+does precisely that. **No amount of reading the code found this; rendering one
+video did.** It is cosmetic rather than a correctness, rights or compliance
+failure, so it does not go into #44 — it is a separate small pull request
+against `short.py`, and it wants a deliberate rule (an accent with contrast,
+not an index) rather than swapping `[-1]` for `[2]`.
+
+---
+
+## D172 — configuring the preview secrets turned an advisory gate into a blocking one, so the stuck migration reaches every pull request, not just the ones carrying a migration
+
+> ### ⚠ Corrected 1 December 2026, later the same evening — PLATFORM's finding
+>
+> **The mechanism below is right. One consequence I drew from it is wrong, and
+> it is wrong in the more dangerous direction.**
+>
+> I wrote that `e2e` reporting **skipping** cannot satisfy the `main` ruleset,
+> and therefore that "no code-changing pull request can merge into `main`".
+> **PLATFORM established independently that a skipped required GitHub Actions
+> job does satisfy branch protection**, and the repository agrees:
+>
+> | PR | `e2e` conclusion | `mergeable` | `mergeStateStatus` |
+> |---|---|---|---|
+> | #70 | **`SKIPPED`** | **`MERGEABLE`** | `UNSTABLE` |
+> | #87 | **`SKIPPED`** | **`MERGEABLE`** | `UNSTABLE` |
+>
+> `UNSTABLE` means a **non-required** check is failing — `preview-schema`.
+> Required `verify` and `pipeline` pass, and the skipped `e2e` counts as
+> satisfied. Neither PR is blocked by the ruleset.
+>
+> **How I got it wrong:** I read `mergeStateStatus: BLOCKED` on #70 and blamed
+> the skipped `e2e`. #70 was a **draft** at that moment, and a draft is
+> `BLOCKED` whatever its checks say. Marking it ready turned it `UNSTABLE`. I
+> had one observation consistent with two explanations and asserted the one I
+> was already looking for, without separating them.
+>
+> **The real finding is the inverse, and it is worse than a freeze.** A frozen
+> queue is loud: nothing merges and somebody asks why. What actually exists is
+> **silent**: `preview-schema` fails, `e2e` never runs, and the ruleset is
+> satisfied anyway — so a pull request can merge with its browser suite having
+> never executed, reported as a required check in good standing. The table
+> below, which I offered as proof of a lockout, is really a list of three pull
+> requests that **could** merge untested.
+>
+> **PLATFORM owns the shared CI enforcement implementation and this fix.**
+> Nothing here is to be changed from SCAN: no `ci.yml` edit, no `needs`
+> rewiring, no ruleset change. SCAN's part was to measure it and hand it over.
+>
+> **What survives unchanged:** the escalation mechanism, every measured check
+> result, and **D170 and D171 in full**. PR #44 remains a genuine **acceptance
+> and migration dependency** — preview's ledger still holds its migration and
+> `db push` still refuses — but it is **not** a guaranteed technical
+> branch-protection lock, and must not be described as one. Where this decision
+> says "shut", "frozen" or "cannot merge", read **"fails `preview-schema` and
+> runs no browser suite"**.
+
+**1 December 2026, evening.** D170 diagnosed the shared-preview ledger and
+D171 ruled that the resolution is to integrate PR #44 rather than edit
+preview's history. Both described the blast radius as *migration-bearing pull
+requests*. **That was measured before the preview secrets existed, and it is
+now wrong in a way that matters: the freeze covers every pull request that
+changes code.** Recorded as its own decision rather than an edit to D170,
+because the mechanism is different and the scope is the thing people act on.
+
+### How a gate that was green became a gate that is red, with nothing in between
+
+`preview-schema` in `ci.yml` decides whether to do anything from
+`changes.outputs.code`:
+
+```yaml
+RUN: ${{ needs.changes.outputs.code != 'false' }}
+HAS_MIGRATION_CHANGE: ${{ needs.changes.outputs.migrations }}
+```
+
+So it wakes for **any** code change and sleeps only for a documentation-only
+diff. `HAS_MIGRATION_CHANGE` is not what gates the work; it is consulted once,
+inside the guard, and only on the unconfigured path:
+
+```bash
+if [ -z "$PREVIEW_REF" ] || [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+  echo "configured=false" >> "$GITHUB_OUTPUT"
+  if [ "$HAS_MIGRATION_CHANGE" = "true" ]; then exit 1; fi   # a migration cannot pass unchecked
+  echo "::warning::Preview migration secrets are not set, so preview's schema was not checked."
+  exit 0                                                      # code-only is waved through
+fi
+```
+
+That branch is a reasonable design — refuse a migration you cannot verify,
+warn about everything else. **Its effect, though, was that from 25 November to
+1 December a code-only pull request passed `preview-schema` without the job
+ever contacting preview.** PR #70's own green `preview-schema` on `554bab3`,
+18 seconds, is one of those: a pass that proved nothing.
+
+Adding `SUPABASE_PREVIEW_PROJECT_REF`, `SUPABASE_PREVIEW_ACCESS_TOKEN` and
+`SUPABASE_PREVIEW_DB_PASSWORD` on 1 December — done for #79, and correct to do
+— took the `configured=false` branch away. Every code-changing pull request now
+reaches `supabase db push --remote --dry-run`, which fails against the ledger
+D170 describes:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653` is PR #44's `video_pipeline.sql`. And the second half of the
+blast radius is one line further down the workflow:
+
+```yaml
+e2e:
+  needs: [changes, preview-schema]
+```
+
+`e2e` does not run when `preview-schema` fails — it reports **skipping** — and
+`e2e` is one of the three checks the `main` ruleset requires, with `verify` and
+`pipeline`. A skipped required check is not a satisfied one.
+
+### Measured the same evening, across workstreams
+
+| PR | Owner | Carries a migration? | `verify` | `pipeline` | `preview-schema` | `e2e` | Can merge? |
+|---|---|---|---|---|---|---|---|
+| **#70** | SCAN | **no** | ✅ | ✅ | ❌ | **skipping** | **no** |
+| **#47** | GEN | **no** | ✅ | ✅ | ❌ | **skipping** | **no** |
+| **#79** | SCAN | yes | — | — | ❌ | — | no, as before |
+| #44 | VIDEO | yes | ✅ stale | ✅ stale | not run | ✅ stale | no — `DIRTY` |
+
+**Two of the three blocked pull requests carry no migration at all.** #70 is
+six documentation and two source files; #47 is a dev screen. Neither can reach
+`main`, and neither did anything wrong.
+
+Documentation-only pull requests still merge, because `code` is `false` and
+both jobs short-circuit — which is how #83, #84 and #85 landed today, and how
+this decision reaches `main`.
+
+### What follows, and what explicitly does not
+
+**The root cause has not changed, and neither has the remedy.** One unmerged
+pull request's migration sits in a shared mutable ledger. D171's answer — merge
+#44 properly — remains the answer, and it now unblocks three pull requests
+rather than one.
+
+Two alternatives exist and **neither is taken here**:
+
+1. **Gate the dry run on `HAS_MIGRATION_CHANGE` instead of `code`**, so a pull
+   request that touches no migration is not asked to prove preview's schema.
+   This is arguably the workflow's own stated intent, and it is also a
+   **reduction in coverage** — `e2e` runs against preview, so keeping preview
+   in step with every code change is part of why the job runs at all. It is a
+   relaxation of a drift check, which this session is explicitly forbidden to
+   make, so it is written down and left to Vlad.
+2. **Remove the three preview secrets again**, restoring the warn-only path.
+   That unblocks #70 and #47 and re-blocks #79 harder, trades a real check for
+   a cosmetic one, and is a credential change. Also Vlad's alone.
+
+**What was not done, and will not be:** no `migration repair`, no ledger edit,
+no `--status reverted`, no dropped objects, no preview reset, no automatic
+history repair, and **no edit to `ci.yml`**. The gate is behaving exactly as
+written; what changed is that it is finally switched on.
+
+### The lesson worth keeping past this week
+
+**A gate that cannot run is indistinguishable from a gate that passes**, and
+`preview-schema` reported the same green tick for both for six days. The
+warn-and-continue branch was written for a repository that had not configured
+its secrets yet, which is a sensible thing to accommodate once and a dangerous
+thing to leave in place, because the day the secrets arrive, every previously
+green result silently stops meaning what it meant. The 18-second pass on
+`554bab3` is the artefact: it is cited in PR #70's own evaluation card as
+evidence the branch was clean against preview, and it was never evidence of
+anything.
+
+### Evidence
+
+`gh pr checks 70` after the 1 December reconciliation → `preview-schema` fail
+33s/18s, `e2e` skipping, `verify` and `pipeline` pass. The same shape on
+`gh pr checks 47`. Failure log, run `46783662240`: `HAS_MIGRATION_CHANGE:
+false`, `Target: project mirrorline-preview · production`, then `Remote
+migration versions not found in local migrations directory` naming
+`20261125183653`. `ci.yml:272–374` for the guard and `ci.yml:375–379` for
+`e2e`'s `needs`. Ruleset read from the API: `main` requires `verify`,
+`pipeline`, `e2e`. D172 verified unused in all seven worktrees before it was
+taken.
+
+---
+
+## D154 — slice 1 integrates switched off, and three release-safety corrections land with it
+
+**1 December 2026.** VIDEO range D150–D159; D152 is reserved by #46 and D153
+is the reconciliation, so this is D154. Four changes inside #44, all approved
+by Vlad, all narrow. The separation they encode is the point: **integrating
+slice 1 and activating it are two decisions, and only the first is being
+taken.**
+
+### 1. `VIDEO_ENABLED`, enforced in the actions rather than the interface
+
+The release blocker was not a bug in slice 1. The schema, the RLS, the
+migration and the render path are all sound. The problem was *sequencing*: the
+merge is also the production deploy, `VideoPanel` rendered unconditionally on
+`/app/upload`, and no production render worker exists. A client would have
+uploaded, consumed storage, queued a `render-cuts` job nothing could claim,
+read "Making your video…" indefinitely, and then been refused every retry by
+`jobs_one_pending_per_kind`. **One upload would have disabled the feature
+permanently for that workspace while claiming to be working.**
+
+`apps/web/lib/video/feature-flag.ts` is the switch, and three properties
+matter more than the code:
+
+- **It defaults closed.** Absent, empty, `false`, `0`, `maybe`, a typo — all
+  disabled. Only `1`, `true`, `yes`, `on` enable it. A flag that defaults open
+  fails open the first time a deployment forgets it, and for this feature
+  failing open *is* the dead end.
+- **It is server-only.** No `NEXT_PUBLIC_` prefix, so it is never inlined into
+  the browser bundle and there is no client-side override to flip.
+- **Enforcement is in the three server actions, not the page.** A server
+  action is a public endpoint whether or not a component calls it — the
+  file's own header already said so about workspace spoofing. Hiding the panel
+  is done too, for the ordinary reason that offering something you will refuse
+  is a bad interface, but it is the second line and never the first.
+
+`startRenderAction` is the one that matters most, because it is the insert.
+`createFootageUploadAction` is gated **before the session is read**, so a
+disabled feature mints no storage token and does not need a signed-in user to
+say no. `approveRenderAction` is gated as well, which strands nothing: with
+the flag off from the start, production holds no render to approve.
+
+The boundary tests assert the downstream modules are **never reached** rather
+than that a refusal came back — a refusal returned *after* the job insert is
+precisely the failure being prevented. 57 tests across the two files, covering
+absent, `false`, invalid, each action, the full client sequence, the
+unauthenticated case, and the enabled path in an isolated fixture environment.
+The sample `UploadScreen`, the niche scan and every other upload are untouched
+by the flag; they have no job and no storage behind them.
+
+### 2. `migrate-preview.yml` is deleted, and D151 was half-right
+
+Removing the `ref` **input** did not remove the ref. The checkout takes
+`github.ref`, so the branch the dispatch is launched from is the branch applied
+to the shared preview ledger, and nothing restricted which branch that could
+be. D151's production-ref comparison guards the *target* and never the
+*source*. PLATFORM found it; the reading is correct and I agree with it.
+
+`ci.yml`'s `preview-schema` job did not exist when D151 was written and now
+does the same work per pull request, with the branch implied by the pull
+request rather than chosen at dispatch time. Two mechanisms against one shared
+mutable ledger is one too many, and the one being kept is the one that cannot
+be pointed at an arbitrary branch. No replacement workflow. Nothing else in
+shared CI touched — PLATFORM owns that.
+
+### 3. `Dockerfile.video` installs `--locked`
+
+The same hole as D153 §3, from the other side. Without `--locked`, `uv sync`
+re-resolves at build time and the image can differ from every environment the
+code was tested in — which is not hypothetical, because that is exactly how
+PyAV 19 would have reached the container after `av<19` was already in
+`pyproject.toml`. The bound fixes the resolution; `--locked` is what makes the
+image take it. It also fails the build loudly on lockfile drift instead of
+quietly resolving something nobody reviewed.
+
+Verified before the change, not asserted after it: `uv lock --check` reports no
+drift, and `uv sync --locked --no-editable --extra transcribe` resolves to
+av 18.1.0 and faster-whisper 1.2.1 — the versions the tests ran against.
+
+### 4. What this explicitly does not claim
+
+The flag makes #44 safe to *integrate*. It does not make video ready, and the
+list is not being quietly shortened: the shipping container has still **never
+been built** (no container tooling on this machine, and installing it is not
+authorised), there has been **no real owner-supplied footage**, no production
+worker, no canonical manifest, no provenance or content-class enforcement, no
+caption-contrast fix, no VT-01–VT-12, and no four-video rehearsal. The
+1 December render proved the pipeline runs and found a defect; it is not
+commercial acceptance and must not be cited as any.
+
+The flag stays **off in production** until those are satisfied. Turning it on
+is a separate decision, on a separate day, with separate evidence.

@@ -39,6 +39,13 @@ supabase/.temp/
 test-results/
 .gstack/
 
+# Rendered video from local acceptance rehearsals (D154 §4, D153 §7). Kept on
+# disk so the owner can play the artifact and re-check its hash; never
+# committed, because these are multi-megabyte MP4s and git is not where video
+# belongs. The hashes and the measurements live in docs/, which is the part
+# worth versioning.
+test-artifacts/
+
 # iCloud conflict copies. This repo lives under ~/Documents, and iCloud
 # resolves a sync conflict by writing a second file beside the first with " 2"
 # before the extension — `calendar-view 2.tsx` next to `calendar-view.tsx`.
