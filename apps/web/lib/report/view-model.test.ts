@@ -29,6 +29,7 @@ import {
   formatCards,
   keyFindings,
   materialOmissions,
+  opportunitySummary,
   reportReference,
   omittedComponents,
   platformsObserved,
@@ -291,6 +292,82 @@ describe('the report reference a person can read aloud (RQ-02)', () => {
     const id = '3b803aa7-602c-4881-86fd-6e3786ba46e3'
     expect(reportReference(id)).not.toBe(id)
     expect(id.toUpperCase()).toContain(reportReference(id).replace('MR-', '').replace('-', ''))
+  })
+})
+
+describe('a brief is only counted complete if the validator says so', () => {
+  // The header read "3 complete briefs" from `snapshot.briefs.length` while
+  // three of those briefs printed "Still to be filled in on this brief:
+  // four-beats" underneath. A count is not a verdict, and `SnapshotBrief`
+  // already carries the verdict.
+
+  /** A brief with no `Hook` beat, so `beatArc` reports `four-beats` absent. */
+  function hooklessIdea(formatName: string): VideoIdea {
+    return {
+      ...idea(formatName),
+      beats: [
+        { label: 'Setup', text: 'Most owners repeat the cue, louder.' },
+        { label: 'Why it fails', text: 'The word already means ignore me.' },
+        { label: 'Payoff', text: 'Reward the turn, not the arrival.' },
+        { label: 'Call to action', text: 'Try it on one walk this week.' },
+      ],
+    }
+  }
+
+  function viewWith(ideas: readonly VideoIdea[]) {
+    return reportView({
+      snapshot: buildReportSnapshot({
+        reportId: 'report-1',
+        niche: 'independent dog trainers',
+        findings: findings(),
+        firstVideos: ideas,
+        approvedFacts: ['We train force-free in Austin'],
+        isSample: false,
+      }),
+      brandName: null,
+      serviceArea: null,
+      scannedAt: null,
+      guaranteeText: GUARANTEE_TEXT,
+      guaranteePolicyVersion: GUARANTEE_POLICY_VERSION,
+    })
+  }
+
+  it('counts an incomplete brief in produced but not in complete', () => {
+    // Arrange — four beats, canonical-looking, but no hook.
+    const first = viewWith([hooklessIdea('The correction')]).firstVideos
+
+    // Assert
+    expect(first.state).toBe('rendered')
+    if (first.state !== 'rendered') return
+    expect(first.data.produced).toBe(1)
+    expect(first.data.complete).toBe(0)
+  })
+
+  it('counts a brief carrying the full arc as complete', () => {
+    const first = viewWith([idea('The correction')]).firstVideos
+
+    expect(first.state).toBe('rendered')
+    if (first.state !== 'rendered') return
+    expect(first.data.complete).toBe(1)
+  })
+
+  it('never reports more complete than produced', () => {
+    const mixed = viewWith([idea('The correction'), hooklessIdea('The myth')]).firstVideos
+
+    expect(mixed.state).toBe('rendered')
+    if (mixed.state !== 'rendered') return
+    expect(mixed.data.produced).toBe(2)
+    expect(mixed.data.complete).toBe(1)
+    expect(mixed.data.complete).toBeLessThanOrEqual(mixed.data.produced)
+  })
+
+  it('agrees with the per-brief verdict it is summarising', () => {
+    // The count must be the validator's, not a second opinion about it.
+    const first = viewWith([idea('The correction'), hooklessIdea('The myth')]).firstVideos
+
+    if (first.state !== 'rendered') return
+    const fromBriefs = first.data.briefs.filter((brief) => brief.isComplete).length
+    expect(first.data.complete).toBe(fromBriefs)
   })
 })
 
@@ -694,5 +771,74 @@ describe('what the client is told about an absence', () => {
       // "developer-oriented omission diagnostic" this is written to avoid.
       expect(omission.note).not.toContain(omission.reason)
     }
+  })
+})
+
+describe('the executive opportunity summary (RQ-16)', () => {
+  const snap = snapshotOf()
+
+  function summaryOf(overrides: Partial<Parameters<typeof opportunitySummary>[0]> = {}) {
+    return opportunitySummary({
+      brandName: 'Oakline Dog Training',
+      formats: findings().topFormats,
+      briefs: snap.briefs,
+      postsObserved: 1,
+      sourcesConsulted: 1,
+      ...overrides,
+    })
+  }
+
+  it('returns null rather than an empty block when there is nothing to summarise', () => {
+    expect(summaryOf({ formats: [], briefs: [] })).toBeNull()
+  })
+
+  it('names the client rather than the niche', () => {
+    expect(summaryOf()?.supported.join(' ')).toContain('Oakline Dog Training')
+  })
+
+  it('falls back to a neutral subject when there is no trading name', () => {
+    const text = summaryOf({ brandName: null })?.supported.join(' ') ?? ''
+
+    expect(text).toContain('this account')
+    expect(text).not.toContain('null')
+  })
+
+  it('says the evidence is direction rather than performance when no post was observed', () => {
+    const summary = summaryOf({ postsObserved: 0 })
+
+    expect(summary?.evidenceCharacter).toContain('no observed posts')
+    expect(summary?.evidenceCharacter).toContain('rather than as measured performance')
+  })
+
+  it('promises no outcome anywhere in it', () => {
+    // The one assertion that matters commercially. Non-negotiable 7 forbids
+    // guarantees of views, followers or growth, and a summary is exactly where
+    // that language arrives.
+    const summary = summaryOf()
+    const all = [
+      ...(summary?.supported ?? []),
+      ...(summary?.nextSteps ?? []),
+      summary?.evidenceCharacter ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    for (const banned of ['will grow', 'guarantee', 'more followers', 'more views', 'increase']) {
+      expect(all).not.toContain(banned)
+    }
+  })
+
+  it('only quotes fit reasons the scan actually wrote', () => {
+    const withoutReasons = summaryOf({
+      formats: [{ name: 'The correction', whyItWorks: 'x', beats: [], fit: 9, fitReason: null }],
+    })
+
+    expect(withoutReasons?.supported.join(' ')).toContain('did not record why')
+  })
+
+  it('counts only briefs the validator calls complete', () => {
+    const none = summaryOf({ briefs: [] })
+
+    expect(none?.supported.join(' ')).not.toContain('ready-to-film')
   })
 })

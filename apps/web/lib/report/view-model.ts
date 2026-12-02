@@ -150,6 +150,92 @@ export function reportReference(reportId: string): string {
   return `MR-${hex.slice(0, 4)}-${hex.slice(4, 8)}`
 }
 
+/**
+ * The executive summary a business owner reads first (RQ-16).
+ *
+ * Every line is assembled from something already in the report — the formats
+ * the scan found and why each was judged to fit, what the evidence actually
+ * consists of, and the objectives the briefs were written against. **Nothing
+ * here is new information**, which is the point: a summary that introduced a
+ * finding would be a finding nobody had grounded.
+ *
+ * Three rules it follows:
+ *
+ * - **No performance claim.** It says what the evidence supports and what to
+ *   do next. It never says what will happen, because nothing measured that.
+ * - **Business-specific and general are separated**, because a reader cannot
+ *   otherwise tell "we found this about your niche" from "this is how short
+ *   video works".
+ * - **Returns `null` rather than padding.** With no formats and no briefs
+ *   there is no opportunity to summarise, and an empty summary block is the
+ *   faux-analytics §8.1 forbids.
+ */
+export interface OpportunitySummaryData {
+  /** What the available evidence supports, in this niche, for this account. */
+  readonly supported: readonly string[]
+  /** What the client should do next. Practical, and none of it a promise. */
+  readonly nextSteps: readonly string[]
+  /** What the evidence is made of, stated before any of it is relied on. */
+  readonly evidenceCharacter: string
+}
+
+export function opportunitySummary(input: {
+  readonly brandName: string | null
+  readonly formats: readonly FormatFinding[]
+  readonly briefs: readonly SnapshotBrief[]
+  readonly postsObserved: number
+  readonly sourcesConsulted: number
+}): OpportunitySummaryData | null {
+  const { brandName, formats, briefs, postsObserved, sourcesConsulted } = input
+  if (formats.length === 0 && briefs.length === 0) return null
+
+  const who = brandName ?? 'this account'
+  const complete = briefs.filter((brief) => brief.isComplete).length
+
+  // The fit reasons are the one genuinely account-specific thing the scan
+  // writes, so they lead. Formats without one are counted, never invented for.
+  const reasoned = formats.filter((format) => format.fitReason !== null)
+
+  const supported: string[] = []
+  if (formats.length > 0) {
+    supported.push(
+      `${formats.length} content ${formats.length === 1 ? 'format is' : 'formats are'} working in this niche, and ${
+        reasoned.length === 0
+          ? 'this scan did not record why each one suits you'
+          : `${reasoned.length} of them ${reasoned.length === 1 ? 'carries a stated reason' : 'carry stated reasons'} for suiting ${who}`
+      }.`,
+    )
+  }
+  if (complete > 0) {
+    supported.push(
+      `${complete} ready-to-film ${complete === 1 ? 'brief rests' : 'briefs rest'} on a fact from your own profile, so nothing in ${
+        complete === 1 ? 'it' : 'them'
+      } claims anything you have not already told us.`,
+    )
+  }
+  for (const format of reasoned.slice(0, 2)) {
+    supported.push(`${format.name} — ${format.fitReason ?? ''}`)
+  }
+
+  const evidenceCharacter =
+    postsObserved === 0
+      ? `This report rests on ${sourcesConsulted} published ${sourcesConsulted === 1 ? 'source' : 'sources'} and no observed posts, so read the formats as informed direction rather than as measured performance.`
+      : `This report rests on ${postsObserved} observed ${postsObserved === 1 ? 'post' : 'posts'} and ${sourcesConsulted} published ${sourcesConsulted === 1 ? 'source' : 'sources'}.`
+
+  const nextSteps: string[] = []
+  if (complete > 0) {
+    nextSteps.push(
+      `Film the ${complete === 1 ? 'brief' : 'briefs'} below as written — each one names its shots, its length and what it must not say.`,
+    )
+    nextSteps.push('Post them across a week rather than together, so each gets its own audience.')
+  }
+  nextSteps.push(
+    'Bring the results back and we will tell you which format to repeat, from your own numbers rather than from this research.',
+  )
+
+  return { supported, nextSteps, evidenceCharacter }
+}
+
 /** The honest half of scan metrics: counts of things we really looked at. */
 export interface ScanCountsData {
   readonly postsObserved: number
@@ -201,6 +287,15 @@ export interface FirstVideosData {
   readonly briefs: readonly SnapshotBrief[]
   /** What we produce, stated rather than compared to the sample's ten. */
   readonly produced: number
+  /**
+   * How many of those carry every component the contract asks for.
+   *
+   * Separate from `produced`, and read off `SnapshotBrief.isComplete` rather
+   * than recomputed: the header said "3 complete briefs" from a raw count
+   * while three of them printed "Still to be filled in on this brief:
+   * four-beats" underneath. A count is not a verdict.
+   */
+  readonly complete: number
   readonly guaranteeRequires: number
 }
 
@@ -437,6 +532,7 @@ export function reportView(input: ReportViewInput): ReportView {
       : render('first-videos', {
           briefs: snapshot.briefs,
           produced: snapshot.briefs.length,
+          complete: snapshot.briefs.filter((brief) => brief.isComplete).length,
           guaranteeRequires: GUARANTEE_FORMATS_REQUIRED,
         })
 

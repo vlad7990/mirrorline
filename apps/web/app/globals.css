@@ -955,10 +955,32 @@
     break-inside: auto;
   }
 
-  [data-print-region] li,
+  /* `li` is where the first attempt at this still went wrong. Each filming
+     brief is an `<li>` (`report-briefs.tsx`), and a brief with its notes
+     expanded is about a page tall — so "keep a list item together" meant
+     "never split a brief", and a brief that could not fit the space left
+     jumped to a fresh page and stranded the rest of the previous one. Pages 4,
+     6 and 8 of the second PDF are that rule, not the original one.
+
+     So the atomic set excludes anything explicitly marked as flowing. The
+     brief carries `data-print-flow`; a bullet in a shot list does not. */
+  [data-print-region] li:not([data-print-flow]),
   [data-print-region] dl > div,
   [data-print-region] figure {
     break-inside: avoid;
+  }
+
+  [data-print-region] li[data-print-flow] {
+    break-inside: auto;
+  }
+
+  /* A section heading and its eyebrow travel with the content under them.
+     "Scope / What this report does not claim" was landing alone at the foot of
+     a page because the heading group is two elements, and `break-after` on the
+     `h2` says nothing about the label above it. */
+  [data-print-region] header {
+    break-inside: avoid;
+    break-after: avoid;
   }
 
   [data-print-region] p,
@@ -1013,7 +1035,10 @@
      ------------------------------------------------------------------------- */
   [data-print-region] .report-cover {
     margin: -16mm -16mm 0;
-    padding: 28mm 16mm;
+    /* Was 28mm/16mm, which put the wordmark and the title closer to the trim
+       than anything else in the document. A cover is the one page where the
+       margin is the design. */
+    padding: 34mm 24mm;
     min-height: 200mm;
     background: var(--color-ink-900);
     color: var(--color-on-ink-900);
