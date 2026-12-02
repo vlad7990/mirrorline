@@ -26,6 +26,8 @@ import {
   FORMAT_CARDS_WANTED,
   KEY_FINDINGS_WANTED,
   REPORT_COMPONENTS,
+  coverEvidenceBasis,
+  fitBand,
   formatCards,
   keyFindings,
   materialOmissions,
@@ -479,11 +481,44 @@ describe('key findings', () => {
 })
 
 describe('format cards', () => {
-  it('carries the fit and the reason behind it', () => {
+  it('carries the fit as a band and the reason behind it', () => {
     const cards = formatCards(findings())
 
-    expect(cards[0]?.fit).toBe(9)
+    expect(cards[0]?.fitBand).toBe('strong')
     expect(cards[0]?.fitReason).toContain('Fit 9')
+  })
+
+  it('carries no number for fit at all', () => {
+    // RQ-05, second pass. A caption beside a scored bar did not stop the number
+    // being read as a measurement, so the number does not reach the card. The
+    // field is absent rather than unused, and this is the test that keeps it
+    // absent — a later change that re-adds `fit` fails here rather than in a
+    // screenshot review.
+    const cards = formatCards(findings())
+
+    expect(cards[0]).not.toHaveProperty('fit')
+    expect(JSON.stringify(cards)).not.toContain('"fit"')
+  })
+
+  it.each([
+    [10, 'strong'],
+    [8, 'strong'],
+    [7, 'good'],
+    [6, 'good'],
+    [5, 'possible'],
+    [4, 'possible'],
+    [3, 'weak'],
+    [0, 'weak'],
+  ])('bands fit %i as %s', (fit, band) => {
+    expect(fitBand(fit)).toBe(band)
+  })
+
+  it('bands a fit outside the scale rather than returning nothing', () => {
+    // `normaliseFit` clamps to 0–10 upstream, so these should not arrive. If
+    // one does, a band is still returned: a card with no label would render an
+    // empty chip, which reads worse than an honest "weak".
+    expect(fitBand(-1)).toBe('weak')
+    expect(fitBand(99)).toBe('strong')
   })
 
   it('keeps at most four', () => {
@@ -840,5 +875,67 @@ describe('the executive opportunity summary (RQ-16)', () => {
     const none = summaryOf({ briefs: [] })
 
     expect(none?.supported.join(' ')).not.toContain('ready-to-film')
+  })
+
+  it('says formats are "working" only when a post was actually observed', () => {
+    const observed = summaryOf({ postsObserved: 3 })?.supported.join(' ') ?? ''
+
+    expect(observed).toContain('working in this niche')
+  })
+
+  it('says "recommended", not "working", when no post was observed', () => {
+    // The defect the owner found on the artefact: the summary asserted that
+    // three formats *are working* in a report whose own metrics section printed
+    // zero observed posts. The verb follows the evidence.
+    const text = summaryOf({ postsObserved: 0 })?.supported.join(' ') ?? ''
+
+    expect(text).toContain('recommended for this niche')
+    expect(text).toContain('rather than from posts this scan observed')
+    expect(text).not.toContain('working in this niche')
+  })
+})
+
+describe("the cover's evidence disclosure", () => {
+  it('says what was observed and what was consulted', () => {
+    expect(coverEvidenceBasis({ postsObserved: 12, sourcesConsulted: 4, evidenceCaveat: null })).toBe(
+      'Based on 12 observed posts and 4 published sources.',
+    )
+  })
+
+  it('singularises one of each', () => {
+    const text = coverEvidenceBasis({ postsObserved: 1, sourcesConsulted: 1, evidenceCaveat: null })
+
+    expect(text).toBe('Based on 1 observed post and 1 published source.')
+  })
+
+  it('states the absence of observed posts rather than omitting the fact', () => {
+    // The cover used to disclose this by *not rendering a row*, and an absent
+    // row tells a reader nothing. With zero posts the sentence has to say so,
+    // because a cover is where a forwarded PDF is read.
+    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 4, evidenceCaveat: null })
+
+    expect(text).toContain('no observed posts')
+    expect(text).toContain('informed direction, not as measured performance')
+  })
+
+  it('says nothing is a measurement when neither was found', () => {
+    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 0, evidenceCaveat: null })
+
+    expect(text).toContain('nothing in it is a measurement')
+  })
+
+  it('never states a post count when none were observed', () => {
+    for (const sources of [0, 1, 9]) {
+      const text = coverEvidenceBasis({
+        postsObserved: 0,
+        sourcesConsulted: sources,
+        evidenceCaveat: null,
+      })
+
+      // No "N observed posts" for any non-zero N, and none of the old
+      // unconditional wording that asserted posts had been read.
+      expect(text).not.toMatch(/\b[1-9]\d* observed post/)
+      expect(text).not.toContain('read from public posts')
+    }
   })
 })
