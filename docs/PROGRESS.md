@@ -9792,3 +9792,171 @@ content class, a provenance record or a schema version — and it is answered in
 exact fields and where they live. Two rows of `types.ts`'s mapping table were
 wrong against their real `segment.ts` and are corrected. **No competing
 manifest was created and no fixture compatibility was claimed.**
+
+# GEN — implementation checkpoint and integration readiness, 1 December 2026
+
+Written at Vlad's instruction to close this session cleanly at ~75% context.
+**No implementation was begun, no migration applied, no pull request opened, no
+merge performed, no provider call made.** Checkpoint only.
+
+## State, verified at the time of writing rather than remembered
+
+| | Packet A | Packet B |
+|---|---|---|
+| branch | `feat/ai-generation-v4-dev-screen` | `feat/gen-durable-reliability` |
+| HEAD | **`b586b0d`** | **`eaa6e39`** |
+| local vs remote | identical | identical |
+| vs `origin/main` | 0 behind, 7 ahead | 0 behind, 10 ahead |
+| relationship | — | 3 ahead of Packet A, 0 behind |
+| migrations in tree | **20 — none new** | **21 — one new, ours** |
+| pull request | #47, OPEN, `MERGEABLE`/`UNSTABLE`, auto-merge **off** | **none** |
+| workflow runs | CI ran on `b586b0d` | **0, across three pushes** |
+| decisions | D145 | D146 |
+| evidence | E-GEN-008 | E-GEN-009, E-GEN-010 |
+| `pnpm test` | **2,174 across 111 files** | **2,368 across 115 files** |
+
+Working tree **clean**, **0 stashes**, both branches pushed. No monitors, no
+background GEN operations, no unfinished writes. The only long-running local
+processes are the editor's own Playwright MCP servers, which are not GEN's.
+
+**The two packets are preserved independently and must stay that way.** Packet A
+carries the security correction and **no migration**, so it can integrate on its
+own schedule. Packet B carries the migration and is stacked on A only for the
+`WorkspaceAuthority` type; once A is on `main`, B stops being a stack.
+
+## Dependencies, as they actually stand today
+
+- **VIDEO #44 — `OPEN`, `MERGEABLE`/`CLEAN`.** The shared-preview integration
+  dependency, and the legitimate one (D170, D171). First in the queue.
+- **SCAN #79 — `OPEN`, but now `CONFLICTING`/`DIRTY`.** It was mergeable
+  earlier today. Observed, not touched: it is SCAN's branch and SCAN's to
+  reconcile. Second in the queue.
+- **GEN reliability migration — third, and not before the owner grants GEN
+  shared-preview migration ownership explicitly.**
+
+## A governance correction, recorded because it changes what I may rely on
+
+PLATFORM established independently that **a skipped required GitHub Actions job
+can satisfy branch protection**. D172's reading — that a skipped `e2e` check
+necessarily prevents a merge — is inaccurate. **D170 and D171 stand.** The
+correction belongs to PLATFORM and is not restated as a GEN decision.
+
+Two consequences for GEN specifically, and the second one corrects something
+this session said out loud:
+
+1. **The `preview-schema` failure is not a safeguard.** E-GEN-009 already says
+   so about the dry-run step; this generalises it. Neither a failing check, nor
+   a `CONFLICTING` status, nor GitHub's mergeability field is a migration
+   control. **The only control is the owner's explicit authorisation**, and the
+   only reason GEN's migration has not reached shared preview is that no pull
+   request exists for the branch carrying it.
+2. **I told Vlad PR #47 was "blocked by `preview-schema` regardless". Do not
+   rely on that sentence.** It was an inference about branch protection I had
+   no business drawing. What is actually true: auto-merge is off because I
+   turned nothing on, and #47's content is authorisation code, which I read as
+   inside non-negotiable 11's "auth" exception — so the merge is Vlad's
+   decision and not a consequence of CI.
+
+## Outstanding, and not to be read as more than it is
+
+- **The reliability migration has not been applied.** Not to shared preview,
+  not to production, not locally.
+- **`generation-operations.db.test.ts` is written and has NOT been executed.**
+  35 test blocks, 8 groups. Verified it cannot be silently counted: the
+  hermetic runner reports *"No test files found"* against its path.
+- **Database concurrency and transaction isolation are unverified.** The
+  advisory lock's behaviour under two real transactions is an assumption.
+- **RLS enforcement on `generation_operations` is unverified.** The fixture
+  suite asserts the migration *says* writes are revoked; whether PostgREST
+  refuses is a different question, and D98 is the precedent for those two
+  answers differing.
+- **Database privilege restrictions are unverified** for the same reason.
+- **`store.ts` and `reconcile.ts` have no production generation caller.** They
+  are not wired into the dev screen or any worker, because the table they need
+  exists in no database.
+- **Production generation-path integration is outstanding.**
+- **Provider acceptance is outstanding.** No live xAI call has ever been made.
+- **`GENERATION_ENABLED` must stay off in production.**
+
+**The reliability components are not operational production spending controls
+and must not be described as any.** `checkGenerationSpend` remains what it has
+always been: a pre-flight check against the cumulative monthly ledger — correct
+for one request at a time, racy under concurrency, blind to authorised-and-
+unbilled requests. The reservation mechanism that fixes that is written,
+fixture-tested, and **inert**.
+
+## The exact resumption sequence
+
+Five stages, in order. Nothing in a later stage starts before its predecessor
+is accepted.
+
+### A — after VIDEO #44 integrates
+
+1. Verify current `main` — fetch, read what moved, do not assume.
+2. Reconcile PR #47 through the approved process: merge `origin/main` into
+   `feat/ai-generation-v4-dev-screen`, never a rebase of a branch with an open
+   pull request, never a force-push.
+3. **Preserve the security corrections.** D144's reader-side authorisation and
+   D145's writer-side authority are the point of the packet; a conflict
+   resolution that weakens either is a defect, not a merge.
+4. Obtain **fresh** `preview-schema` and **actual** `e2e` results — not
+   inherited, not inferred. `e2e` has never run on this branch; it has only
+   ever been skipped.
+5. Prepare the owner-ready PR #47 security and production-impact report.
+6. **Obtain explicit owner merge authorisation.** Do not arm auto-merge.
+
+### B — after SCAN #79 integrates and the owner grants GEN migration ownership
+
+1. Reconcile `feat/gen-durable-reliability` with current `main` and the merged
+   security implementation.
+2. Review the migration's exact workflow consequences before anything is
+   pushed or opened — which jobs fire, on which trigger, against which project
+   ref.
+3. **Open the reliability pull request only when authorised.** Opening it is
+   what applies the migration to shared preview.
+4. Execute the approved preview database acceptance procedure.
+5. Run `generation-operations.db.test.ts` and the applicable
+   `pnpm test:rls-db` coverage.
+6. Verify, each as its own result rather than as one pass: concurrent
+   reservation behaviour under the advisory lock; durable idempotency under
+   simultaneous identical keys; workspace isolation and RLS; database
+   privilege restrictions for `anon` and `authenticated`.
+7. Record **E-GEN-010 acceptance** with the project, the applied migration
+   list and the date.
+
+### C — after database acceptance
+
+1. Integrate `store.ts` and `reconcile.ts` into the actual generation
+   execution path.
+2. Verify that a billable submission **cannot** bypass durable idempotency or
+   budget reservation — the test that matters is the one that tries.
+3. Verify provider response recovery, cancellation and settlement end to end.
+4. Run regression and acceptance coverage.
+
+### D — after VIDEO provides the canonical Video Manifest
+
+1. Integrate the authoritative schema. **Do not introduce a competing
+   manifest.**
+2. Complete the applicable VT-03 acceptance.
+3. Verify content-class and provenance interoperability. The four lists GEN
+   owes that work are in `docs/coordination/GEN_REPLY_TO_VIDEO_MANIFEST.md`,
+   along with three things that will bite: `location` is a local path and not a
+   storage path, our `beat.label` is `string` against their `BeatLabel`, and
+   our `seconds` is nullable against their required `durationS`.
+
+### E — after separate owner authorisation
+
+1. Execute the three approved live provider reality checks.
+2. Preserve provider retention and commercial-terms restrictions.
+3. **Do not enable customer-facing generation.** No commercial release.
+
+## Owner decisions outstanding
+
+1. **PR #47's merge.** Authorisation code; auto-merge off; Vlad's call.
+2. **GEN shared-preview migration ownership**, and with it permission to open
+   the reliability pull request. Not before #44 and #79.
+3. **Live provider authorisation** — separate, and not requested here.
+
+Nothing else. No `migrate-production` label is wanted, no payments, auth,
+secrets or deletion change is proposed, and no further implementation packet
+has been started.

@@ -504,6 +504,80 @@ real connection pool, behaviour when the advisory lock is contended by a
 long-running transaction, and whether the partial indexes are actually used by
 the planner for the exposure read.
 
+## E-GEN-011 · Checkpoint and integration readiness
+
+| | |
+|---|---|
+| Date | 1 December 2026 |
+| Evaluated HEADs | **`b586b0d`** (Packet A) · **`eaa6e39`** (Packet B) |
+| Category | **checkpoint**; the CI results quoted are CI's own |
+| Status | **CHECKPOINT** |
+
+Written at Vlad's instruction at ~75% context. **No implementation begun, no
+migration applied, no pull request opened, no merge performed, no provider call
+made.**
+
+**State, verified rather than remembered.** Working tree clean, 0 stashes, both
+branches pushed and identical to their remotes, both **0 behind** `origin/main`.
+Packet A is 7 ahead with **20 migrations and none of them new**; Packet B is 10
+ahead and 3 ahead of A, with **21 — the one new migration is ours**. PR #47 is
+`OPEN`, `MERGEABLE`/`UNSTABLE`, auto-merge **off**. Packet B has **no pull
+request and 0 workflow runs across three pushes**. No monitors and no background
+GEN operations.
+
+**CI on `b586b0d`:** `changes` SUCCESS 22s · `verify` **SUCCESS 1m29s** ·
+`pipeline` **SUCCESS 1m56s** · `preview-schema` FAILURE 28s (inherited —
+`20261125183653`, VIDEO #44's) · `e2e` SKIPPED. **`e2e` has never run on this
+branch**; it has only ever been skipped, which is why stage A of the resumption
+sequence asks for an *actual* result rather than a fresh skip.
+
+**Dependencies today:** VIDEO #44 `MERGEABLE`/`CLEAN`; **SCAN #79 has become
+`CONFLICTING`/`DIRTY`** — it was mergeable earlier today, and it is SCAN's to
+reconcile. Observed, not touched.
+
+### The governance correction, and what it retracts
+
+PLATFORM established independently that **a skipped required GitHub Actions job
+can satisfy branch protection**, so D172's reading — a skipped `e2e` necessarily
+preventing a merge — is inaccurate. **D170 and D171 stand.** PLATFORM owns the
+correction; it is not restated as a GEN decision.
+
+E-GEN-009 already recorded that the `preview-schema` dry-run failure is *not* a
+safeguard. This generalises it, and retracts a sentence of this session's own
+reporting:
+
+> **"PR #47 is blocked by `preview-schema` regardless" was an inference about
+> branch protection, and should not be relied on.**
+
+Neither a failing check, nor a `CONFLICTING` status, nor GitHub's mergeability
+field is a migration or merge control. The controls are: the owner's explicit
+authorisation, auto-merge being off because nothing armed it, and — for the
+migration — **the absence of a pull request on the branch that carries it**.
+
+### Outstanding, carried forward verbatim
+
+1. **The reliability migration has not been applied** — not shared preview, not
+   production, not locally.
+2. **`generation-operations.db.test.ts` is written and NOT executed.**
+3. **Database concurrency and transaction isolation: unverified.**
+4. **RLS enforcement: unverified.** The fixture suite asserts what the migration
+   *says*; D98 is the precedent for that differing from what Postgres does.
+5. **Database privilege restrictions: unverified.**
+6. **`store.ts` and `reconcile.ts` have no production generation caller.**
+7. **Production generation-path integration: outstanding.**
+8. **Provider acceptance: outstanding.** No live xAI call has ever been made.
+9. `GENERATION_ENABLED` must stay off in production.
+
+**The reliability components are not operational production spending controls.**
+`checkGenerationSpend` is still a pre-flight check against the cumulative
+monthly ledger — correct one request at a time, racy under concurrency, blind to
+authorised-and-unbilled requests. The reservation mechanism that fixes that is
+written, fixture-tested and **inert**.
+
+**Resumption sequence A–E** — in `docs/PROGRESS.md` under this date, with the
+owner decisions outstanding: PR #47's merge, GEN shared-preview migration
+ownership, and live provider authorisation.
+
 ## Standing limitations
 
 1. **Nothing in this log is live-tested.** Every PASS is a fixture or local
