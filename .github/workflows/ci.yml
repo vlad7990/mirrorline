@@ -377,6 +377,50 @@ jobs:
     # `preview-schema` first, because the browser suite runs against preview and
     # a suite run against a stale schema proves nothing (D136).
     needs: [changes, preview-schema]
+    # ==========================================================================
+    # `always()`, because a skipped required check reports Success
+    # ==========================================================================
+    #
+    # Without this, a `preview-schema` that does not succeed makes this job
+    # **skip**, and GitHub's own documentation says what that means:
+    #
+    # > A job depends on a failed job → The dependent job is skipped and **may
+    # > not block merging**. Use `always()` with `needs` for required checks
+    # > that depend on other jobs.
+    #
+    # > A job that is skipped will report its status as "Success". It will not
+    # > prevent a pull request from merging, even if it is a required check.
+    #
+    # Measured here, not inferred. PR #47 at `a3377a4` and PR #70 at `6879a12`
+    # both concluded `preview-schema=failure`, `e2e=skipped`, and GitHub
+    # reported them **MERGEABLE/UNSTABLE** — not BLOCKED. The control is PR #86
+    # at `f21168`, reported MERGEABLE/**BLOCKED** while `verify` was merely
+    # `in_progress`: BLOCKED is what an unsatisfied required check looks like,
+    # and UNSTABLE is not it. So the three checks the `main` ruleset requires
+    # were satisfied while all 422 browser tests had never run — which is D116's
+    # hole reopened by a different route.
+    #
+    # **`always()` rather than `!cancelled()`, and PR #70 is the reason.** The
+    # first draft of this fix used `!cancelled()` to avoid paying for a
+    # superseded run. Then run `46928514516` on `c13681f` showed the case that
+    # breaks: `supabase/setup-cli@v3` hung for ten minutes, `preview-schema` hit
+    # its own `timeout-minutes: 10`, and GitHub recorded the job as
+    # **`cancelled`** rather than `failure`. `e2e` skipped, and #70 went
+    # MERGEABLE/UNSTABLE exactly as if the dependency had failed. A condition
+    # that excludes cancellation therefore misses a real route into the hole.
+    # Four dependency outcomes have to be caught — `failure`, `cancelled`,
+    # `timed_out` and `skipped` — and only `always()` catches all four.
+    #
+    # **The cost argument that favoured `!cancelled()` was wrong.** It assumed
+    # this job would do its work on a cancelled run. It cannot: the guard below
+    # is the *first* step and exits non-zero, so nothing after it runs. A
+    # superseded run now pays about one runner-minute here, not the nineteen
+    # D124 removed. The concurrency group above is untouched.
+    #
+    # Decision number deliberately not taken: PLATFORM has no allocated range
+    # in CLAUDE.md, and a borrowed number is the collision the ranges exist to
+    # prevent. Vlad allocates one when this is approved.
+    if: ${{ always() }}
     # The keyed suite is 422 browser tests and has taken 12m38s and 15m31s on
     # this runner, so 20 left under five minutes of head-room — and `retries: 1`
     # now adds a second attempt for anything that fails. 30 is not a fix for
@@ -387,6 +431,18 @@ jobs:
     env:
       RUN: ${{ needs.changes.outputs.code != 'false' }}
     steps:
+      # First, and it exits non-zero rather than letting the job skip.
+      #
+      # The polarity is the one the `changes` job states for itself: absence has
+      # to cost something, or the hole is rebuilt with a friendlier face. A
+      # documentation-only change is exempt because `preview-schema` genuinely
+      # has nothing to do there and says so in its own first step.
+      - name: Preview's schema is current, or this check fails
+        if: needs.preview-schema.result != 'success' && needs.changes.outputs.code != 'false'
+        run: |
+          echo "::error title=e2e refused to run::preview-schema concluded '${{ needs.preview-schema.result }}'. The browser suite runs against preview, and a suite run against a stale schema proves nothing (D136). This step fails rather than letting the job skip, because a skipped job reports Success to the main ruleset and the merge would not be blocked."
+          exit 1
+
       - name: Nothing executable changed
         if: env.RUN != 'true'
         run: echo "Documentation only — see the \`changes\` job. No browser suite to run."
