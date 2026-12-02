@@ -320,6 +320,49 @@ const DEMO_FORMATS = [
   },
 ]
 
+/**
+ * The sources the briefs actually cite, so the count matches the citations.
+ *
+ * The fixture patched three briefs, each citing its own `example.test` guide,
+ * and left `sources_used` at the seed's single entry. The artefact therefore
+ * printed "1" under *Sources consulted* with three distinct guide URLs quoted
+ * in the evidence blocks a few pages later — a reader can count to three, and
+ * the one number on the page that was supposed to be a count was wrong.
+ *
+ * In a live scan `withNoteSources` derives `sourcesUsed` from the research
+ * notes, so the two agree by construction. A fixture that patches the briefs
+ * without patching the sources breaks that invariant by hand, which is what
+ * this constant exists to stop. The seed's own source is kept and kept first:
+ * it is the niche-level guide the formats rest on, and the three below are the
+ * per-brief ones.
+ */
+const DEMO_SOURCES = [
+  {
+    title: 'A published guide to reactive-dog content',
+    url: 'https://example-guide.test/reactive-dog-shorts',
+    domain: 'example-guide.test',
+    kind: 'guide',
+  },
+  {
+    title: 'Published advice on recall timing',
+    url: 'https://example.test/guides/recall-timing',
+    domain: 'example.test',
+    kind: 'guide',
+  },
+  {
+    title: 'A published position on aversive equipment',
+    url: 'https://example.test/guides/aversive-equipment',
+    domain: 'example.test',
+    kind: 'guide',
+  },
+  {
+    title: 'A published mat-settling protocol',
+    url: 'https://example.test/guides/settle-protocol',
+    domain: 'example.test',
+    kind: 'guide',
+  },
+]
+
 const DEMO_LENGTHS = [
   { secondsMin: 15, secondsMax: 22, note: 'Hook-led single point.', basis: 'guidance' },
   { secondsMin: 40, secondsMax: 60, note: 'Step-by-step demonstrations run longer.', basis: 'guidance' },
@@ -379,6 +422,8 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
         top_formats: DEMO_FORMATS,
         // RQ-08. The seed said 15-22s while a brief asked for 35, unexplained.
         lengths: DEMO_LENGTHS,
+        // The citations and the count have to agree. See `DEMO_SOURCES`.
+        sources_used: DEMO_SOURCES,
         // Internally consistent evidence (RQ-03, §17): this fixture observes
         // no posts, so no claim may say it came from one. Changed to guidance
         // rather than given a fabricated observation.
@@ -467,6 +512,39 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     const body = (await page.locator('body').textContent()) ?? ''
     expect(body).not.toContain('refund your $79')
 
+    // ----------------------------------------------------------------------
+    // Research attribution. This fixture observes no posts, so nothing on the
+    // page may read as measured performance — and these four were each a place
+    // where it did. Asserted against the rendered body rather than by locator
+    // because what matters is that the string is nowhere on the artefact.
+    // ----------------------------------------------------------------------
+
+    // No scored fit. Not "9 / 10" relabelled — no number out of ten at all.
+    expect(body).not.toMatch(/Fit\s*\d+\s*\/\s*10/)
+    await expect(page.getByText('Suits this business well').first()).toBeVisible()
+
+    // The executive summary says "recommended", because no post was observed.
+    expect(body).toContain('recommended for this niche')
+    expect(body).not.toContain('formats are working in this niche')
+
+    // The cover states the basis, and does not claim posts were read.
+    expect(body).toContain('no observed posts')
+    expect(body).not.toContain('was read from public posts')
+
+    // The limitations note no longer claims posts were examined.
+    expect(body).not.toContain('We looked at individual posts')
+
+    // The count of sources matches the number of distinct sources cited in the
+    // briefs' evidence blocks. Scoped to the metrics section, so the assertion
+    // is about the printed count rather than about the digit appearing
+    // somewhere on a long page.
+    const metrics = page.getByRole('region', { name: /The research behind this/ })
+    await expect(metrics.getByText(String(DEMO_SOURCES.length), { exact: true })).toBeVisible()
+    await expect(metrics.getByText('0', { exact: true })).toBeVisible()
+
+    // Generated outcomes are prohibited, not merely disclosed.
+    expect(body).toContain('may never be generated')
+
     await page.screenshot({
       fullPage: true,
       path: path.join(SHOTS, 'report-brief-v3--1440--light.png'),
@@ -493,6 +571,16 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
 
     await expect(pacing).toBeVisible()
     await expect(page.getByText(/Close on the lead going slack/).first()).toBeVisible()
+
+    // The heading cannot be stranded at a page foot with its fields overleaf.
+    // Asserted as the computed property under print emulation rather than by
+    // reading a raster: a screenshot review cannot tell a heading that happens
+    // to sit mid-page from one that is *prevented* from splitting, and only the
+    // second survives a content change.
+    const cutBlock = page
+      .locator('div', { has: page.getByText('How to cut it', { exact: true }) })
+      .last()
+    await expect(cutBlock).toHaveCSS('break-inside', 'avoid')
 
     await page.screenshot({
       fullPage: true,

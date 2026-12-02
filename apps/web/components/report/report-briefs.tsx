@@ -275,7 +275,12 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
       </div>
 
       {idea.creativeDirection === null ? null : (
-        <div>
+        // `break-inside-avoid` so the heading cannot be the last line on a
+        // page. These blocks are short — a label, four fields — and the
+        // printed V3 stranded "HOW TO CUT IT" at a page foot twice with its
+        // `<dl>` overleaf. Keeping each block whole is both the fix and the
+        // cheaper typesetting: nothing here is long enough to need splitting.
+        <div className="break-inside-avoid">
           <Eyebrow>How to cut it</Eyebrow>
           <dl className="m-0 mt-1 space-y-2">
             <Field label="Length">About {idea.creativeDirection.targetSeconds} seconds</Field>
@@ -286,8 +291,23 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
               <Field label="Optional B-roll">
                 {idea.creativeDirection.bRoll}
                 {/* Non-negotiable 4. A suggestion that could be generated is
-                    labelled where it is suggested, not in a footnote. */}
+                    labelled where it is suggested, not in a footnote.
+
+                    "Label it if generated" used to be the whole instruction,
+                    and on a B-roll line proposing a before-and-after pair that
+                    is the wrong instruction: a generated depiction of a
+                    customer's result is fabricated evidence, and a label on
+                    fabricated evidence is a labelled fabrication. Disclosure is
+                    the rule for a generated *scene*. It is not a rule that
+                    makes a generated *outcome* publishable. So the line says
+                    both, and the second one is a prohibition rather than a
+                    caveat. Enforced, not merely advised, by
+                    `fabricated-outcome-scene` in `brand-objective.ts`. */}
                 <AiLabel className="ms-2">Label it if generated</AiLabel>
+                <span className="ms-2 text-caption text-text-muted">
+                  A result, a testimonial or a before-and-after must be filmed for real. These may
+                  never be generated, labelled or not.
+                </span>
               </Field>
             )}
           </dl>
