@@ -1,5 +1,51 @@
 # Progress — morning handoff
 
+## 1 December 2026, late — the report quality pass, and where to pick it up
+
+Four SCAN branches are pushed and **none has an open pull request**, by
+instruction. Heads, so a resuming session does not have to guess:
+
+| Branch | Head | What it carries |
+|---|---|---|
+| `feat/report-editorial-quality` | `2061cf3` | Ten RQ fixes in shared report and print code, off `main` |
+| `feat/report-brief-demo-spec` | `1cd79c0` | The demonstration fixture and the `report-brief-v2*` artefacts |
+| `feat/scan-eval-guarantee-signals` | `2dcd0a6` | #87's measurement wired into #70's harness |
+| `feat/evidence-backing-measure` | `adb0b63` | PR #87 itself, unchanged |
+
+**Resumption, in order.** The editorial branch is the only one that can merge
+on its own — the other two sit on top of #70 and #79 and must wait for them.
+`feat/report-brief-demo-spec` contains a **local merge of `main` into #79's
+branch**; it was never pushed to `feat/validate-once`, which still points at
+`cd4cbe1`.
+
+1. Open a PR for `feat/report-editorial-quality` when authorised. It is off
+   current `main`, gates green, and depends on nothing.
+2. After #70 merges: PR `feat/scan-eval-guarantee-signals`. Verify first that
+   D134's gated set is still untouched —
+   `git diff --name-only origin/main...HEAD -- apps/web/lib/niche-scan/{research,write-leg,notes,scan,report}.ts apps/web/lib/scripts/{first-videos,fact-check}.ts`
+   must be empty, which is what keeps EV-4's evidence valid without a re-run.
+3. After #79 merges: rebase `feat/report-brief-demo-spec` onto it and drop the
+   local merge commit.
+4. Regenerate artefacts with
+   `npx playwright test e2e/report-brief-demo.spec.ts --project=chromium` from
+   `~/Developer/mirrorline/mirrorline-report`, which needs `apps/web/.env.local`
+   symlinked from the main worktree.
+
+**Artefacts.** Baseline and revised are both kept, in
+`docs/screens-built/report-brief*` on `feat/report-brief-demo-spec` and copied
+to `~/Desktop/MirrorLine-Demos/Reports/{Baseline,Revised}/`.
+
+**Two things are deliberately not done.** The report-level fixture banner
+(RQ-18) needs an `is_sample` column — the component exists and the route
+hardcodes `false` — and that is a migration, which is not authorised. The
+Pilot next step (RQ-17) is the `offer-ladder` component, held by D167 until
+the commercial release is authorised.
+
+**Not inspected: individual PDF pages.** `pdftoppm` is absent and installing
+poppler is a new dependency, so page-break behaviour after the print fixes is
+argued from the stylesheet and from the full print rendering, not seen page by
+page.
+
 ## 1 December 2026 — EV-4 ran, and the script agent writes a real brief three times out of three
 
 **What a user can now do, that they could not yesterday:** ask for a niche scan
