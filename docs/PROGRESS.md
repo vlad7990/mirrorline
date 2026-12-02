@@ -1,5 +1,83 @@
 # Progress — morning handoff
 
+## 1 December 2026 — EV-4 ran, and the script agent writes a real brief three times out of three
+
+**What a user can now do, that they could not yesterday:** ask for a niche scan
+and get back three filming briefs that are actually filled in — the objective,
+which observation supports the idea, the creative direction, and which approved
+profile facts the claims rest on — with every citation checked against a source
+we really hold, and anything unmatched removed rather than flagged.
+
+That was previously a claim the tests could not see. **It is now measured on
+live model behaviour**: Vlad ran EV-4 in a separate terminal on PR #70's
+evaluated head `554bab3`, against preview Supabase `qypakxvxnjmsvxmxiynf`.
+
+```
+[scan-eval] 3/3 succeeded (100%) · 706s total · $1.49 total
+#1  197s · 18 searches · $0.538 · formats=4 videos=3 withheld=0 · briefs: 3/3 complete · 4 evidence · 5 facts
+#2  152s · 18 searches · $0.438 · formats=4 videos=3 withheld=0 · briefs: 3/3 complete · 3 evidence · 3 facts
+#3  357s · 23 searches · $0.514 · formats=4 videos=3 withheld=0 · briefs: 3/3 complete · 3 evidence · 3 facts
+Tests 4 passed (4) · 708.68s
+```
+
+**9 of 9 complete briefs · 10 evidence references and 11 profile facts retained
+after grounding · 59 live searches · ~$0.497 per scan, below EV-1's $0.58 ·
+18.6% of the approved $8 cap.** Full record and the criterion-by-criterion
+reading in `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` (EV-4) and
+`docs/evidence/scan/EVIDENCE_LOG.md` (**SCAN-E-012**, **SCAN-E-013**).
+
+**Six of the seven fixed criteria pass outright. Criterion 6 is split and the
+split is recorded, not smoothed.** "No invented URL reaches the report" is
+*proven* — grounding drops an unmatched reference instead of flagging it, so a
+fabricated citation structurally cannot render — but *how often the model tried*
+is **unverified**, because the per-run `[first-videos] … cited a source we do
+not hold` warning lines are not in the output supplied. One `grep` over the
+run's scrollback would close it; if the scrollback is gone it carries to the
+next live run. No merge decision turns on it.
+
+Two findings kept rather than tidied away:
+
+- **Run #2 is the interesting one.** Eight sources, an explicit thin-evidence
+  caveat, and **zero accepted content examples** — yet four formats and three
+  complete briefs. That neither proves permitted evidence was insufficient nor
+  proves the commercial guarantee would have been met. It is the boundary case,
+  and it is assessed at **E-02**, not here.
+- **Run #3 stalled 90 seconds and recovered itself** on research attempt 2 of 2.
+  A recovered operational incident. Watched, not redesigned.
+
+### PR #70, reconciled — and the reconciliation provably changed nothing
+
+`main` moved 32 commits since #70's merge base. Merged in clean, then checked
+the thing that actually matters: **`main` touched none of D134's gated files**,
+and `git diff 554bab3 HEAD` over `apps/web/lib/niche-scan/` and
+`apps/web/lib/scripts/` is **empty**. The evaluated agent code is byte-identical,
+so EV-4's result still describes the head that would merge. What came from `main`
+is report rendering, the D165 brand check, guarantee visibility and print styles
+— consumers of a brief, not the agents that write one.
+
+Gates on the merged head `679c127`:
+
+```
+pnpm lint       ✅ no ESLint warnings or errors
+pnpm typecheck  ✅ 4 packages
+pnpm test       ✅ 107 files, 2031 tests
+pnpm build      ✅
+```
+
+### Needs Vlad
+
+1. **Merge authorisation for #70.** Production-impact assessment is in the PR
+   comment. It carries **no migration**, but it is **not inert**: the production
+   worker imports `runNicheScan` directly, so the next production scan after the
+   merge runs the D162 prompt. Not one of non-negotiable 11's five reserved
+   categories, but the directive withholds the merge for an explicit decision,
+   so **auto-merge is not armed**.
+2. **Criterion 6's missing warning lines**, if the scrollback still exists.
+3. **PR #44 (VIDEO) is still the blocker for #79.** Unchanged since 25 November,
+   `mergeStateStatus=DIRTY`, 11 ahead / 93 behind, checks green but stale. Its
+   migration is still the only copy in preview's ledger, so **#79's preview
+   migration stays held** — per D171, and SCAN has changed nothing of VIDEO's.
+
 ## Handoff — 30 November 2026 (SCAN session paused for the Master Architecture v1.2 transition)
 
 Written at Vlad's instruction to prepare a clean context transition. **No new

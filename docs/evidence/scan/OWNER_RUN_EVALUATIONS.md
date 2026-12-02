@@ -491,16 +491,178 @@ rerun is on the same frozen case.
 
 ---
 
-## EV-4 · The #70 script-agent eval — ⏸ **READY, AWAITING YOUR RUN**
+## EV-4 · The #70 script-agent eval — ✅ **RUN 1 December 2026. Six criteria verified; one criterion half-unverified**
 
 PR #70 carries **D162**: the script agent is now asked for the four
 model-written §7.1 components — `objective`, `evidence`, `creativeDirection`,
 `clientFacts` — and is given, in the same prompt, the examples and sources it
 is allowed to cite. `first-videos.ts` and `scan.ts` are both in **D134's gated
-set**, so this cannot merge until you run the eval.
+set**, so this could not merge until the eval had run.
 
-**Do not let Claude Code run this.** It is a paid run and the decision to spend
-is yours.
+**Claude Code did not run this.** Vlad executed it in a separate Mac Terminal;
+the spend decision was his and the output below is his, reported to me.
+
+### ✅ Result — owner-executed, live preview
+
+| | |
+|---|---|
+| Worktree | `~/Developer/mirrorline/mirrorline-brief` |
+| Branch | `feat/brief-agent-fields` |
+| **Evaluated HEAD** | **`554bab3a883f880b076825931885064fc567fbfb`** |
+| Database | preview Supabase **`qypakxvxnjmsvxmxiynf`** (owner-verified in the dashboard) |
+| Credentials | `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL` — **presence confirmed, no value displayed** |
+| `.env.local` | symlinked per the card, so the run was live and not sample mode |
+| Install | `pnpm install --frozen-lockfile` |
+| **Command** | **`pnpm eval:scan:dog`** — the command the card names, and the only one run |
+| Working tree | clean before the run. **Stash count not confirmed**, because of an initial pasted-command error |
+
+```
+[scan-eval] 3/3 succeeded (100%) · 706s total · $1.49 total
+
+PASS dog-trainers#1   197s · 18 searches · $0.538
+  formats=4 videos=3 withheld=0 · briefs: 3/3 complete
+  4 evidence references kept · 5 fact references kept
+  remake_producer:ok | trend_scout:ok
+
+PASS dog-trainers#2   152s · 18 searches · $0.438
+  formats=4 videos=3 withheld=0 · briefs: 3/3 complete
+  3 evidence references kept · 3 fact references kept
+  remake_producer:ok | trend_scout:ok
+
+PASS dog-trainers#3   357s · 23 searches · $0.514
+  formats=4 videos=3 withheld=0 · briefs: 3/3 complete
+  3 evidence references kept · 3 fact references kept
+  remake_producer:ok | trend_scout:ok
+
+Test files  1 passed (1)
+Tests       4 passed (4)
+Duration    708.68s
+```
+
+**Aggregate:** 100% live scan success · **9 of 9 complete filming briefs** · 12
+formats across three reports · **10 retained evidence references** · **11
+retained profile fact references** · 59 live searches · 0 withheld ideas ·
+**$1.49**, about **$0.497 per scan**.
+
+**The spend came in at 18.6% of the approved $8 cap, and the cap was still not
+enforced by the harness.** It was respected by the owner watching the per-case
+line, exactly as the card said it would have to be. That is a control gap
+recorded, not closed.
+
+**D162 did not cost what it might have.** The card warned that a materially
+higher figure — above ~$2.50 — would be a finding. $0.497 per scan is *below*
+EV-1's $0.58, so adding four components to the same single request made the
+prompt and reply longer without making the run dearer. Wall time went the other
+way: 706s against EV-1's 569s, +24%, almost all of it run #3's 357s.
+
+### Every acceptance criterion, checked against that output
+
+The seven were fixed in this card **before** the run. Six hold outright. The
+sixth holds in the half that protects a customer and is unverified in the half
+that measures the model.
+
+| # | Criterion | Verdict | Evidence |
+|---|---|---|---|
+| 1 | 3 of 3 repeats produce a report | ✅ **PASS** | `3/3 succeeded (100%)` |
+| 2 | Reports accepted, not rejected for `placeholder-text` or `nothing-substantive` | ✅ **PASS** | `withheld=0` in all three; `remake_producer:ok \| trend_scout:ok` in all three, so no rejection |
+| 3 | The four components are actually written | ✅ **PASS** | `briefs: 3/3 complete` in all three, and **no `missing:` line in any case** — the harness prints one whenever a non-minted component is absent |
+| 4 | ≥ 1 evidence reference survives grounding, per case | ✅ **PASS** | 4 · 3 · 3. Also *asserted*, so a 0 would have failed the test rather than printed |
+| 5 | ≥ 1 profile fact survives grounding, per case | ✅ **PASS** | 5 · 3 · 3, likewise asserted |
+| 6 | No invented URL reaches the report | ⚠️ **PASS on report safety · UNVERIFIED on fabrication rate.** See below | by construction + criteria 4/5; the warning lines are absent from the supplied output |
+| 7 | Existing quality and originality checks still hold | ✅ **PASS** | `formats=4` ×3, `videos=3` ×3, `withheld=0` ×3, both agent verdicts `ok` ×3 |
+
+The combination this card was written to catch — 1, 2 and 7 passing while 3, 4
+or 5 fail, a working scan with a hollow brief — **did not occur.** 3, 4 and 5
+are the ones that carry D162, and all three hold in every repeat.
+
+### Criterion 6, split honestly into the half that is proven and the half that is not
+
+The criterion as written does two different jobs, and only one of them is
+answerable from a summary line.
+
+**Proven — no invented URL can reach the report.** This is structural, not
+statistical. `groundEvidence` keeps only references that normalise onto a
+source we actually hold, and `brief-grounding.ts` drops the rest into an audit
+field that is never rendered as a citation — *dropped, never flagged*, because
+RD-10's judgement is that a flagged citation still renders as a citation and
+the flag is one attribute a PDF template can lose. The classification is then
+read off **our** record of the source rather than the model's label. So the
+report cannot contain a URL we do not hold, whatever the model wrote. The live
+result confirms the mechanism ran rather than short-circuiting: evidence
+references survived in all three repeats, which cannot happen if grounding
+matched nothing.
+
+**Unverified — how often the model tried.** The card also says *read the
+warnings even when it passes*, because a dropped reference naming a URL outside
+the supplied set is what a fabrication attempt looks like. Those lines are
+emitted per run by `first-videos.ts` as
+`[first-videos] "<title>" cited a source we do not hold: <url>` and
+`[first-videos] "<title>" cited a fact not in the profile: <ref>`. **They are
+not in the summary block the harness prints, and they are not in the output
+supplied to me.** The aggregate figures cannot substitute: 4 evidence
+references kept is consistent with four written and none dropped, and equally
+with nine written and five invented.
+
+**This is recorded as unverified rather than waived.** The smallest thing that
+would close it is one `grep` over the run's scrollback, or the confirmation
+that nothing matched:
+
+```
+grep -E 'cited a source we do not hold|cited a fact not in the profile' <scrollback>
+```
+
+If the scrollback is gone, criterion 6's observational half stays open and is
+answered by the next live run instead. **Nothing about the merge decision turns
+on it**, because the half that protects a paying customer is the half that is
+proven; what is missing is a quality measurement of the model's behaviour, and
+its worst case — the model invented citations and grounding silently removed
+all of them — is bounded by criteria 4 and 5 having passed.
+
+### Two operational observations, kept rather than smoothed
+
+**Run #2 returned an evidence-thin report, and said so.** Eight research
+sources, three retained evidence references, three retained fact references,
+**zero accepted content examples**, and an explicit thin-evidence caveat in the
+report. It still produced four formats and three complete briefs.
+
+Zero accepted content examples does **not** establish that permitted evidence
+was insufficient — a report grounded on guides with no qualifying post
+observation is exactly what an honest run looks like when the niche's posts are
+not citable. It equally does **not** establish that the commercial guarantee
+would have been satisfied: the guarantee counts *distinct evidence-backed
+formats each with a complete brief*, and `post_observation` versus
+`industry_guidance` is precisely what `checkGuarantee` distinguishes. **This
+case is to be assessed against the approved evidence policy at integrated
+acceptance (E-02), not settled here.** It is the most useful single case EV-4
+produced, because it is the boundary one.
+
+**Run #3 stalled and recovered on its own.** Streaming stopped roughly 100s in
+and produced nothing for 90s — the stall detector's window. Bounded recovery
+restarted research on **attempt 2 of 2**, and the run completed successfully:
+357s, 23 searches, $0.514, all criteria met. Recorded as a **recovered
+operational incident**. One observation is not grounds for redesigning the
+retry architecture; it is grounds for watching whether it recurs, and for
+noting that the bound did its job — the run neither hung nor silently returned
+a short report.
+
+### What EV-4 establishes, and what it does not
+
+**Establishes:** live niche research works at the evaluated head; the four
+§7.1 components are genuinely written, three times out of three; evidence and
+profile-fact grounding both retain references rather than discarding
+everything; the existing originality and placeholder gates still hold; and
+D162's cost is not a regression.
+
+**Does not establish:** commercial guarantee readiness. EV-4 is one niche, run
+three times. **It is not E-02 and it is not the mandatory 10+2 commercial
+evaluation**, both of which remain outstanding. Three complete ideas do not by
+themselves make a report eligible — eligibility needs at least three *distinct
+evidence-backed* formats each with a complete ready-to-film brief, and run #2
+is exactly the case that tests it.
+
+**Limitation, named rather than smoothed: this output was reported to me, not
+observed by me.** Vlad ran it in a separate terminal. The figures are his; the
+criterion-by-criterion reading above is mine.
 
 ### Why a 3/3 pass is not sufficient on its own, and what changed because of it
 
