@@ -16,6 +16,18 @@ PR **#44** is merged up to `main`'s tip and off the critical path for SCAN's
 **#79** — and the reconciliation turned up a real defect that neither CI nor
 the container build could have caught.
 
+### Operational acceptance, 2 December — what was checked against live systems
+
+| Check | Result |
+|---|---|
+| **Live RLS**, `pnpm test:rls-db` against preview `qypakxvxnjmsvxmxiynf` | **116 passed, 1 failed (117)**. `rls.db.test.ts` and `auth-flows.db.test.ts` **fully green** — live cross-workspace denial and privilege restrictions proven against a real database. Teardown clean |
+| The one failure | `niche-scan.db.test.ts` — `niche_reports` has a column `first_videos`. **Not mine**: added 24 November by SCAN's D129 `20261124190000_drafts.sql`, a day before this branch, and my migration contains zero `alter`s against `niche_reports`. It is a **naming heuristic** (banned substrings `clip`/`frame`/`bucket`/`video`) firing on a jsonb blob of video *ideas*, not media — non-negotiable 1 is not breached. SCAN's column, SCAN's guard, SCAN's call |
+| **Video-table RLS has no live coverage** | `rls.db.test.ts` contains **zero** references to `video_assets`, `transcripts` or `renders`. The live suite proves #44 did not regress existing RLS; it does **not** prove the new tables' policies. Their evidence remains static SQL plus fixtures, and that gap is now named rather than implied |
+| **`VIDEO_ENABLED` in Vercel production** | **Absent from every target**, `hiddenProductionEnvCount: 0`. Flag defaults closed, so production is in the expected safe condition. Read-only; nothing changed, no value decrypted |
+| **Migration/deploy ordering** | Read from `migrate-on-label.yml`: `guard` → `migrate` (additive gate → dry run → apply → verify) → `merge`. **The migration reaches production before the merge, and the merge is the deploy.** D104's order, confirmed in code |
+| Railway trigger | **No `railway.json`/`railway.toml`/`nixpacks.toml` in the repo**, so the deploy trigger lives in Railway's GitHub integration — a dashboard fact I cannot read. Merging changes `services/worker/src/index.ts` and `Dockerfile`, so the scan worker will redeploy |
+| Container tooling | Still none installed. Host is capable: macOS 15.6 arm64, 14 cores, 24 GB RAM, 87 GB free, Homebrew 7.0.16 present |
+
 ### State, verified today
 
 | | |
