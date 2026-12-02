@@ -45,6 +45,7 @@ import {
   type ReportSource,
   type TrendExample,
 } from '@/lib/niche-scan/report'
+import { AI_NOTE } from '@/lib/report/print-notes'
 import { formatReportDate } from '@/lib/workspace/timezone'
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -81,9 +82,6 @@ interface NicheReportPanelProps {
   readonly withheld?: readonly WithheldIdea[] | null
 }
 
-/** Printed on the cover and in the body. One sentence, non-negotiable 4's spirit. */
-const AI_NOTE =
-  'Researched and written by Mirrorline’s Trend Scout agent (an AI), from public posts and published guides. Every example is a link to its source: we keep the link and the description of the format, never the video or the audio.'
 
 /**
  * The first page of the PDF, and nothing on screen (D122).

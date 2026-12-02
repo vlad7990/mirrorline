@@ -11418,132 +11418,446 @@ owner's decision and is one of the four things to stop for.
 
 ---
 
-## D168 — validate once per revision, render for ever; and a human review that cannot outlive what it reviewed
+## D169 — the printed report had never been looked at, and lost the half a client films from
 
-**1 December 2026.** Two problems with one cause, so one decision.
+**1 December 2026.** Two defects in the print path, both invisible from every
+test we had, both found by emulating print and looking at the page.
 
-### The first problem: reading a report cost money
+### The filming notes printed collapsed
 
-`read-report-view.ts` ran the brand check inside the render, and said so in its
-own comment — *"one model call per brief, per render. That is the honest cost of
-a verdict bound to the brief revision rather than cached against a stale one."*
-The honesty was right and the cost was not. Three briefs and four page views is
-twelve paid calls and one actual question. Opening, refreshing, expanding a
-brief or printing all billed an assessment of text that had not changed.
+`report-briefs.tsx` chose a native `<details>` over a JavaScript accordion and
+wrote the reason down:
 
-The same comment named the correct fix and warned against the wrong one:
+> A JavaScript accordion prints collapsed, which would put a brief on paper
+> with its shot list missing.
 
-> If it becomes a problem the fix is to move the check into the scan job and
-> persist the verdict beside its brief — **not** to cache it here, where the
-> cache key would quietly have to decide what counts as the same brief, which
-> is the question the identity-keyed seam exists to answer properly.
+The reasoning was right and the second half was never written. **A native
+`<details>` prints collapsed too.** So the printed brief lost the shot list,
+the creative direction, the restrictions and the evidence links — everything
+inside the disclosure, which is everything a person films from. What printed
+was the hook, the beats and a summary line reading "Filming notes, shot list
+and evidence" with nothing under it.
 
-That warning is the reason this took a module rather than a `useMemo`.
+The fix is two rules rather than one, because engines disagree about how a
+closed `<details>` hides its content — the same pair `.footer-group` already
+needs for the opposite reason. The summary stays as the section's heading and
+stops being a control: a disclosure triangle on paper is an instruction the
+reader cannot follow.
 
-### The revision is a digest of what was sent, not a key invented beside it
+### The PDF opened on screen markup
 
-The assessor is sent exactly two things, so there are exactly two ways its
-answer can go stale, and each gets its own SHA-256 digest:
+`globals.css` has carried a complete `.report-cover` print treatment since
+D122 — ink bleed to the paper's edge, the serif display face, a meta grid, the
+AI note, `print-color-adjust: exact` so the one deliberate background survives
+— and **the $79 report used none of it.** D122 built that cover for
+`niche-report-panel.tsx`, and when the report got its own route nobody checked
+what it printed.
 
-| Digest | Over | Stale when |
+`PrintCover` reuses those classes rather than adding a second set. The cover's
+look is decided and reviewed; a parallel implementation would be two covers
+drifting apart, which is the shape D121 and D131 both corrected elsewhere.
+
+A third thing came out of actually looking at it: the on-screen cover's
+metadata repeated immediately under the printed cover that had just stated it.
+`data-print-hide` on that one list. The heading and the lead stay, because page
+two needs an opening.
+
+### `AI_NOTE` moved rather than being copied
+
+It was private to `niche-report-panel.tsx`, which was right while that panel
+was the only thing anybody printed. Non-negotiable 4 requires AI work to be
+labelled, and a second copy of a disclosure is a second copy that can be edited
+alone — so it is one exported constant now, and both covers render the same
+sentence.
+
+### Why a stylesheet now has a test
+
+Because a regex over `globals.css` is the cheap guard that runs on every
+commit, and it names which rule went missing. It cannot prove a rule *wins* —
+only the browser can — so the pairing is deliberate: `print-styles.test.ts`
+makes a silent deletion loud, and `report-print.spec.ts` opens print media,
+asserts the cover appears only in print, and **produces an actual PDF**.
+
+`MINIMUM_PDF_BYTES` exists for one specific failure: `body * { visibility:
+hidden }` plus a missing `data-print-region` yields a perfectly valid,
+perfectly empty PDF. A size floor tells "it rendered" from "it hid everything".
+
+### No library, and that is still the decision
+
+`page.pdf()` drives the same stylesheet the button does, so the artefact is the
+document a client receives rather than an approximation. A PDF library would
+lay the document out a second time with a second engine and the two would drift
+the first time anybody changed one. **No new dependency.**
+
+### Evidence
+
+`docs/screens-built/report.pdf` — 215 kB, generated from a seeded preview
+report through the route — and `report-print--cover.png`. Both regenerate on
+every chromium e2e run.
+
+## D170 — the shared preview database is one mutable ledger, so an unmerged pull request's migration blocks every other pull request
+
+**1 December 2026.** Decided while validating PR #79 on preview after Vlad
+enabled the IPv4 add-on.
+
+### What happened
+
+The IPv4 add-on worked. `db.qypakxvxnjmsvxmxiynf.supabase.co` now resolves to
+an **A record and no AAAA**, `supabase link` finished, and
+`supabase migration list --remote` printed a full table for the first time.
+`preview-schema` still failed, on something else entirely:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Preview's `supabase_migrations.schema_migrations` ledger holds
+**`20261125183653`**, which exists in exactly one place in this repository:
+`origin/feat/video-v5-slice-1` — **PR #44**, the VIDEO PIPELINE slice, still
+open and currently `CONFLICTING` against `main`.
+
+Confirmed directly against preview with the service-role key, status codes
+only:
+
+| Table | Preview | Means |
 |---|---|---|
-| `briefRevision` | `briefAsText(idea)` | the brief's text changes |
-| `brandRevision` | `requirementsBrief(requirements)` | the client's method, boundaries or services change |
+| `video_assets`, `transcripts`, `renders` | **200** | PR #44's migration **was applied** to preview |
+| `brand_validations`, `brand_reviews` | **404** | PR #79's migration has **never** been applied |
 
-Plus `policyVersion`: our own question changed. Three legs, kept separate on
-purpose — collapsing them into one hash of the prompt would be simpler and
-strictly worse, because a reviewer looking at a stale verdict needs to know
-*which* moved. "This brief was edited" and "you changed your stated method" are
-different sentences leading to different actions.
+### Why this is structural rather than a mishap
 
-Digesting the **prompt material** rather than the objects is what stops the
-binding being too tight: `handoff` is minted at delivery and the assessor never
-sees it, so adding one does not invalidate a sound assessment.
+`preview-schema` runs `supabase db push --remote --yes` on **every** pull
+request, against **one** preview database. `db push` refuses to run when the
+remote ledger holds a version the local tree lacks — correctly, because that
+is real drift. So the first pull request whose migration reaches preview
+**blocks every other open pull request's `db push`** until it merges into
+`main`. PR #44 has been open since 25 November. Every migration-carrying pull
+request opened since then has been standing behind it, and the symptom arrived
+as an unrelated-looking red check on #79.
 
-### Only the paid half is stored
+This is D111's lesson again, one level up: `.next`, `node_modules` and the
+preview database all survive a `git checkout`, and the preview database also
+survives a *branch* — it is shared mutable state that no pull request owns.
 
-A row holds the **assessment** — the model's reply — and nothing else.
-`objectiveViolations` and `brandVerdictFrom` are recomputed on every read. Two
-properties come free:
+### The decision
 
-- Tightening our own non-negotiables takes effect immediately, with no paid call
-  and no backfill.
-- A stored row cannot hold a verdict the current code disagrees with. There is
-  no second source of truth for what `passed` means.
+1. **Repair the ledger, do not widen the gate.** The remedy is
+   `supabase migration repair --status reverted 20261125183653 --remote`
+   against **preview only**. That removes the ledger row and leaves the three
+   video tables in place, which is safe here *because PR #44's migration is
+   idempotent* — `if not exists` on all three tables and all five indexes,
+   `create or replace function`, and `drop policy if exists` before each
+   `create policy`. When #44 is rebased and its own `preview-schema` runs, the
+   push re-applies it without error and the ledger row returns.
+2. **`--status reverted` is not `db reset`, and neither is a licence to drop
+   anything.** No table, column or row is deleted by the repair. Nothing in
+   production is touched; the repair names the preview ref explicitly.
+3. **The gate is not relaxed.** It would have been easy to make this green by
+   dropping the drift check or passing a flag that tolerates remote-only
+   versions. That would delete the only mechanism that tells us preview and the
+   tree disagree, which is the one thing `preview-schema` exists to say.
+4. **Claude does not run the repair.** The preview access token and database
+   password exist only as GitHub Actions secrets; the locally authenticated
+   Supabase CLI is signed into a different account with no Mirrorline project.
+   Vlad runs it, or dispatches it. Adding an automatic repair step to the
+   migration workflow is explicitly **rejected**: a step that silently deletes
+   ledger rows whenever they are inconvenient is the same hole as item 3 with a
+   friendlier face.
+5. **A database per pull request is the real fix, and it is deferred.**
+   Supabase branching would give each pull request its own schema and remove
+   the shared ledger entirely. That is a change to how every pull request is
+   validated and it is not being made inside a validation run. Recorded here so
+   the next person hitting this finds the reason rather than the symptom.
 
-And `assessment jsonb **not null**`, so a failure is **unstorable**: a stored
-null would freeze a transient provider error into a permanent "not checked" and
-every later read would fail closed with nobody having decided to retry.
+### Correction to what was written earlier today
 
-### The containment is structural, not a comment
+The first write-up of this failure said *"production has IPv4 reachability and
+`mirrorline-preview` does not."* **That was wrong about production.**
+`db.uvwedufzjldfahlqtisk.supabase.co` resolves to an **AAAA record only** — no
+A record — and yet *Production schema check* genuinely connects and prints a
+full migration table naming `mirrorline-production`. So production reaches its
+database from an IPv4-only runner by some route other than a dedicated IPv4
+address, the Supavisor pooler being the obvious candidate.
 
-`readReportView` is now **synchronous** and imports no provider. A function that
-cannot `await` cannot await a provider. `read-report-view.test.ts` asserts it by
-walking the real import graph — the instrument `copilot/server-only.test.ts`
-built — and asserts the validation runner *can* reach the chokepoint, so the
-absence means something rather than matching a typo in a path.
+Two consequences worth stating rather than burying:
 
-A behavioural test ("it did not call the provider in this scenario") proves one
-path on one day. The graph assertion proves there is no path, including the one
-somebody adds next month.
+- The diagnosis that mattered was still right — preview's direct endpoint was
+  IPv6-only and the add-on fixed it, which the DNS change and the first
+  successful `migration list` both prove.
+- But **the add-on may not have been strictly necessary**, if whatever route
+  production uses could have been made to work for preview. Preview and
+  production now reach their databases by *different* routes, which is less
+  alike than before, not more.
 
-### The second problem: `needsHumanReview` had no consumer
+**Vlad's ruling, 1 December: keep the add-on on preview for now**, and record
+that **production's actual connection mechanism is NOT conclusively
+established.** The pooler is the obvious candidate and nothing here proves it.
+What is established is narrow, and worth keeping separate from the guess:
 
-D165 computed the flag and nothing rendered it. The first supervised clients are
-reviewed by hand, so the supervision requirement was resting on a boolean no
-screen read — and a flag nobody reads is a flag that can be wrong without
-anybody noticing.
+| Established | Not established |
+|---|---|
+| `db.uvwedufzjldfahlqtisk.supabase.co` has an AAAA record and **no A record** | *how* production connects from an IPv4-only runner |
+| *Production schema check* connects for real — full table, names `mirrorline-production` | whether that route would have worked for preview |
+| It is not passing vacuously — `PRODUCTION_MIGRATIONS_ENABLED` is `true`, and `migration-drift.mjs` exits 1 on empty stdin (verified) | whether the $4/month is permanently needed |
 
-Four states, kept apart because they are four different actions:
-`unvalidated` (nothing was ever paid for), `stale` (paid for, then something
-moved — and *what* moved is named), `needs-review` (checked, not passing, nobody
-has decided), `settled`.
+**Production connectivity and credentials are not to be modified** to find out.
+Establishing the mechanism is a read-only investigation for later, not a
+licence to experiment against production.
 
-### Approval is revision-bound by the schema, not by diligence
+### Evidence
 
-`brand_reviews` references `brand_validations` by its **whole revision key**
-through a composite foreign key. Two consequences, both structural:
+Run **46675772699**, job **143061841850**, head
+`cd4cbe1797550937ef5fa4cb983dbc6ca69b86c1`. Full write-up in
+`docs/evidence/preview/PR79_PREVIEW_SCHEMA.md`.
 
-- A review of a brief nobody validated is **unrepresentable**. "A person
-  approved it" can never stand in for "the check ran" — D126's rule, in the
-  schema instead of in a reviewer's judgement.
-- Edit the brief, change the profile or bump the policy and the new revision has
-  no validation and therefore no review. **No stale approval survives a
-  change**, and nothing had to remember to invalidate it.
+**Superseded in part by D171:** the repair D170 proposed is **not** being run.
+Vlad's ruling, 1 December, is that a version must not be marked reverted while
+its objects remain applied without a reviewed reconciliation procedure. The
+resolution is to integrate PR #44 instead. D170's diagnosis stands; its remedy
+does not.
 
-`drafts_approved_passed` is the precedent: a rule that must hold from anywhere,
-including from us, belongs in a constraint.
+## D171 — a worktree is not a database, and the fix is to merge PR #44 rather than edit preview's ledger
 
-### What an approval deliberately does not do
+**1 December 2026.** Vlad's ruling after D170's diagnosis, plus the governance
+assessment he asked for.
 
-It does not produce a `passed` verdict and it does not touch the guarantee gate.
-No column in `brand_reviews` feeds `CheckVerdict`, `snapshot.guarantee` or
-`isPublishable`. A brief whose assessment is `uncertain` is still `uncertain`
-after a person accepts it; what the row records is that a person read it.
+### The structural problem, stated once
 
-That is the bypass the directive forbids and the one the predecessor project's
-gate died of, so `review-state.test.ts` asserts it directly: the same brief, with
-and without an approval, has the same verdict and the same failures.
+**Separate Git worktrees do not provide separate database schemas.** Seven
+worktrees share one preview project. `preview-schema` runs
+`supabase db push --remote --yes` on every pull request, into that one
+database, and the applied migration **outlives the job, the branch and the
+pull request**. `db push` then refuses for everybody else, because the remote
+ledger holds a version their tree lacks.
 
-### Idempotency is the unique constraint, not application code
+So **any migration-bearing pull request silently takes a lock on every other
+migration-bearing pull request** from the moment its CI first runs until it
+merges. PR #44 took that lock on 25 November. PR #79 hit it on 1 December and
+the symptom arrived as a red check on #79 — the wrong pull request entirely.
 
-`(report_id, brief_revision, brand_revision, policy_version)` is unique. A second
-validation of an unchanged brief is not an error to handle — it is a row that
-cannot exist. Two concurrent validations race to the same key and one loses at
-the database, which is the only layer where that race can be settled. Above it,
-`unvalidatedBriefs` makes the race rare rather than normal, and
-`checkAgentSpend` still refuses before any call is made. Remove any one and the
-other two hold.
+D111 said a branch switch isolates only what git tracks. This is the same
+sentence one level up: the preview database survives a branch, not just a
+checkout.
 
-### What it costs to read a validated report now
+### Why the ledger is not being edited
 
-Nothing. Not a token, not a token count, not a ledger read —
-`brand-validation-run.test.ts` asserts all three on a second run. That is the
-test that would have failed before this change, every time, on every page view.
+D170 proposed `supabase migration repair --status reverted 20261125183653`.
+**Vlad has ruled that out for now**, and the reasoning is better than the
+original proposal: marking a version reverted while `video_assets`,
+`transcripts`, `renders`, their indexes, policies and
+`approve_render(...)` **remain applied** leaves the ledger disagreeing with the
+database in the opposite direction. That is not a repair, it is a second drift
+with a tidier log. Reconciliation of objects and ledger needs an explicit
+reviewed procedure, and none exists.
 
-### What this gives up, stated rather than discovered later
+Therefore: **no ledger edit, no dropped objects, no preview reset, no relaxed
+drift validation, and no automated migration-history repair.** The VIDEO
+tables, functions, indexes, policies and data are preserved exactly as they
+are.
 
-A brief with no stored assessment renders as `not-checked`, so a report nobody
-has validated shows no brand verdict and is not publishable. That is correct —
-and it means the verdict now appears only after somebody presses a button that
-says what it costs. Before, it appeared by surprise and billed for it.
+### The resolution, and why it needs no repair at all
+
+Integrate **PR #44**. The arithmetic is exact, and it is the whole reason this
+works:
+
+| | |
+|---|---|
+| Migrations on `main` | newest is `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the entire repository | **exactly two** — #44 (`20261125183653`) and #79 (`20261201150000`) |
+
+When #44 merges, `main` gains `20261125183653` and **`main`'s tree then equals
+preview's ledger exactly.** #79, updated from `main`, holds everything preview
+holds plus one new migration to push — which is precisely the state
+`db push` requires. **#79 unblocks with no repair, no flag and no exception.**
+No third migration exists anywhere to re-block it.
+
+### What integrating #44 actually costs
+
+Computed with `git merge-tree` against `origin/main`, touching no worktree:
+
+- **Three conflicting files, one of them code.** `docs/DECISIONS.md` and
+  `docs/PROGRESS.md` are append-at-the-end conflicts. The real one is
+  `services/worker/src/index.ts`.
+- **That conflict is orthogonal, not contradictory.** `main` added D135's
+  graceful draining (`./draining`, the `inFlight` record, signal handling);
+  #44 replaced the literal `CLAIMED_KINDS` with a `WORKER_KINDS`-driven
+  `claimedKinds()`, added `render-cuts` and `runRenderJob`. Both sides edited
+  the import block and the region around `runOnce`. The resolution is the union
+  of the two, not a choice between them.
+- **No decision-number collision.** #44 uses **D150 and D151**, inside VIDEO's
+  allocated D150–D159, and no `D15x` exists on `main`.
+- **The migration file itself does not conflict** and is #44's only new one.
+- 11 commits ahead, **93 behind**; all checks green but stale since 25 November.
+
+This is a conflict resolution and a re-run of the gates. It is **not**
+substantial additional development, so the smaller alternatives — a separately
+reviewed foundational migration PR, or isolated preview validation — are not
+needed and are not proposed. **#44 is not to be merged merely to unblock
+SCAN**: it merges on its own acceptance, through its own gates, under the
+existing migration governance, with Vlad's `migrate-production` label as the
+only merge route. SCAN does not modify VIDEO-owned implementation.
+
+### Governance — the three options assessed, and the smallest reliable one
+
+| Option | Does it fix it? | Cost |
+|---|---|---|
+| **Serialized shared-preview migration queue** (CI concurrency group) | **No.** The problem is not interleaving — it is that an *unmerged* migration persists after the job ends. Serialising two PRs still leaves the first blocking the second | low |
+| **Dependency-aware migration integration** (merge queue, ordering) | **Partly.** Shortens the window by merging migration PRs promptly and in order, but the window still exists | medium |
+| **Isolated temporary database per migration PR** (Supabase branching) | **Yes, properly.** Removes the shared ledger entirely | **new infrastructure and recurring cost — excluded by Vlad** |
+
+**Recommended, and the smallest thing that reliably prevents a repeat:**
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, the log should say which branch and pull request owns it. Finding
+   that `20261125183653` belonged to PR #44 took a sweep of every remote branch
+   by hand; it is a `git ls-tree` across `git branch -r` and turns a
+   forty-minute investigation into one line. Purely additive, weakens nothing,
+   changes no connection or credential.
+2. **One migration-bearing pull request open at a time**, recorded in
+   `CLAUDE.md` beside the decision-range rule, which already exists precisely
+   because parallel sessions cannot see each other's branches. The repository
+   has had exactly two migration PRs ever, so this costs nothing in practice
+   and removes the lock by construction.
+
+Both use mechanisms already in the repository. **Neither is implemented here**
+— §4 asked for a recommendation, and the CI architecture is not being
+redesigned autonomously. Isolated per-PR databases remain the right long-term
+answer whenever the migration rate makes rule 2 uncomfortable.
+
+### Evidence
+
+`git merge-tree --write-tree --name-only origin/main origin/feat/video-v5-slice-1`
+→ three conflicts. Migration inventory across all seven open pull requests →
+only #44 and #79 carry one. Preview probed by status code only:
+`video_assets`/`transcripts`/`renders` **200**,
+`brand_validations`/`brand_reviews` **404**.
+
+## D172 — configuring the preview secrets turned an advisory gate into a blocking one, so the stuck migration now freezes every pull request, not just the ones carrying a migration
+
+**1 December 2026, evening.** D170 diagnosed the shared-preview ledger and
+D171 ruled that the resolution is to integrate PR #44 rather than edit
+preview's history. Both described the blast radius as *migration-bearing pull
+requests*. **That was measured before the preview secrets existed, and it is
+now wrong in a way that matters: the freeze covers every pull request that
+changes code.** Recorded as its own decision rather than an edit to D170,
+because the mechanism is different and the scope is the thing people act on.
+
+### How a gate that was green became a gate that is red, with nothing in between
+
+`preview-schema` in `ci.yml` decides whether to do anything from
+`changes.outputs.code`:
+
+```yaml
+RUN: ${{ needs.changes.outputs.code != 'false' }}
+HAS_MIGRATION_CHANGE: ${{ needs.changes.outputs.migrations }}
+```
+
+So it wakes for **any** code change and sleeps only for a documentation-only
+diff. `HAS_MIGRATION_CHANGE` is not what gates the work; it is consulted once,
+inside the guard, and only on the unconfigured path:
+
+```bash
+if [ -z "$PREVIEW_REF" ] || [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+  echo "configured=false" >> "$GITHUB_OUTPUT"
+  if [ "$HAS_MIGRATION_CHANGE" = "true" ]; then exit 1; fi   # a migration cannot pass unchecked
+  echo "::warning::Preview migration secrets are not set, so preview's schema was not checked."
+  exit 0                                                      # code-only is waved through
+fi
+```
+
+That branch is a reasonable design — refuse a migration you cannot verify,
+warn about everything else. **Its effect, though, was that from 25 November to
+1 December a code-only pull request passed `preview-schema` without the job
+ever contacting preview.** PR #70's own green `preview-schema` on `554bab3`,
+18 seconds, is one of those: a pass that proved nothing.
+
+Adding `SUPABASE_PREVIEW_PROJECT_REF`, `SUPABASE_PREVIEW_ACCESS_TOKEN` and
+`SUPABASE_PREVIEW_DB_PASSWORD` on 1 December — done for #79, and correct to do
+— took the `configured=false` branch away. Every code-changing pull request now
+reaches `supabase db push --remote --dry-run`, which fails against the ledger
+D170 describes:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653` is PR #44's `video_pipeline.sql`. And the second half of the
+blast radius is one line further down the workflow:
+
+```yaml
+e2e:
+  needs: [changes, preview-schema]
+```
+
+`e2e` does not run when `preview-schema` fails — it reports **skipping** — and
+`e2e` is one of the three checks the `main` ruleset requires, with `verify` and
+`pipeline`. A skipped required check is not a satisfied one.
+
+### Measured the same evening, across workstreams
+
+| PR | Owner | Carries a migration? | `verify` | `pipeline` | `preview-schema` | `e2e` | Can merge? |
+|---|---|---|---|---|---|---|---|
+| **#70** | SCAN | **no** | ✅ | ✅ | ❌ | **skipping** | **no** |
+| **#47** | GEN | **no** | ✅ | ✅ | ❌ | **skipping** | **no** |
+| **#79** | SCAN | yes | — | — | ❌ | — | no, as before |
+| #44 | VIDEO | yes | ✅ stale | ✅ stale | not run | ✅ stale | no — `DIRTY` |
+
+**Two of the three blocked pull requests carry no migration at all.** #70 is
+six documentation and two source files; #47 is a dev screen. Neither can reach
+`main`, and neither did anything wrong.
+
+Documentation-only pull requests still merge, because `code` is `false` and
+both jobs short-circuit — which is how #83, #84 and #85 landed today, and how
+this decision reaches `main`.
+
+### What follows, and what explicitly does not
+
+**The root cause has not changed, and neither has the remedy.** One unmerged
+pull request's migration sits in a shared mutable ledger. D171's answer — merge
+#44 properly — remains the answer, and it now unblocks three pull requests
+rather than one.
+
+Two alternatives exist and **neither is taken here**:
+
+1. **Gate the dry run on `HAS_MIGRATION_CHANGE` instead of `code`**, so a pull
+   request that touches no migration is not asked to prove preview's schema.
+   This is arguably the workflow's own stated intent, and it is also a
+   **reduction in coverage** — `e2e` runs against preview, so keeping preview
+   in step with every code change is part of why the job runs at all. It is a
+   relaxation of a drift check, which this session is explicitly forbidden to
+   make, so it is written down and left to Vlad.
+2. **Remove the three preview secrets again**, restoring the warn-only path.
+   That unblocks #70 and #47 and re-blocks #79 harder, trades a real check for
+   a cosmetic one, and is a credential change. Also Vlad's alone.
+
+**What was not done, and will not be:** no `migration repair`, no ledger edit,
+no `--status reverted`, no dropped objects, no preview reset, no automatic
+history repair, and **no edit to `ci.yml`**. The gate is behaving exactly as
+written; what changed is that it is finally switched on.
+
+### The lesson worth keeping past this week
+
+**A gate that cannot run is indistinguishable from a gate that passes**, and
+`preview-schema` reported the same green tick for both for six days. The
+warn-and-continue branch was written for a repository that had not configured
+its secrets yet, which is a sensible thing to accommodate once and a dangerous
+thing to leave in place, because the day the secrets arrive, every previously
+green result silently stops meaning what it meant. The 18-second pass on
+`554bab3` is the artefact: it is cited in PR #70's own evaluation card as
+evidence the branch was clean against preview, and it was never evidence of
+anything.
+
+### Evidence
+
+`gh pr checks 70` after the 1 December reconciliation → `preview-schema` fail
+33s/18s, `e2e` skipping, `verify` and `pipeline` pass. The same shape on
+`gh pr checks 47`. Failure log, run `46783662240`: `HAS_MIGRATION_CHANGE:
+false`, `Target: project mirrorline-preview · production`, then `Remote
+migration versions not found in local migrations directory` naming
+`20261125183653`. `ci.yml:272–374` for the guard and `ci.yml:375–379` for
+`e2e`'s `needs`. Ruleset read from the API: `main` requires `verify`,
+`pipeline`, `e2e`. D172 verified unused in all seven worktrees before it was
+taken.

@@ -8966,3 +8966,526 @@ SCAN's range is **D160–D169**. Taken: D160, D161, D162 (on #70's branch),
 D163, D164, **D165** (brand check), **D166** (report route). **Free: D167,
 D168, D169.** Take the lowest free number inside the range, never the next
 number in the file.
+
+---
+
+## 1 December 2026, afternoon — what a user can now do, and the one thing only you can unblock
+
+Three pull requests. Two are mergeable and armed; **one is stopped and waiting
+for you**, and a fourth thing is blocked on repository secrets that do not
+exist.
+
+### What a user can now do that they could not this morning
+
+1. **Open their report as many times as they like without being billed for it.**
+   It used to cost one model call per brief per render: three briefs and four
+   page views was twelve paid calls and one actual question. Now a validated
+   report costs nothing to read — not a token, not a token count, not a ledger
+   read. (#79)
+2. **See which briefs a person still has to read, and decide about them.**
+   `needsHumanReview` had been computed since D165 and rendered nowhere. There
+   is now a panel showing every brief, what the check said, the quotes it
+   copied, our own rule violations with their matched text, and Accept / Ask
+   for a rewrite / Reject with a required reason. (#79)
+3. **Print the report and get the whole document.** Every brief's filming
+   notes, shot list, creative direction, restrictions and evidence links were
+   **missing from the PDF** — a native `<details>` prints collapsed, which the
+   component's own comment had warned about for the JavaScript case and never
+   fixed for the native one. The PDF also began on screen markup, because the
+   ink cover D122 built was wired to a different component. (#80)
+
+Screenshots and an actual PDF: `docs/screens-built/report.pdf`,
+`report-print--cover.png`.
+
+### ⛔ Stop here — two things need you
+
+**1. PR #79 cannot merge, and the reason is not the code.**
+
+It carries a migration, so it merges by your `migrate-production` label and by
+nothing else. But the label workflow requires `verify`, `pipeline` and `e2e`
+green, and **`e2e` cannot run**: the `preview-schema` job fails on any PR that
+changes `supabase/migrations/`, because the three preview secrets do not exist
+in the repository.
+
+```
+gh api repos/vlad7990/mirrorline/actions/secrets --jq '.secrets[].name'
+  NEXT_PUBLIC_SUPABASE_ANON_KEY
+  NEXT_PUBLIC_SUPABASE_URL
+  SUPABASE_PRODUCTION_ACCESS_TOKEN
+  SUPABASE_PRODUCTION_DB_PASSWORD
+  SUPABASE_PRODUCTION_PROJECT_REF
+  SUPABASE_SERVICE_ROLE_KEY
+```
+
+The job's own error says it plainly: *"This pull request changes
+supabase/migrations/ and preview cannot be migrated. Add
+SUPABASE_PREVIEW_PROJECT_REF, SUPABASE_PREVIEW_ACCESS_TOKEN and
+SUPABASE_PREVIEW_DB_PASSWORD."*
+
+**This is pre-existing and affects every migration PR**, not just this one. The
+last migration landed on 24 November, which is about when the label workflow
+was written — so this path has probably never been exercised.
+
+Three repository secrets to add (Settings → Secrets and variables → Actions):
+
+| Name | Value |
+|---|---|
+| `SUPABASE_PREVIEW_PROJECT_REF` | `qypakxvxnjmsvxmxiynf` |
+| `SUPABASE_PREVIEW_ACCESS_TOKEN` | a Supabase access token with access to that project |
+| `SUPABASE_PREVIEW_DB_PASSWORD` | that project's database password |
+
+I did not add them and will not: secrets are one of the four things I stop for.
+
+**2. EV-4 on PR #70** is ready and waiting for your run. The card is in
+`docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` on that branch; the verified
+execution instructions were given in chat today — worktree
+`~/Developer/mirrorline/mirrorline-brief`, branch `feat/brief-agent-fields`,
+HEAD `554bab3`, `.env.local` **absent and needing a symlink**, `pnpm
+eval:scan:dog`, ~$1.75 expected against your $8 cap, seven acceptance criteria.
+
+### Verified state
+
+| | |
+|---|---|
+| `main` | `1dc8f66` after #78 merged (**not** `161c709`, which is an ancestor) |
+| Gates on `main` | lint · typecheck 4 packages · **2002 tests / 105 files** · build · licence-check 443 packages |
+| #78 | **merged** — the guarantee's release control (D167) |
+| #79 | **open, no auto-merge, waiting for your label.** `verify` ✅ `pipeline` ✅ `changes` ✅ `Vercel` ✅ · `preview-schema` ❌ (secrets) · `e2e` skipped |
+| #80 | open, auto-merge armed — the printed report (D169) |
+| #70 | open, awaiting EV-4 |
+| #56, #60 | held, untouched |
+
+### Gate E-02 — still NOT_RUN, and now for one reason
+
+Both old blockers are gone and the third is new: the snapshot has a caller, the
+brand check has a producer **and a persisted store**, and the review interface
+exists. What is left is an end-to-end paid run through the whole path, which
+cannot happen until #70 and #79 are on `main`. The order is EV-4 → #70 → the
+preview secrets → #79 → E-02. I will not run any of it unprompted.
+
+### Decision numbers — SCAN's block is spent
+
+D167 (guarantee release control), D168 (validate once per revision + human
+review), D169 (the printed report) take the last three. **D160–D169 is now
+fully used.** The next decision needs a new range from you.
+
+---
+
+## SCAN context checkpoint — 1 December 2026, end of session
+
+Written at the owner's request before a context transition. Nothing below
+started new work.
+
+### Verified state
+
+| | |
+|---|---|
+| `main` | **`e0f1aa6`** (merge of #80) |
+| Working tree | **clean** — 0 modified, 0 stashes, no merge/rebase/cherry-pick in progress |
+| Worktrees | 7, all clean: `mirrorline` (main), `-brief` `554bab3`, `-gen` `a25ba69`, `-guarantee` `0f6cf02`, `-handoff` `111a40e`, `-qual` `fa2c2d2`, `-video` `6aac84f` |
+
+### Merged this session — preserved on `main`
+
+- **#78 · D167** — the guarantee is enforced on every report and promised on
+  none. `guaranteeReleased` defaults false, omits as `commercially-held`, the
+  same mechanism as the offer ladder. The constant is untouched, the gate still
+  runs, the omission is not disclosed. Three layers of visibility test,
+  including a sweep of every file under `app/(marketing)` and `app/(auth)`.
+- **#80 · D169** — the printed report. Two defects: every `<details>` printed
+  collapsed (losing each brief's shot list, creative direction, restrictions
+  and evidence links) and the PDF opened on screen markup because D122's ink
+  cover was wired to a different component. Plus a third found only by reading
+  the output: the screen cover's metadata repeated under the printed cover.
+  Evidence: `docs/screens-built/report.pdf` and `report-print--cover.png`,
+  regenerated on every chromium e2e run.
+- **#81** — the afternoon note.
+
+A regression I introduced and CI caught: `PrintCover` duplicated the trading
+name in the DOM, tripping a neighbouring spec's strict-mode locator. Fixed with
+`filter({ visible: true })`, **not** `.first()` — the print cover is first in
+DOM order, so `.first()` would have asserted the hidden element and gone green
+while proving nothing.
+
+### ⚠ PR #79 — the migration PR, and the thing the next session must know first
+
+**The owner has configured all three Supabase preview repository secrets.**
+Confirmed present by name and timestamp, values never read:
+
+| Secret | Added |
+|---|---|
+| `SUPABASE_PREVIEW_PROJECT_REF` | 2026-12-01T21:19:32Z |
+| `SUPABASE_PREVIEW_ACCESS_TOKEN` | 2026-12-01T22:18:12Z |
+| `SUPABASE_PREVIEW_DB_PASSWORD` | 2026-12-01T22:19:59Z |
+
+**Their functionality is unverified, and #79's CI result is stale.** That run
+(`46675772699`) was created at **15:09:46Z** — roughly six hours *before* the
+first secret existed. So its red `preview-schema` and skipped `e2e` describe
+the old world and prove nothing about the new one.
+
+The consequence matters: the `migrate-production` label reads the **current**
+check state, so labelling #79 today would be refused on a stale failure. A
+fresh run has to happen first. **This session did not trigger one, because the
+directive said not to rerun CI.**
+
+Current #79 checks, all from the stale run: `verify` ✅ · `pipeline` ✅ ·
+`changes` ✅ · `Vercel` ✅ · `preview-schema` ❌ · `e2e` skipped. Auto-merge is
+**not** armed and must not be.
+
+#### What #79 still has to satisfy
+
+1. A **fresh** CI run with `verify`, `pipeline` and `e2e` green.
+2. `preview-schema` applying `20261201150000_brand_validations.sql` to preview
+   for the first time. **The migration has never been executed anywhere** — no
+   Docker and no local Postgres on this machine, so it is verified by reading
+   only. The structural risk was checked: the composite foreign key references
+   exactly the four columns of `brand_validations_one_per_revision`, in the
+   same order, which is what Postgres requires. `migration-safety` reports it
+   additive.
+3. Its **two new browser tests have never run**, for the same reason:
+   - `the review panel lists the brief, unchecked, and names the cost` — the
+     panel renders as a `region`, the seeded brief shows **Not checked**, the
+     cost sentence appears *before* the button, and the client-facing document
+     above still contains no refund clause.
+   - `pressing the check with no key refuses, and spends nothing` — the
+     refusal names the missing key and the brief is **still** unchecked
+     afterwards.
+   Locators were verified statically: `Card` forwards `as="section"` and
+   `aria-labelledby`, so the `region` role is real, and `StatusChip` renders
+   its children.
+4. It merges by the owner's **`migrate-production` label and by nothing else**
+   — never the Merge button, never auto-merge, never `gh pr merge`.
+
+### EV-4 on PR #70 — unchanged and still awaiting the owner's run
+
+Card: `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` on `feat/brief-agent-fields`.
+
+| | |
+|---|---|
+| Worktree | `~/Developer/mirrorline/mirrorline-brief` |
+| Branch / HEAD | `feat/brief-agent-fields` / **`554bab3`** (last code-changing commit `edae637`; the two after it are documentation) |
+| `.env.local` | **absent** — must be symlinked from the main worktree, and the command must refuse rather than overwrite |
+| Preview project | `qypakxvxnjmsvxmxiynf`, never `uvwedufzjldfahlqtisk` |
+| Command | `pnpm eval:scan:dog` (3 × dog-trainers) |
+| Expected / ceiling / cap | ~$1.75 · $6 arithmetic · **$8, enforced by the owner watching, not by the harness** |
+
+**Seven acceptance criteria. All must hold; any one failing is a failed run.**
+
+1. **3 of 3** repeats produce a report.
+2. Reports accepted, not rejected for `placeholder-text` or
+   `nothing-substantive` (`withheld=0`).
+3. **The four §7.1 components are actually written** — `briefs: 3/3 complete`,
+   no `missing:` line.
+4. **≥ 1 evidence reference survives grounding, per case.**
+5. **≥ 1 profile fact survives grounding, per case.**
+6. **No invented URL reaches the report** — read every `[first-videos] …
+   dropped` warning even on a pass.
+7. Existing quality and originality checks still hold.
+
+**A run passing 1, 2 and 7 but failing 3, 4 or 5 is a failed run** — the scan
+works and the brief is hollow, which is the exact case the card exists to
+catch. A `complete` status does not override it. **Do not rerun a failure
+automatically**; diagnose first, and the rerun is a fresh spend decision.
+
+### Governance preserved
+
+- **D134** — the scan eval gates the scan. Before merging any change to
+  `niche-scan/research.ts`, `write-leg.ts`, `notes.ts`, `scan.ts`, `report.ts`,
+  `scripts/first-videos.ts` or `scripts/fact-check.ts`, run `pnpm eval:scan` on
+  preview and put its summary in the PR. ~$5 a run.
+  `pnpm eval:scan:dog` ×3 is the bar for a change to the legs themselves.
+- **D114** — own green PRs may be auto-merged, with five exceptions reserved
+  for the owner: **migrations, payments, auth, account deletion, secrets**.
+  Never push to `main`. Never force-push `main`; `--force-with-lease` only, and
+  only on one's own branch.
+- **D130** — a PR carrying a migration merges by the label and by nothing else.
+
+### Commercial holds — unchanged, untouched
+
+- **#56** — the four-rung priced ladder. Held on commercial readiness. The
+  report renders completely without it (`commercially-held`, not disclosed).
+- **#60** — the published guarantee. Held. D167 built the switch and left it
+  **off**; turning it on is the owner's decision.
+
+No public commercial release, no live purchasing, no refunds, no production
+payment operations.
+
+### Gate E-02 — NOT_RUN, and what is still owed
+
+Both original blockers are gone — the snapshot has a caller, the brand check
+has a producer and (in #79) a persisted store — and the review interface
+exists. It stays **NOT_RUN** because no scan has been through the whole path
+live. Marking it passed because #74, #75 and #79 merged would be the error the
+directive names.
+
+Its integrated run must demonstrate, in one pass: live evidence-backed
+research · complete filming briefs · valid evidence references · contextual
+brand validation · applicable human review · guarantee eligibility · immutable
+snapshot creation · customer-facing report rendering · professional PDF
+generation.
+
+**Order it unblocks in:** EV-4 → #70 merged → a fresh green CI on #79 → the
+`migrate-production` label on #79 → E-02. Rough cost when it runs: one live
+scan (~$2 at the per-request cap) plus one brand check per brief at
+`BRAND_MAX_REQUEST_USD` $0.05. The owner-run card will be written once #70 and
+#79 are on `main` — writing it now would name a SHA that does not exist yet.
+
+### Decision numbers — SCAN's range is exhausted
+
+**D160–D169 is fully spent.** D167, D168 and D169 took the last three.
+**The next decision requires a new range from the owner.** Do not borrow from
+AI-GENERATION (D140–D149) or VIDEO (D150–D159); a borrowed number is the same
+collision with more confidence.
+
+### Other workstreams' open PRs, for awareness only
+
+#44 and #46 (VIDEO), #47 (AI-GENERATION). Not this session's, not touched.
+
+> Amended the same evening: **#44 turned out to matter very much** to this
+> session, through the shared preview database rather than through any file.
+> See below.
+
+## 1 December 2026, late evening — the preview secrets were the easy half
+
+### The secrets work
+
+You configured the three preview secrets at 21:19, 22:18 and 22:19 UTC, so
+PR #79's original CI run — started **15:09:46Z**, six hours earlier — had been
+judging credentials that did not exist yet. I reran run **46675772699** in full
+on the same head, `cd4cbe1`.
+
+**The credentials are correct and they point where you said.** The guard logged
+`Preview ref ends ...iynf, and is not the production ref`, the CLI named the
+project `mirrorline-preview`, `supabase link` finished, and the additive-only
+gate passed inside the job. Three confirmations of the target, none of which
+required reading a secret: `supabase/config.toml:17` declares
+`project_id = "qypakxvxnjmsvxmxiynf"`, the guard's own suffix check, and the
+CLI's own output.
+
+The first failure was `IPv6 is not supported on your current network` —
+GitHub runners are IPv4-only, and `db.<ref>.supabase.co` is IPv6 without the
+dedicated IPv4 add-on. You chose remedy **A** and enabled it.
+
+### Your $4 did what it promised
+
+`db.qypakxvxnjmsvxmxiynf.supabase.co` now answers with an **A record
+(`100.29.255.91`) and no AAAA**, and `supabase migration list --remote`
+succeeded against preview for the first time — a full table, printed in the log.
+
+**One correction I owe you.** I told you production had IPv4 and preview did
+not. The production half was wrong: `db.uvwedufzjldfahlqtisk.supabase.co` has
+**no A record at all**, and *Production schema check* still connects for real
+(full table, names `mirrorline-production`, and not vacuously — the gate
+variable is `true` and `migration-drift.mjs` exits 1 on empty stdin, which I
+checked). So production reaches its database by some other IPv4-capable route,
+most likely the pooler. The preview diagnosis was right and the add-on fixed
+it; but it may not have been strictly *necessary*, and preview and production
+now connect by different routes rather than the same one. Keeping or dropping
+the $4 is yours to decide with that in hand.
+
+### The second failure is PR #44, not #79
+
+`db push --dry-run` then refused:
+
+```
+Remote migration versions not found in local migrations directory.
+  supabase migration repair --status reverted 20261125183653 --remote
+```
+
+`20261125183653_video_pipeline.sql` lives on **one** branch:
+`feat/video-v5-slice-1` — **PR #44**, open since 25 November, currently
+conflicting against `main`. Its CI applied it to preview. I confirmed that
+against preview directly, status codes only: `video_assets`, `transcripts`,
+`renders` → **200**; `brand_validations`, `brand_reviews` → **404**.
+
+So `preview-schema` pushes every PR's migrations into **one shared** database,
+and `db push` refuses while the remote ledger holds a version the tree lacks.
+The first PR whose migration lands in preview blocks every other open PR until
+it merges. #44 has held that spot for six days; #79 inherited it as a red check
+that looks like its own fault. Written up as **D170**.
+
+### Needs Vlad — two commands, preview only
+
+```bash
+supabase link --project-ref qypakxvxnjmsvxmxiynf
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Names preview explicitly; production never addressed. `--status reverted`
+deletes **no** table, column or row — one ledger row, and the three video
+tables stay. Safe to leave them because #44's migration is idempotent
+throughout (`if not exists`, `create or replace function`,
+`drop policy if exists`), so when #44 is rebased its own run re-applies it
+cleanly and the row comes back. Then rerun #79's checks.
+
+I cannot run it: the preview access token and DB password are GitHub secrets
+only, and the Supabase CLI logged in on this machine is a different account
+with no Mirrorline project.
+
+**I did not relax the drift check, and I did not add an auto-repair step to the
+migration workflow.** Either would have made the red check green by removing
+the thing that reports preview and the tree disagreeing.
+
+### PR #83 took 23 minutes to get a CI run, and that was a red herring
+
+For a while #83 had only its two Vercel checks: opened 22:42, pushed to, and no
+Actions run existed for `docs/preview-schema-ipv6` — while **no run had been
+created repo-wide since 22:28:59Z**. A `workflow_dispatch` I fired at 23:02 ran
+immediately, so Actions itself was alive.
+
+I guessed at `ci.yml`'s documented `GITHUB_TOKEN` rule — *"events triggered by
+the `GITHUB_TOKEN` … will not create a new workflow run"* — as the cause.
+**That guess was wrong, and is recorded here only because I had already written
+it down.** The very next push, at 23:05, created a `pull_request` run
+(`46766338568`) normally. Nothing is wrong with the trigger; those 33 minutes
+were a transient delay in run creation on GitHub's side. No change was made to
+`ci.yml`, and none was needed.
+
+Two things learned that *are* durable:
+
+- **A `workflow_dispatch` run cannot stand in for a PR's required checks.** Run
+  `46765853459` finished `changes` ✅ `verify` ✅ `pipeline` ✅
+  `preview-schema` ❌ `e2e` skipped, and **its checks never attached to #83's
+  rollup** — the PR still showed only Vercel. Dispatch is a diagnostic, not a
+  route past a required check.
+- **`workflow_dispatch` has no base to diff**, so `changes` falls back to
+  "running everything" and a documentation-only branch gets the full
+  `preview-schema` treatment — which is how that dispatch hit the same ledger
+  drift. On a real `pull_request` event the same branch is correctly classified
+  `code=false` and the job no-ops.
+
+#83 was also genuinely `CONFLICTING` for a while — `main` moved under it when
+#82 merged, and both touched `docs/PROGRESS.md`. Resolved by merging `main` in
+and keeping both sections in date order; #83 is now `MERGEABLE`.
+
+### Decision numbers — D170–D189 allocated to SCAN
+
+Answering the previous section's "the next decision requires a new range". You
+allocated the block; I verified it unused before writing it down — the highest
+number in use anywhere is D169, and no `D17x`/`D18x` token exists in `docs/`,
+in any source file, or in any of the seven worktrees, so it collides with
+neither AI-GENERATION (D140–D149) nor VIDEO (D150–D159). `CLAUDE.md` now
+records D170–D189 as the live block with both spent blocks preserved. **D170 is
+taken** by the preview-ledger decision above; D171 is the lowest free number.
+No decision was renumbered and none was removed.
+
+## 1 December, night — the repair is off, PR #44 is the route
+
+You ruled out the ledger repair, and on better grounds than the proposal:
+marking `20261125183653` reverted while `video_assets`, `transcripts`,
+`renders`, their indexes, policies and `approve_render(...)` **remain applied**
+leaves the ledger disagreeing with the database in the other direction. That is
+a second drift with a tidier log. **Nothing was repaired, dropped, reset,
+relaxed or automated.** Recorded as **D171**; D170's diagnosis stands, D170's
+remedy is marked superseded.
+
+### Merging #44 needs no repair at all, and the arithmetic says so
+
+| | |
+|---|---|
+| Newest migration on `main` | `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the whole repo | **exactly two** — #44 and #79 |
+
+When #44 merges, `main`'s tree **equals preview's ledger exactly**, and #79 —
+updated from `main` — then holds everything preview holds plus its own one
+migration to push. That is precisely what `db push` requires. #79 unblocks with
+no repair, no flag, no exception, and **no third migration exists anywhere to
+re-block it.**
+
+### What integrating #44 actually costs — measured, not guessed
+
+`git merge-tree` against `origin/main`, touching no worktree: **three
+conflicts, one of them code.** `docs/DECISIONS.md` and `docs/PROGRESS.md` are
+append-at-the-end. The real one is `services/worker/src/index.ts`, where `main`
+added D135's graceful draining and #44 added `WORKER_KINDS`/`render-cuts`
+dispatch — **orthogonal, so the resolution is the union, not a choice.** No
+decision-number collision (#44 uses D150/D151; no `D15x` on `main`). The
+migration file itself does not conflict. 11 ahead, **93 behind**, checks green
+but six days stale.
+
+That is a conflict resolution and a gate re-run, **not substantial additional
+development** — so the smaller alternatives (a foundational migration-only PR,
+or isolated preview validation) are not proposed. Neither would proceed without
+your explicit approval anyway.
+
+Two things I flagged to VIDEO rather than decided: #44 adds
+`.github/workflows/migrate-preview.yml`, a **second** preview-migration
+mechanism that does not exist on `main` and overlaps `preview-schema`; and it
+adds `tus-js-client` plus a `licence-check` allowance for `combine-errors`,
+which non-negotiable 10 governs.
+
+**The coordination instruction is written:**
+[`docs/coordination/VIDEO_PR44_INTEGRATION.md`](coordination/VIDEO_PR44_INTEGRATION.md).
+It states plainly that #44 is not to be merged merely to unblock SCAN, that it
+merges only through Vlad's `migrate-production` label, and that SCAN has
+modified nothing VIDEO owns. One honest gap: there is no artefact in the tree
+named "Canonical Video Manifest" — the document #44's code cites is
+`docs/plan/V5_VIDEO_PIPELINE_PLAN.md §3.3` — so the instruction asks VIDEO to
+name it rather than assuming.
+
+### Shared-preview governance — the smallest reliable fix
+
+Assessed in D171. A **serialized migration queue does not fix it** (the problem
+is persistence after the job ends, not interleaving). **Dependency-aware
+integration helps only partly.** **Isolated per-PR databases fix it properly
+but need new infrastructure**, which you excluded.
+
+Recommended, and not implemented — you asked for a recommendation and the CI
+architecture is not being redesigned autonomously:
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, print which branch and PR owns it. Finding that `20261125183653`
+   was #44's took a hand sweep of every remote branch; it is a `git ls-tree`
+   across `git branch -r`. Purely additive, weakens nothing.
+2. **One migration-bearing PR open at a time**, recorded beside the
+   decision-range rule in `CLAUDE.md`. The repo has had two ever, so it costs
+   nothing and removes the lock by construction.
+
+### The CI trigger worry is closed — it was me, not the repo
+
+You asked me to investigate why PR events from this credential were not
+starting workflows. **They are.** My earlier claim was wrong and I have already
+corrected it: #83's push created `pull_request` run `46766338568` normally, and
+#83 then went green on all required checks and **merged at 23:08:01Z**. The
+33-minute gap was a transient delay in run creation on GitHub's side — no run
+of any kind was created repo-wide between 22:28:59Z and 23:02Z. Nothing was
+weakened, no check was forced, no permission expanded and no token created.
+
+The one durable lesson: a `workflow_dispatch` run's checks **never attach to a
+PR's rollup**, so dispatch is a diagnostic and not a route past a required
+check.
+
+### Do not build a richer print fixture — #79 already has one, and the lean default is deliberate
+
+Correcting something I said earlier this evening. I read the committed
+`docs/screens-built/report.pdf` and reported that its thin content — **0 public
+posts observed, 1 source consulted**, one format card, three components omitted
+— made it preview-rendering evidence rather than customer-publishable
+evidence, and implied a richer print fixture was work waiting to be done.
+
+**That work already exists on PR #79, and the lean default is a decision rather
+than a gap.** `e2e/helpers/test-accounts.ts` on `feat/validate-once` adds a
+`SEEDED_BRIEF` constant and a `withBrief?: boolean` option to
+`seedNicheReport`, and defaults it to **false**, saying why:
+
+> with no briefs the report renders its formats and its cadence and omits the
+> brief section, which is the state the document screenshots were taken in and
+> is worth keeping stable.
+
+So building a fuller fixture here would have duplicated #79's work **and**
+conflicted with it head-on — `report-print.spec.ts` imports `seedNicheReport`
+from exactly that file. **No print-fixture work is open.** When #79 lands, a
+fuller printed report is a matter of passing `withBrief: true`, which is #79's
+call to make, not SCAN's to pre-empt.
+
+What does survive as an observation, and is narrower than what I first said:
+the seeded report has **no observed posts**, which is separate from briefs, so
+the PDF exercises the "published guidance only" path. Whether that is also
+deliberate is for whoever owns the seed to say — I am not changing it.
+
+The printed document itself looks right: cover metadata grid, section eyebrows,
+Geist Serif display headings, format cards with a fit meter, and an honest
+*"What this report does not claim"* block listing each omission with its
+reason. The one cosmetic nit is the e2e uniqueness suffix leaking into the
+client-facing headline (`independent dog trainers mx4wace6pjpl`, twice) — a
+fixture artefact, in #79's file, deliberately left alone.
