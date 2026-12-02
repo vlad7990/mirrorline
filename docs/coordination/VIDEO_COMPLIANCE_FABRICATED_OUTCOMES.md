@@ -1,5 +1,22 @@
 # Registered for VIDEO PIPELINE: the compliance gate cannot stop a generated customer outcome
 
+> ## STATUS: OPEN — VIDEO ACTIVATION BLOCKER
+>
+> Recorded as a blocker by the owner on 2 December 2026. **No generated-footage
+> path may be switched on for a live client while this is open**, because
+> non-negotiable 6 makes the compliance gate the thing everything downstream
+> depends on, and on this one question the gate returns `pass` when it should
+> block.
+>
+> It does **not** block the $79 Niche Scan or the SPIK Automotive report: those
+> produce briefs, the brief-side rule is closed (`fabricated-outcome-scene`),
+> and no footage is generated or rendered by that path. It blocks the render
+> and schedule path.
+>
+> Clears when VIDEO PIPELINE answers the three questions at the foot of this
+> document and the gate can refuse a generated customer outcome. SCAN does not
+> close this; VIDEO does.
+
 Raised by SCAN, 2 December 2026, from the owner's Report V3 review item 4:
 *"Verify that compliance rules prohibit generated footage from fabricating
 actual customer results, testimonials or before-and-after outcomes. Disclosure
