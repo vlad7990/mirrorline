@@ -359,6 +359,128 @@ asset route: **288 tests** (from 253).
    RLS, no transaction isolation, no concurrency.
 5. `GENERATION_ENABLED` must stay off in production.
 
+## E-GEN-009 · Durable reliability packet — fixture-tested, not applied (D146)
+
+| | |
+|---|---|
+| Date | 1 December 2026 |
+| Branch | `feat/gen-durable-reliability`, **no pull request opened** |
+| Environment | local — no database, no provider, no clock |
+| Category | **fixture + local** |
+| Status | **PASS at the fixture level**; database acceptance OUTSTANDING (E-GEN-010) |
+
+**This supersedes E-GEN-004's `BLOCKED, by design`.** That entry recorded
+idempotency, atomic reservation, reconciliation and cancellation as deliberately
+not begun, because they need a table and the table needs a migration. The
+migration is now **written and still not applied** — which is a different state,
+and the distinction is the whole of this entry.
+
+**What was built.**
+
+- `supabase/migrations/20261201220000_generation_operations.sql` — one additive
+  table, nine check constraints, five indexes, RLS with a member-read policy and
+  writes revoked from `authenticated` **and** `anon` by name (D98's rule), and
+  two `security definer` functions with `set search_path = ''`, execute revoked
+  from `anon` and `authenticated`, and granted to `service_role` alone.
+  `reserve_generation` takes a per-workspace `pg_advisory_xact_lock`, counts
+  settled spend **plus open reservations**, and inserts the row **before** any
+  submission. `advance_generation_operation` validates three forward-only axes
+  and releases the reservation only when the bill resolves.
+- `lib/generation/operations/` — `state.ts` (the three axes, their transition
+  tables, fail-closed parsers), `policy.ts` (the policy version in force),
+  `fingerprint.ts` (a SHA-256 over an allow-list of fields, carrying the prompt
+  **reference** and never the prompt), `store.ts` (the two RPCs, SQLSTATE to
+  typed refusal, and the named intents), `reconcile.ts` (a pure decision per
+  found operation, with no `retry` action at all).
+- `GenerationRequest` gains `idempotencyKey` and `generationPolicy`, both
+  required and both fail-closed at the reservation boundary. `recordMediaRun`
+  now returns the inserted `agent_runs` id so `generation_operations.agent_run_id`
+  has a real source.
+
+**Gates, local:** `lint` clean · `typecheck` 4 packages · `pnpm test` **2,368
+tests across 115 files** (from 2,174 across 111) · `build` · `licence-check`
+443 packages, GSAP scope clean · `migration-safety` **21 migrations additive**.
+
+`lib/generation` plus the asset route: **482 tests across 14 files** (from 288
+across 10). **194 across 4 files** are this packet.
+
+**What the fixtures establish.** Every scenario in the directive, at the
+application level: repeated and overlapping duplicates, a conflicting payload
+under one key, distinct keys accumulating exposure until the ceiling refuses,
+settled spend counting towards the same ceiling, an unresolved bill **not**
+making room, cross-workspace isolation, submission failure, a lost response, a
+polling timeout, reconciliation before retry, a restart picking up work by key,
+cancellation requested / confirmed / unsupported, unresolved billing, cost
+settlement, reservation release, duplicate settlement, and invalid transitions.
+
+Two of them are worth naming because they are properties rather than paths:
+`state.test.ts` reads the migration and asserts the SQL transition tables match
+the TypeScript ones **edge for edge**; and a test enumerates every status and
+billing combination to assert the only reachable reconciliation actions are
+`hold`, `none` and `submit` — there is no automatic retry anywhere.
+
+**Two findings from writing the tests**, recorded rather than quietly fixed:
+
+1. Several first-draft tests settled an operation straight from `reserved`, and
+   the state machine refused every one. It was right to — `reserved → succeeded`
+   is not an edge, because a scene cannot come back from a provider that was
+   never asked.
+2. A `created` flag on the reservation result was written, tested and
+   **removed**. It cannot be answered honestly: a row inserted a millisecond ago
+   and one inserted yesterday by a process that died are identical. The question
+   a caller actually has is answered by `reconcile(operation).action`.
+
+**Limits.** Nothing here touched a database or a provider. The fake client
+shares the transition tables with the code under test, so it cannot catch a
+TypeScript/SQL disagreement — the migration-reading test exists for that. See
+E-GEN-010 for what remains.
+
+## E-GEN-010 · Database acceptance — OUTSTANDING, and specified
+
+| | |
+|---|---|
+| Date | 1 December 2026 |
+| Artefact | `lib/generation/operations/generation-operations.db.test.ts` |
+| Category | **database** |
+| Status | **NOT EXECUTED** |
+
+**Written, and never run.** 35 test blocks across 8 groups — 37 cases with the
+one table expanded. It needs a real Supabase project (`pnpm test:rls-db`,
+`vitest.db.config.ts`) and the migration applied; the migration is applied
+nowhere, and applying it is not authorised. It is **excluded from `pnpm test`**
+by `vitest.config.ts`, and that was verified rather than assumed: running the
+hermetic runner against its path reports *"No test files found"*, so it cannot
+be collected and reported as a pass.
+
+**The four things only it can establish**, each of which a fixture is
+structurally unable to:
+
+1. **That `pg_advisory_xact_lock` serialises two real transactions.** The fake
+   computes exposure atomically because JavaScript gave it no choice. Five
+   simultaneous distinct keys against a ceiling that fits two is the case.
+2. **That the unique index rejects a concurrent insert.** The fake looks the key
+   up and finds it; two real connections can both look and both miss.
+3. **That RLS and the grants hold.** The fixture suite asserts the migration
+   *says* `revoke insert, update, delete … from authenticated, anon`. **D98 is
+   the precedent for those two answers differing** — every definer function in
+   this schema was once written with a revoke that read as "signed-in only" and
+   was not.
+4. **That `numeric` behaves as the comments assume.** The NaN constraint exists
+   because `NaN >= 0` is **true** in Postgres. That is written down and has
+   never been executed.
+
+**Acceptance criteria, explicitly.** This capability is database-accepted when,
+and only when: the migration is applied to a database GEN has been authorised to
+migrate; `pnpm test:rls-db` runs this file green; and the result is recorded
+here with the project, the applied migration list and the date. Until all three,
+the honest status of durable idempotency, atomic reservation, reconciliation,
+cancellation and settlement is **fixture-tested**.
+
+**What it does not cover, and should when the time comes:** behaviour under a
+real connection pool, behaviour when the advisory lock is contended by a
+long-running transaction, and whether the partial indexes are actually used by
+the planner for the exposure read.
+
 ## Standing limitations
 
 1. **Nothing in this log is live-tested.** Every PASS is a fixture or local

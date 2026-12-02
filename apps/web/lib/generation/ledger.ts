@@ -146,7 +146,10 @@ export async function checkGenerationSpend(
  * failed one, and throwing after the money is already spent loses the work
  * *and* the record.
  */
-export async function recordMediaRun(client: SupabaseClient, run: MediaRunRecord): Promise<void> {
+export async function recordMediaRun(
+  client: SupabaseClient,
+  run: MediaRunRecord,
+): Promise<string | null> {
   const result = await client.from('agent_runs').insert({
     workspace_id: run.workspaceId,
     agent: MEDIA_AGENT,
@@ -164,10 +167,24 @@ export async function recordMediaRun(client: SupabaseClient, run: MediaRunRecord
     usd: run.usd,
     reason: run.reason,
   })
+    // The id, so a durable operation can point at the ledger row it settled
+    // into (`generation_operations.agent_run_id`). Selected rather than
+    // generated here: the row's id is Postgres's, and a second opinion about
+    // what it is would be a link to a row that does not exist.
+    .select('id')
+    .maybeSingle()
 
   if (result.error) {
     console.error('[generation] could not write the media run log', result.error.message)
+    return null
   }
+
+  // `null` rather than a throw, keeping this function's existing contract: a
+  // lost log line must not turn a finished clip into a failed one. A caller
+  // that wanted the link and did not get it records the operation without it,
+  // which is a weaker record and still an honest one.
+  const id = (result.data as { id?: unknown } | null)?.id
+  return typeof id === 'string' ? id : null
 }
 
 /**

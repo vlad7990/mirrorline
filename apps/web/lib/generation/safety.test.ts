@@ -16,6 +16,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { fixtureAuthority } from './authority-fixtures'
+import { GENERATION_POLICY_VERSION } from './operations/policy'
 import { MAX_PROMPT_CHARS, scenePrompt, screenPrompt, type SafetyVerdict } from './safety'
 import type { BrandKit, GenerationRequest } from './types'
 
@@ -186,6 +187,8 @@ describe('a refusal is logged without the prompt in it', () => {
 describe('scenePrompt frames the request as an allow-list', () => {
   const request: GenerationRequest = {
     workspace: WORKSPACE,
+    idempotencyKey: 'safety-fixture-key',
+    generationPolicy: GENERATION_POLICY_VERSION,
     beat: { ideaTitle: 'Three leash mistakes', label: 'Setup' },
     prompt: GOOD,
     brand: BRAND,

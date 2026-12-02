@@ -15,6 +15,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { fixtureAuthority } from './authority-fixtures'
+import { GENERATION_POLICY_VERSION } from './operations/policy'
 import {
   DEFAULT_GENERATION_CAP_USD,
   MAX_GENERATION_REQUEST_USD,
@@ -33,6 +34,8 @@ const WORKSPACE = await fixtureAuthority()
 function clip(resolution: Resolution, seconds?: number): GenerationRequest {
   return {
     workspace: WORKSPACE,
+    idempotencyKey: 'spend-fixture-key',
+    generationPolicy: GENERATION_POLICY_VERSION,
     beat: { ideaTitle: 'Three leash mistakes', label: 'Setup' },
     prompt: 'A worn tennis ball on wet grass',
     brand: BRAND,

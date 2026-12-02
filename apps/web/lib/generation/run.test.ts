@@ -25,6 +25,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, test } from 'vitest'
 
 import { FIXTURE_WORKSPACE_ID, fixtureAuthority } from './authority-fixtures'
+import { GENERATION_POLICY_VERSION } from './operations/policy'
 import { MEDIA_AGENT } from './ledger'
 import type { AdapterChoice } from './registry'
 import { runGeneration } from './run'
@@ -64,6 +65,8 @@ const WORKSPACE = await fixtureAuthority()
 function requestFor(prompt: string, overrides: Partial<GenerationRequest> = {}): GenerationRequest {
   return {
     workspace: WORKSPACE,
+    idempotencyKey: 'run-fixture-key',
+    generationPolicy: GENERATION_POLICY_VERSION,
     beat: { ideaTitle: 'Morning bake', label: 'Hook' },
     prompt,
     brand: BRAND,
@@ -144,7 +147,24 @@ function fakeClient(
         insert: (row: Record<string, unknown>) => {
           recorded.log.push('insert')
           recorded.inserts.push(row)
-          return Promise.resolve({ error: null })
+
+          // `recordMediaRun` reads the inserted id back, so a durable
+          // generation operation can point at the ledger row it settled into
+          // (`generation_operations.agent_run_id`). The insert is still
+          // awaited on its own in other callers, so the returned object has to
+          // be both thenable and chainable.
+          const inserted = {
+            select: () => ({
+              maybeSingle: async () => ({
+                data: { id: '00000000-0000-4000-a000-000000000001' },
+                error: null,
+              }),
+            }),
+            then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+              Promise.resolve({ error: null }).then(resolve, reject),
+          }
+
+          return inserted
         },
       }
     },

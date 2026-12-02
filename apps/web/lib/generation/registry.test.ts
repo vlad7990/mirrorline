@@ -10,6 +10,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { fixtureAuthority } from './authority-fixtures'
+import { GENERATION_POLICY_VERSION } from './operations/policy'
 import { CANNED_ADAPTER_NAME, cannedAdapter } from './providers/canned'
 import { adapterNames, chooseAdapter } from './registry'
 import { dimensionsFor, type BrandKit, type GenerationRequest } from './types'
@@ -23,6 +24,8 @@ const BRAND: BrandKit = {
 
 const REQUEST: GenerationRequest = {
   workspace: await fixtureAuthority(),
+  idempotencyKey: 'registry-fixture-key',
+  generationPolicy: GENERATION_POLICY_VERSION,
   beat: { ideaTitle: 'Three leash mistakes', label: 'Call to action' },
   prompt: 'A worn tennis ball on wet grass, shallow depth of field',
   brand: BRAND,

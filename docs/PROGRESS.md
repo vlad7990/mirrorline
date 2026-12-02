@@ -9677,3 +9677,118 @@ reported as one.
 **VT-03 stays blocked.** Re-verified today: no canonical Video Manifest, no
 JSON Schema, and no `ARCHITECTURE_V1_1_RECONCILIATION.md` on `main` or on #44.
 No competing manifest was introduced and no fixture compatibility was claimed.
+
+# GEN — the writer's authorisation closed, and the reliability packet prepared, 1 December 2026
+
+Two packets, on two branches, deliberately separate. **No migration was
+applied, no pull request was opened for the reliability work, no provider call
+was made, and nothing was merged.**
+
+## What a user can now do
+
+Nothing new on screen, and that is the honest summary: both packets are
+security and reliability under the dev screen that already existed. What
+changed is what the code will *refuse* to do.
+
+- A request naming somebody else's workspace can no longer be constructed. It
+  is not refused downstream — `GenerationRequest.workspaceId` is gone, replaced
+  by a `WorkspaceAuthority` that only an authorisation check can mint.
+- A generation can no longer reach the provider, write a directory, or charge a
+  budget under a workspace nobody authorised. The throw lands at step **zero**
+  of `runGeneration`, before screening, the cap, or the adapter.
+
+## Packet A — writer-side workspace authorisation (D145)
+
+**Branch `feat/ai-generation-v4-dev-screen`, HEAD `c9f80c3`, pushed. This is
+PR #47.** The checkpoint at `2a93bb9` recorded the gap in its own words —
+*"the writer's workspace is trusted, not re-authorised"* — and this closes it.
+
+- `lib/generation/workspace-authority.ts` — a branded authority carrying a
+  module-private `Symbol`, mintable only by `authoriseWorkspace` with an
+  injected membership check that fails closed on a malformed id, a refusal, a
+  throw, a rejection, and any answer that is not exactly `true`.
+- `lib/generation/owned-authority.ts` — the one real check there is:
+  `getOwnedWorkspace()`, asked as the signed-in user through RLS.
+- Three boundaries read it through `workspaceIdOf`: the write directory, the
+  spend check, and `runGeneration`'s step zero.
+- `workspace-authority.test.ts` — **35 tests** over the six cases Vlad named,
+  plus two source-tree assertions: exactly two non-test files may mint, and no
+  non-test file imports the fixtures. The writer cases use a **real `mkdtemp`
+  directory and the adapter's default `saveBytes`**, not the injected seam.
+
+Gates on `c9f80c3`: `lint` clean · `typecheck` 4 packages · **2,174 tests
+across 111 files** · `build` · `licence-check` 443 packages.
+
+## Packet B — the durable reliability packet (D146)
+
+**Branch `feat/gen-durable-reliability`, pushed, and deliberately with NO pull
+request open.** See "Why no pull request" below — this is the one thing that
+needs Vlad.
+
+- `supabase/migrations/20261201220000_generation_operations.sql` — **prepared
+  locally, applied nowhere.** One additive table, nine check constraints, five
+  indexes, RLS with a member-read policy and writes revoked from
+  `authenticated` **and** `anon` by name, and two `security definer` functions
+  (`set search_path = ''`, execute granted to `service_role` alone).
+  `reserve_generation` takes a per-workspace advisory lock, counts settled
+  spend **plus open reservations**, and inserts before any submission.
+- `lib/generation/operations/` — `state.ts`, `policy.ts`, `fingerprint.ts`,
+  `store.ts`, `reconcile.ts`. Three forward-only axes, so "we stopped waiting"
+  can never be written as "the provider cancelled it".
+- `GenerationRequest` gains `idempotencyKey` and `generationPolicy`, both
+  required and both fail-closed.
+
+Gates: `lint` clean · `typecheck` 4 packages · **2,368 tests across 115 files**
+(from 2,174 across 111) · `build` · `licence-check` 443 packages ·
+`migration-safety` **21 migrations additive**. `lib/generation` plus the asset
+route: **482 tests across 14 files**, of which **194 across 4** are this packet.
+
+## Needs Vlad
+
+1. **Whether to open the pull request for `feat/gen-durable-reliability`.**
+   `ci.yml`'s `preview-schema` job runs `supabase db push --remote --yes`, and
+   it triggers on `pull_request` — so **opening the PR applies the migration to
+   shared preview**, which is not authorised and would jump the
+   VIDEO #44 → SCAN #79 → GEN queue (D170, D171). Pushing the branch does not:
+   CI triggers only on `push` to `main` and on `pull_request`, verified in the
+   workflow's own `on:` block. So the branch is safe on the remote and the PR
+   is the gate. **The honest sequence is: #44 merges, #79 merges, then GEN opens
+   this PR.**
+2. **Nothing else.** No payments, auth, secrets or deletion was touched; no
+   `migrate-production` label is wanted; no provider call is proposed.
+
+## What is still not true, stated plainly
+
+- **Database acceptance is OUTSTANDING.** `generation-operations.db.test.ts` is
+  written — 35 test blocks, 8 groups — and has **not run**. It is excluded from
+  `pnpm test` by configuration, and that was verified rather than assumed. Four
+  things only it can establish: that the advisory lock serialises real
+  transactions, that the unique index rejects a concurrent insert, that RLS and
+  the grants hold against real `anon` and `authenticated` roles, and that
+  `numeric` behaves as the NaN constraint's comment assumes. E-GEN-010 has the
+  acceptance criteria.
+- **The reliability layer has no production caller.** `store.ts` and
+  `reconcile.ts` are not wired into the dev screen, because the table they need
+  exists in no database. Wiring them is the packet after the migration.
+- **Ownership of generated bytes is still filesystem layout, not a row.** No
+  per-asset provenance record exists. VIDEO's storage bucket and its RLS review
+  remain the authoritative answer, and a VIDEO-owned dependency.
+- **`GENERATION_ENABLED` must stay off in production.**
+- **Nothing is live-tested or commercially accepted.** No xAI call was made.
+
+## VT-03, re-verified today
+
+Still blocked, and now with VIDEO's own confirmation. Their
+`docs/coordination/VIDEO_MANIFEST_FOR_GEN.md` on #44's branch says
+`VIDEO_IMPLEMENTATION.md §6` is wrong about #44 carrying the manifest and that
+it does not exist anywhere. GEN checked independently and agrees: no
+`*.schema.json` outside build output, no `VideoManifest` in any source file,
+and `apps/web/lib/video/` exists **only** on their branch — `main` has no
+`lib/video` at all.
+
+They asked GEN one question — whether anything of ours reads a manifest, a
+content class, a provenance record or a schema version — and it is answered in
+`docs/coordination/GEN_REPLY_TO_VIDEO_MANIFEST.md`: three of the four, with the
+exact fields and where they live. Two rows of `types.ts`'s mapping table were
+wrong against their real `segment.ts` and are corrected. **No competing
+manifest was created and no fixture compatibility was claimed.**

@@ -40,6 +40,7 @@ import {
   fixtureAuthority,
   OTHER_FIXTURE_WORKSPACE_ID,
 } from './authority-fixtures'
+import { GENERATION_POLICY_VERSION } from './operations/policy'
 import { createXaiAdapter } from './providers/xai'
 import { runGeneration } from './run'
 import type { BrandKit, GenerationRequest } from './types'
@@ -331,6 +332,8 @@ function writingAdapter() {
 function clipFor(workspace: WorkspaceAuthority): GenerationRequest {
   return {
     workspace,
+    idempotencyKey: 'authority-fixture-key',
+    generationPolicy: GENERATION_POLICY_VERSION,
     beat: { ideaTitle: 'Morning bake', label: 'Hook' },
     prompt: 'A worn tennis ball on wet grass, shallow depth of field',
     brand: BRAND,

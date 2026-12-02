@@ -32,29 +32,42 @@
  * and the worst way to honour that would be to declare a second union here
  * that drifts from theirs. So `GeneratedAsset` is the **generation-side
  * artefact** — bytes, provenance, cost — named for what produced it rather
- * than for where it ends up. Its fields were chosen so the eventual conversion
- * is a field rename in one small function, not a redesign:
+ * than for where it ends up.
  *
- * | `Segment` (theirs)  | `GeneratedAsset` (ours)                             |
- * | ------------------- | --------------------------------------------------- |
- * | `clipId`            | `id`                                                |
- * | `provider`          | `provenance.adapter`                                |
- * | `storagePath`       | `location` — a local path until their bucket exists  |
- * | `promptRef`         | `promptRef`                                         |
- * | `beat`              | `beat.label`                                        |
+ * **Corrected 1 December 2026, against their code rather than their plan.**
+ * `apps/web/lib/video/segment.ts` now exists on `feat/video-v5-slice-1`, and
+ * two rows of the table below were wrong: `GeneratedSegment` carries a
+ * required `durationS` and a required `label`, neither of which the plan
+ * mentioned. The full exchange is in
+ * `docs/coordination/GEN_REPLY_TO_VIDEO_MANIFEST.md`.
  *
- * That function is **not written yet**, because writing it would mean
- * declaring their type to write it against. It lands when their union lands in
- * code rather than in a plan.
+ * | `GeneratedSegment` (theirs) | `GeneratedAsset` (ours)                        |
+ * | --------------------------- | ---------------------------------------------- |
+ * | `clipId`                    | `id`                                           |
+ * | `provider`                  | `provenance.adapter`                           |
+ * | `storagePath`               | `location` — a local path until their bucket   |
+ * | `promptRef`                 | `promptRef`                                    |
+ * | `beat`                      | `beat.label` — theirs `BeatLabel`, ours `string` |
+ * | `durationS`                 | `seconds` — **ours is nullable, theirs is not** |
+ * | `label`                     | `label`                                        |
+ *
+ * That function is **not written yet**, and `lib/video` does not exist on
+ * `main` at all, so it could not be written against anything today. Two open
+ * questions travel with it, both raised in the reply rather than decided here:
+ * whether a still ever becomes a segment (ours has no duration), and when our
+ * `beat.label` should narrow to their `BeatLabel`.
  */
 
 import type { ContentClass } from './content-class'
+import type { GenerationPolicy } from './operations/policy'
 import type { WorkspaceAuthority } from './workspace-authority'
 
 /** Re-exported so a consumer needs one import for the request and its class. */
 export type { ContentClass } from './content-class'
 /** And for the request and the proof its workspace was authorised. */
 export type { WorkspaceAuthority } from './workspace-authority'
+/** And the policy version it was authorised under. */
+export type { GenerationPolicy } from './operations/policy'
 
 /** A clip to play under a voice-over, or a still. */
 export type GenerationKind = 'clip' | 'image'
@@ -205,6 +218,30 @@ export interface GenerationRequest {
    * Checked before submission, never after.
    */
   readonly maxSpendUsd: number
+  /**
+   * The caller's name for "this one piece of work". **Required.**
+   *
+   * Between 8 and 200 characters, and scoped to the workspace: two workspaces
+   * choosing the same key is a coincidence, not a conflict. The uniqueness is
+   * `generation_operations_idempotency`'s, not this field's — a key is only a
+   * guarantee once a database refuses the second one.
+   *
+   * Required rather than optional, on `contentClass`'s reasoning: a caller that
+   * did not supply one would get a reservation nothing could recognise as a
+   * duplicate, which is the failure the field exists to prevent. A caller with
+   * nothing natural to use should hash the work it is about to ask for — and if
+   * two callers would hash to the same key, they are asking for the same thing.
+   */
+  readonly idempotencyKey: string
+  /**
+   * Which version of the publication policy authorises this. **Required.**
+   *
+   * Master §16.3's rules, named by version rather than restated. Stored on the
+   * operation so a reservation that outlives a deploy is reconciled by somebody
+   * who knows which rules applied to it — `reconcile.ts` fails closed on a
+   * version this build cannot name rather than assuming the current one.
+   */
+  readonly generationPolicy: GenerationPolicy
 }
 
 /**

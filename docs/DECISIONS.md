@@ -12176,3 +12176,131 @@ is precisely the thing that cannot fail this way.
 
 All **fixture or local**. Nothing live, nothing database-tested, nothing
 commercially accepted.
+
+## D146 — the ledger records what was spent, so a second table records what might be
+
+**1 December 2026.** GEN range D140–D149; D141 through D145 are taken. Vlad
+approved preparing this as a **separate packet** from PR #47, and approved the
+recommendation it rests on: keep `agent_runs` as the historical execution and
+cost-evidence ledger rather than overload it with pending reservations and
+mutable provider state.
+
+### Why `agent_runs` could not carry this
+
+Its own header says what it is for: one row per finished run, append-only, with
+insert, update and delete revoked from `authenticated` and `anon` so that "a
+row a client could write would be research nobody did or a cost somebody
+typed". Three things it cannot hold, and each one is load-bearing:
+
+1. **A uniqueness constraint for an idempotency key.** It has no such column
+   and must not grow one — it holds *many* rows per workspace per month by
+   design, and a unique key over a table whose purpose is repetition is a
+   contradiction.
+2. **An open reservation.** A ledger records what was spent; a reservation
+   records what *might* be. Putting both in `usd` would make "what did we
+   spend" and "what might we spend" the same column — and the cap reads that
+   column.
+3. **Mutable provider-operation state.** An append-only ledger cannot model a
+   job that is submitted, then unknown, then reconciled a week later.
+
+So: `public.generation_operations`, additive, with the ledger untouched. When
+an operation settles, the **cost still goes to `agent_runs`** — `agent_run_id`
+links the two — and the reservation is released. One place to read for history,
+one for work in flight, and `reserve_generation` is the only thing that reads
+both.
+
+### Three axes, because one column forces a lie
+
+The obvious model is a single `status` with values like `cancelled` and
+`timed_out`. It fails on the case that actually happens: we stop waiting, and
+the provider carries on. One column forces that to be written as either
+"cancelled" — a claim about the provider we have no basis for — or "failed",
+which invites a retry of work that may already be running and billable.
+
+So there are three independent, forward-only axes: `status` (what is happening
+to the work), `cancellation` (what we **asked for**, and what we were **told**),
+and `billing_outcome` (whether we know what it cost). "We stopped polling" is
+`abandoned` + cancellation untouched + `unresolved`. Three facts, none
+invented.
+
+Two consequences worth stating because they are the whole point:
+
+- **`abandoned` is deliberately not terminal.** It means "we stopped waiting",
+  and the only transitions out of it are the ones a reconciliation makes after
+  learning what actually happened. Terminal would make "we gave up"
+  indistinguishable from "it failed".
+- **A reservation is released when the *bill* resolves, never when the work
+  stops.** An operation with an `unresolved` bill keeps its exposure, so the
+  next request is refused rather than stacked on top of a cost that may yet
+  appear. There is a check constraint saying so, not just a function.
+
+### The lock, which is the part a unique index cannot do
+
+The unique index on `(workspace_id, idempotency_key)` stops **the same key**
+twice. It does nothing about two *different* keys racing for the last dollar of
+a shared ceiling: both transactions read the same exposure, both find room,
+both insert, and the ceiling is crossed with no error anywhere.
+
+`reserve_generation` therefore takes `pg_advisory_xact_lock` on the workspace
+before it reads, holds it for the transaction, and counts **settled spend plus
+every open reservation** — not just the ledger, which is blind to the four
+requests already authorised and not yet billed. The cap and the month boundary
+are **parameters**, because `generationCapUsd` reads an environment variable
+and `monthStartIso` decides when a month starts; a second opinion in SQL is how
+two ceilings start disagreeing about the first of the month.
+
+### What is deliberately not claimed
+
+- **Not exactly-once remote execution.** No provider contract we hold offers
+  it. What this gives is at-most-one submission per key per workspace, plus a
+  row that exists **before** the submission so a lost response leaves evidence
+  rather than silence.
+- **Not an automatic retry, ever, for an unresolved billable operation.**
+  `reconcile` has no `retry` action at all, and a test asserts that the only
+  actions reachable across every status and billing combination are `hold`,
+  `none` and `submit`. A retry is a new operation with a new key, chosen by a
+  caller that has established what the first attempt did.
+- **Not a cancellation capability.** `providers/xai.ts` makes three calls —
+  submit, poll, download — and none cancels anything. So `unsupported` is the
+  honest terminal value, `confirmed` has no caller in this repository, and the
+  capability table says it describes *our adapter* rather than the vendor's API.
+- **Not a competing Video Manifest, and not the 20% cap.** That is computed
+  against the finished timeline and enforced by VIDEO. `generation_policy`
+  records the policy *version* in force, so an operation reserved under rules
+  this build cannot name is held for a person rather than reinterpreted.
+
+### `NaN` is why `>= 0` was not enough
+
+PostgreSQL's `numeric` accepts `'NaN'` and sorts it **above every non-NaN
+value**, so `check (reserved_usd >= 0)` admits it — and one NaN reservation
+makes every later `sum()` NaN, which against a cap refuses every request in
+that workspace for the rest of the month. The constraint excludes it
+explicitly. Recorded because a cap that fails closed on garbage is still a cap
+that broke, and because this reasoning has been **written and never executed**.
+
+### Evidence, and the line through the middle of it
+
+Gates, local: `lint` clean · `typecheck` 4 packages · `pnpm test` **2,368 tests
+across 115 files** (from 2,174 across 111) · `build` · `licence-check` 443
+packages · `migration-safety` 21 migrations additive.
+
+`lib/generation` plus the asset route: **482 tests across 14 files** (from 288
+across 10), of which **194 across 4 files** are this packet.
+
+**Fixture-tested**, and this is the ceiling of the claim: refusal mapping, the
+transition tables, which fields each intent writes, and the directive's
+scenarios end to end against a fake that behaves like the two functions. A
+`state.test.ts` block reads the migration and asserts the SQL transition tables
+match the TypeScript ones edge for edge, because two copies of a rule is a
+liability unless something compares them.
+
+**Not database-tested.** `generation-operations.db.test.ts` is written — 35 test
+blocks across 8 groups, 37 cases with the table expanded — and **has not run**,
+because the migration is applied nowhere and applying it is not authorised. It
+is excluded from `pnpm test` by configuration, so it cannot be collected and
+called green. Four things only it can establish: that the advisory lock
+serialises real transactions, that the unique index rejects a concurrent
+insert, that RLS and the function grants hold against real `anon` and
+`authenticated` roles, and that `numeric` behaves as the comments assume.
+
+**Not live-tested and not commercially accepted.** No provider call was made.

@@ -20,11 +20,14 @@
  * exactly what `Resolution` losing `'1080p'` created (D140).
  */
 
+import { randomUUID } from 'node:crypto'
+
 import { revalidatePath } from 'next/cache'
 
 import { createAgentServiceClient } from '@/lib/agents/service-client'
 import { generatedAssetUrl } from '@/lib/generation/asset-file'
 import { isGenerationEnabled } from '@/lib/generation/flag'
+import { GENERATION_POLICY_VERSION } from '@/lib/generation/operations/policy'
 import { ownedWorkspaceAuthority } from '@/lib/generation/owned-authority'
 import { runGeneration } from '@/lib/generation/run'
 import { MAX_GENERATION_REQUEST_USD } from '@/lib/generation/spend'
@@ -161,6 +164,28 @@ export async function generateSceneAction(
     // explicitly keeps the field honest: it is what this caller authorised,
     // and it happens to equal the maximum the system would allow anyway.
     maxSpendUsd: MAX_GENERATION_REQUEST_USD,
+    /*
+     * A fresh key per press, and the reason is worth stating because the
+     * opposite looks more careful and is wrong here.
+     *
+     * A key derived from the request's content would make a second press with
+     * the same prompt return the *first* operation — so a person asking for
+     * another take of the same scene would be handed the previous one and told
+     * it worked. On this screen that is a bug, not protection: a form
+     * submission is a deliberate act, and two deliberate acts are two
+     * requests.
+     *
+     * Idempotency protects **retries**, and the dev screen does not retry. The
+     * caller where this field earns its keep is the slice-2 worker, whose key
+     * will come from the job row it claimed — so a worker that dies after
+     * submitting and is restarted arrives with the same key and recognises its
+     * own work instead of buying it twice.
+     */
+    idempotencyKey: randomUUID(),
+    // The policy in force, named rather than assumed. `reconcile.ts` refuses to
+    // act on an operation whose version it cannot name, which is only useful if
+    // the version is recorded at the point of authorisation.
+    generationPolicy: GENERATION_POLICY_VERSION,
   }
 
   /*
