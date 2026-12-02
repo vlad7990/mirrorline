@@ -11997,3 +11997,82 @@ not, and applying one is a protected operation either way.
 Recorded here so the gap is a decision with a reason rather than an omission
 somebody later mistakes for an oversight. `checkGenerationSpend` is described
 in the evidence log as a **pre-flight check**, never as an enforceable cap.
+
+## D144 — the generated-asset route is authorised by a directory the caller cannot name
+
+**1 December 2026.** GEN range D140–D149; D141, D142 and D143 are taken.
+Vlad approved correcting this explicitly, and made it mandatory before #47 is
+eligible for merge.
+
+### The hole
+
+`app/api/generation/asset/[file]/route.ts` authenticated the caller and then
+served any asset whose name they knew. A signed-in member of workspace A could
+fetch workspace B's generated scene. **The route's own header said so** — it
+was written down when the route was built, judged acceptable because the
+feature flag is off, and left.
+
+A flag is not an authorisation. It is one environment variable between a known
+cross-workspace read and production.
+
+### Why the obvious fixes were wrong
+
+- **A workspace id in the request.** Then the request carries the thing being
+  checked, and the check is "does this id match the id you sent".
+- **A workspace id in the file name.** The name is client-visible, therefore
+  client-suppliable. Vlad's directive names this specifically: a workspace in
+  a filename is not sufficient authorisation on its own.
+- **A row recording the owner.** Correct, and unavailable: `agent_runs` stores
+  the run and not the file, and no `generated_assets` table exists in any
+  migration. Adding one is a migration, and GEN is third in the shared-preview
+  queue behind #44 and #79.
+
+### What was done
+
+**A directory per workspace, and the id never travels.** The writer takes it
+from `GenerationRequest.workspaceId`, which the server built. The reader takes
+it from the authenticated session via `getOwnedWorkspace()`. The HTTP request
+carries a file name and nothing else.
+
+So a forged workspace id is not *refused* — it is **unrepresentable**. There is
+no parameter to forge. That is a stronger property than validation, and it is
+the one worth having, because validation is a check somebody can forget to
+call and an absent parameter is not.
+
+Four supporting choices:
+
+1. **`isWorkspaceSegment` accepts a UUID and nothing else.** Rejecting rather
+   than escaping keeps `..`, separators, NUL bytes, absolute paths and the
+   empty string out by construction. These ids come from Postgres; anything
+   else did not come from the database and has no business naming a directory.
+2. **404, never 403.** A 403 confirms the asset exists, which is itself a
+   disclosure. "Not yours" and "not there" are the same answer from outside.
+3. **Unknown ownership fails closed.** A signed-in user whose workspace does
+   not resolve gets the same 404.
+4. **Legacy flat assets became unreachable, deliberately.** Bytes written
+   before the namespace have no provable owner. Keeping them readable to
+   preserve a working preview is precisely the weakening being removed.
+
+**The delivery policy is enforced at the boundary, not only in the helper.**
+The route checks `checkDestination('preview_only', 'studio-preview')` and
+assumes the most restrictive class, because slice 1 stores no class with the
+bytes and an unknown class must not be waved through. When durable provenance
+lands, the stored class replaces the assumption and the call site does not move.
+
+### The distinction this makes, which matters more than the fix
+
+`content-class.test.ts` and `asset-file.test.ts` are **isolated policy tests**:
+they prove the predicates are right. They cannot prove a route calls them, and
+the bug was never a wrong predicate — `isServableAssetName` was always correct.
+It was a boundary that did not ask.
+
+So `route.test.ts` is **integrated enforcement**: real temp directory, real
+bytes, real path resolution, mocked identity only. 19 tests covering Vlad's ten
+required cases. **A passing policy test is not a passing boundary**, and this
+log should not be read as if it were.
+
+### Evidence
+
+Gates on the reconciled branch: lint clean, typecheck 4 packages, **2139 tests
+across 110 files**, build, licence-check 443 packages. Generation and route
+suites: 234 + 19. All **fixture or local**; nothing live.

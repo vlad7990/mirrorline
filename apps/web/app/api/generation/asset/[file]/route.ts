@@ -48,8 +48,10 @@ import {
   generatedAssetPath,
   isServableAssetName,
 } from '@/lib/generation/asset-file'
+import { checkDestination } from '@/lib/generation/content-class'
 import { isGenerationEnabled } from '@/lib/generation/flag'
 import { createSupabaseServerClient } from '@/lib/supabase/server-client'
+import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 
 /** `node:fs`, so not the edge. An edge runtime fails at request time. */
 export const runtime = 'nodejs'
@@ -81,7 +83,37 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const { file } = await params
   if (!isServableAssetName(file)) return notFound()
 
-  const assetPath = generatedAssetPath(file)
+  // ---------------------------------------------------------------------
+  // Authorisation, which is a different question from authentication
+  // ---------------------------------------------------------------------
+  //
+  // `getUser()` above established *who* is asking. This establishes *what
+  // they may have*, and the two were previously conflated: any signed-in
+  // member of any workspace could fetch any asset whose name they knew.
+  //
+  // The workspace is resolved **from the session**, server-side, by the same
+  // helper the dev screen writes through. Nothing in the request names a
+  // workspace, so there is no identifier to forge — the hole is closed by
+  // the parameter not existing rather than by validating one.
+  //
+  // Fail closed: a user with no resolvable workspace gets the same 404 as a
+  // missing file, because "we cannot establish ownership" and "there is no
+  // such asset" must be indistinguishable from outside.
+  const workspace = await getOwnedWorkspace()
+  if (workspace === null) return notFound()
+
+  // The delivery policy, with the honest default.
+  //
+  // Slice 1 stores no content class alongside the bytes, so the class cannot
+  // be read back — and an unknown class is treated as the most restrictive
+  // one rather than waved through. `preview_only` reaching `studio-preview`
+  // is exactly what this route is, so the check passes here and would refuse
+  // the moment this route were reused for a delivery or an export. When
+  // durable per-asset provenance lands, the stored class replaces the
+  // assumption and this call site does not move.
+  if (!checkDestination('preview_only', 'studio-preview').allowed) return notFound()
+
+  const assetPath = generatedAssetPath(file, workspace.id)
 
   let size: number
   try {

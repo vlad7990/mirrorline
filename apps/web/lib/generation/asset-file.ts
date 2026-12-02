@@ -107,13 +107,76 @@ export function servableAssetName(location: string): string | null {
  * caller remember to check — is the shape of every traversal bug ever written.
  * `cutPath` throws for the same reason.
  */
-export function generatedAssetPath(name: string, env: EnvLike = process.env): string {
+export function generatedAssetPath(
+  name: string,
+  workspaceId: string,
+  env: EnvLike = process.env,
+): string {
   if (!isServableAssetName(name)) throw new Error('not a generated asset name')
 
-  // Joined from a name that cannot contain a separator, so this cannot leave
-  // the directory. The validation above is what makes that sentence true.
-  return path.join(generationOutputDirectory(env), name)
+  // Joined from a name that cannot contain a separator, under a directory
+  // whose own segment is a validated UUID, so this cannot leave the tree.
+  // The two validations are what make that sentence true.
+  return path.join(generationWorkspaceDirectory(workspaceId, env), name)
 }
+
+/**
+ * A workspace's own directory inside the generation output directory.
+ *
+ * ============================================================================
+ * Why the bytes are namespaced, and why the namespace is not in the file name
+ * ============================================================================
+ *
+ * Slice 1 has no storage bucket, so there is no row-level security over these
+ * bytes and **no table anywhere records which workspace an asset belongs to**:
+ * `agent_runs` stores the run, not the file, and no `generated_assets` table
+ * exists in any migration. The asset name is derived from the prompt reference
+ * and the beat, and nothing in it is workspace-scoped.
+ *
+ * That left the read route authenticated but not authorised — any signed-in
+ * member of any workspace could fetch any asset whose name they knew. The
+ * route said so in its own header, and this is the correction.
+ *
+ * The fix is a directory per workspace, and the property that matters is
+ * **where the workspace id comes from**. It is never supplied by the caller.
+ * The writer takes it from `GenerationRequest.workspaceId`, which the server
+ * built; the reader takes it from the authenticated session's own workspace.
+ * The HTTP request carries only a file name. So a forged workspace id is not
+ * refused — it is *unrepresentable*, because there is no parameter to forge.
+ *
+ * This is the "bind the namespace to trusted server-created provenance"
+ * option rather than the "trust a workspace id in the file name" one. A
+ * name-embedded id would be client-visible and therefore client-suppliable,
+ * which is the thing being prevented.
+ *
+ * **Legacy assets become unreachable, deliberately.** Anything written flat
+ * into the output directory before this change has no workspace directory and
+ * will 404. Those bytes have no provable owner, and inventing one to keep a
+ * preview working is exactly the weakening this exists to stop.
+ */
+export function generationWorkspaceDirectory(
+  workspaceId: string,
+  env: EnvLike = process.env,
+): string {
+  if (!isWorkspaceSegment(workspaceId)) throw new Error('not a workspace id')
+
+  return path.join(generationOutputDirectory(env), workspaceId)
+}
+
+/**
+ * A workspace id safe to use as one path segment.
+ *
+ * A UUID and nothing else. Not a general sanitiser: the ids this takes are
+ * `workspaces.id`, which Postgres generates, so anything that is not a UUID
+ * did not come from the database and has no business naming a directory.
+ * Rejecting rather than escaping keeps `..`, separators, NUL bytes, absolute
+ * paths and the empty string out by construction instead of by cleverness.
+ */
+export function isWorkspaceSegment(value: string): boolean {
+  return WORKSPACE_SEGMENT.test(value)
+}
+
+const WORKSPACE_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Where the dev screen points a `<video>` or an `<img>`, or `null`. */
 export function generatedAssetUrl(location: string): string | null {

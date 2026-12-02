@@ -196,6 +196,60 @@ nothing earlier. Neither was acted on.
 
 ---
 
+## E-GEN-006 · Generated-asset workspace authorization corrected
+
+| | |
+|---|---|
+| Date | 1 December 2026 |
+| Environment | local; **real temp filesystem**, mocked identity |
+| Category | **fixture (isolated policy) + integrated route enforcement** |
+| Status | **PASS** |
+
+**The defect.** `app/api/generation/asset/[file]/route.ts` authenticated the
+caller and then served any asset whose name they knew — a signed-in member of
+one workspace could fetch another's. The route's own header documented it.
+
+**The correction.** A directory per workspace, with the id never travelling in
+the request: the writer takes it from `GenerationRequest.workspaceId`, the
+reader from `getOwnedWorkspace()`. A forged workspace id is **unrepresentable**
+rather than refused. Plus `isWorkspaceSegment` (UUID only), 404-never-403,
+fail-closed on unresolvable ownership, and `checkDestination('preview_only',
+'studio-preview')` enforced at the boundary.
+
+**Vlad's ten required cases, each with a test** —
+`app/api/generation/asset/[file]/route.test.ts`, **19 tests, all passed**:
+
+| # | Required | Covered by |
+|---|---|---|
+| 1 | unauthenticated denied | signed-out caller → **401** |
+| 2 | authorised member can read | owner → **200**, `video/mp4` |
+| 3 | other workspace cannot | same name, other owner → **404**; owner still 200, proving it is authorisation and not breakage |
+| 4 | forged identifier cannot authorise | query param + two headers naming the other workspace → **404** |
+| 5 | unknown ownership fails closed | resolver returns null → **404** |
+| 6 | invalid names and traversal denied | 5 shapes + a traversal whose target really exists one level up |
+| 7 | removed membership prevents access | 200, then 404 after the resolver stops returning a workspace; and moved-workspace case |
+| 8 | preview-only lineage not bypassable | legacy root asset unreachable; destination table asserted |
+| 9 | flag disabled preserves behaviour | 404 before auth is considered; and flag-on still refuses a foreign asset |
+| 10 | server-only credential protection intact | route source asserted not to contain `XAI_API_KEY`; `server-only.test.ts` unchanged and passing |
+
+**Isolated policy vs integrated enforcement — stated, because it matters.**
+`content-class.test.ts` (34) and `asset-file.test.ts` (now covering the
+namespace) are **policy** tests: they prove predicates. They cannot prove a
+route calls them, and the defect was never a wrong predicate. `route.test.ts`
+is the **boundary** test. **VT-05 is fixture-passed at the helper and now
+enforced at this one route** — it is not proven at any other boundary, because
+no other boundary serves these bytes yet.
+
+**Gates after the correction:** lint clean · typecheck 4 packages · **2139
+tests across 110 files** · build · licence-check 443 packages. Generation suite
+**234**, route suite **19**. All fixture or local; **nothing live**.
+
+**Limitation.** Ownership is proven by *filesystem layout*, not by a row. It is
+durable and server-controlled, and it is weaker than RLS over a bucket: anything
+with filesystem access bypasses it, and there is still no per-asset provenance
+record. The authoritative answer remains VIDEO's storage bucket and its RLS
+review. Recorded in D144.
+
 ## Standing limitations
 
 1. **Nothing in this log is live-tested.** Every PASS is a fixture or local

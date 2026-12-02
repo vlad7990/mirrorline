@@ -18,7 +18,9 @@ import {
   generatedAssetPath,
   generatedAssetUrl,
   generationOutputDirectory,
+  generationWorkspaceDirectory,
   isServableAssetName,
+  isWorkspaceSegment,
   servableAssetName,
 } from './asset-file'
 
@@ -85,17 +87,82 @@ describe('reading a name out of a location', () => {
   })
 })
 
+/** Workspace ids of the shape Postgres produces. Synthetic. */
+const WORKSPACE = '00000000-0000-4000-8000-000000000001'
+const OTHER_WORKSPACE = '00000000-0000-4000-8000-000000000002'
+
 describe('rebuilding the path, which is the only way one gets made', () => {
-  test('joins a validated name onto the configured directory', () => {
-    expect(generatedAssetPath(GOOD_CLIP, ELSEWHERE)).toBe(`/var/tmp/generated/${GOOD_CLIP}`)
+  test('joins a validated name onto the workspace’s own directory', () => {
+    expect(generatedAssetPath(GOOD_CLIP, WORKSPACE, ELSEWHERE)).toBe(
+      `/var/tmp/generated/${WORKSPACE}/${GOOD_CLIP}`,
+    )
   })
 
   test('throws rather than returning a path for a name it does not recognise', () => {
     // Throwing is the point. Returning something and relying on the caller to
     // have checked first is the shape of every traversal bug ever written.
-    expect(() => generatedAssetPath('../../etc/passwd', ELSEWHERE)).toThrow(
+    expect(() => generatedAssetPath('../../etc/passwd', WORKSPACE, ELSEWHERE)).toThrow(
       'not a generated asset name',
     )
+  })
+
+  test('two workspaces asking for the same name get different paths', () => {
+    // The whole authorisation fix in one assertion: the name is not unique to
+    // a workspace, so the directory has to be.
+    const mine = generatedAssetPath(GOOD_CLIP, WORKSPACE, ELSEWHERE)
+    const theirs = generatedAssetPath(GOOD_CLIP, OTHER_WORKSPACE, ELSEWHERE)
+
+    expect(mine).not.toBe(theirs)
+  })
+})
+
+describe('the workspace segment, which is what makes a path someone’s', () => {
+  test('accepts a UUID, in either case', () => {
+    expect(isWorkspaceSegment(WORKSPACE)).toBe(true)
+    expect(isWorkspaceSegment(WORKSPACE.toUpperCase())).toBe(true)
+  })
+
+  test.each([
+    ['empty', ''],
+    ['a traversal', '..'],
+    ['a nested traversal', '../..'],
+    ['a separator', 'a/b'],
+    ['a backslash', 'a\\b'],
+    ['an absolute path', '/etc'],
+    ['a plausible non-UUID', 'workspace-1'],
+    ['a UUID with a traversal glued on', `${WORKSPACE}/..`],
+    ['a UUID with trailing text', `${WORKSPACE}x`],
+    ['a dot-prefixed name', '.hidden'],
+  ])('refuses %s', (_label, value) => {
+    expect(isWorkspaceSegment(value)).toBe(false)
+  })
+
+  test('the directory builder throws on anything the segment check refuses', () => {
+    expect(() => generationWorkspaceDirectory('../..', ELSEWHERE)).toThrow('not a workspace id')
+    expect(() => generationWorkspaceDirectory('', ELSEWHERE)).toThrow('not a workspace id')
+  })
+
+  test('a refused workspace id cannot produce a path at all', () => {
+    // Fail closed: the throw happens before any join, so there is no partial
+    // path for a caller to use by mistake.
+    expect(() => generatedAssetPath(GOOD_CLIP, 'not-a-uuid', ELSEWHERE)).toThrow(
+      'not a workspace id',
+    )
+  })
+
+  test('the built directory stays inside the configured output directory', () => {
+    expect(generationWorkspaceDirectory(WORKSPACE, ELSEWHERE)).toBe(
+      `/var/tmp/generated/${WORKSPACE}`,
+    )
+  })
+
+  test('a legacy flat name resolves under a workspace, never at the root', () => {
+    // Assets written before the namespace existed sit at the directory root
+    // and are now unreachable. That is deliberate: they have no provable
+    // owner, and serving them to whoever asks is the bug being fixed.
+    const resolved = generatedAssetPath(GOOD_CLIP, WORKSPACE, ELSEWHERE)
+
+    expect(resolved).not.toBe(`/var/tmp/generated/${GOOD_CLIP}`)
   })
 })
 
