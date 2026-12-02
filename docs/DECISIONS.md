@@ -11943,3 +11943,136 @@ answer whenever the migration rate makes rule 2 uncomfortable.
 only #44 and #79 carry one. Preview probed by status code only:
 `video_assets`/`transcripts`/`renders` **200**,
 `brand_validations`/`brand_reviews` **404**.
+
+---
+
+## D153 — #44 is reconciled by merge rather than rebase, and the reconciliation found a broken transcriber
+
+**1 December 2026.** VIDEO range D150–D159; D152 is reserved by #46, so this is
+D153. Answers the SCAN session's request in
+`docs/coordination/VIDEO_PR44_INTEGRATION.md` and the P0 reconciliation check
+in `docs/plan/execution/VIDEO_IMPLEMENTATION.md §7`.
+
+Every premise in that request was reverified before anything was touched, and
+all of it held: three conflicts from `git merge-tree`, exactly one migration in
+#44 and none on `main` that #44 lacks, `D150`/`D151` free of collision, and
+preview probed by status code only — `video_assets`/`transcripts`/`renders`
+**200**, `brand_validations`/`brand_reviews` **404**. The only drift was
+arithmetic: SCAN measured 93 commits behind and it was 97 by the time I read it.
+
+### 1. Merge, not rebase
+
+Eleven commits ahead and ninety-seven behind, with four of those eleven
+touching `docs/DECISIONS.md` and two touching the worker. A rebase replays
+every one of them against the drift and asks the same question up to eleven
+times; a merge asks it once. It also needs no force-push, so the branch an open
+pull request points at is never rewritten under a reviewer.
+
+The cost is a merge commit in a feature branch, which is the honest record of
+what happened: two sessions wrote into the same three files without being able
+to see each other.
+
+### 2. The worker file is a union, and the join is the interesting part
+
+`services/worker/src/index.ts` was the only code conflict. `main` added D135's
+graceful draining; #44 added `WORKER_KINDS`, the `render-cuts` dispatch and the
+longer lease. Neither replaces the other, so both are kept whole.
+
+The join is one line — `const work = handle(supabase, job)`, #44's
+two-argument signature going through `main`'s `inFlight` path — and it is the
+whole point of the conflict rather than a detail of it. **`inFlight` is what
+lets a `SIGTERM` release a lease instead of stranding it, and a render needs it
+more than a scan does:** `RENDER_JOB_LEASE_SECONDS` is an hour where
+`JOB_LEASE_SECONDS` is twenty minutes, so a render that skipped the assignment
+would hold a dead lease for three times as long as the fourteen-minute incident
+D135 was written for. A resolution that took either side alone would have been
+conflict-free and wrong.
+
+*(Noted in passing, not fixed here: the doc comment above `JOB_LEASE_SECONDS`
+on `main` still says "Fifteen minutes" where the constant is now `1200`. It is
+`main`'s line and a one-word fix, and it does not belong in a 46-file
+integration.)*
+
+### 3. Transcription was broken, and both places that would have caught it were blind
+
+The reconciliation's real finding, and it is not a merge artefact.
+`faster-whisper` asks only for `av>=11`; PyAV 19 removed the `metadata_errors`
+keyword that faster-whisper 1.2.1 passes to `av.open`, so **every real
+transcription died** on `TypeError: open() got an unexpected keyword argument
+'metadata_errors'` — the first call a render makes after probing.
+
+It survived six days because the two things that should have seen it both
+could not:
+
+- **CI installs the engine with `uv sync --no-editable --dev`, without
+  `--extra transcribe`**, so every test that touches a real transcriber
+  `skip`s. The suite read `143 passed, 4 skipped` and looked green.
+- **`Dockerfile.video` installs that extra without `--locked`**, so the image
+  resolves fresh at build time and would have taken PyAV 19 as well. The image
+  has never been built, which is why "the first Railway build is the
+  verification" was the plan — and this is what it would have verified.
+
+`av<19` in the extra is the only bound that binds both paths, so that is where
+it went. PyAV is BSD-3-Clause, so non-negotiable 10 is unaffected.
+
+**The lesson is the shape of the hole, not the pin.** A skipped test and an
+unlocked install are each individually defensible, and together they made a
+dead code path look tested. Either `--extra transcribe` belongs in CI, or the
+container install belongs behind `--locked`; both are larger than this pull
+request and are written up as the next VIDEO packet rather than done here.
+
+### 4. Four Engine v0 tests fail, and they are a real finding that is not this PR's
+
+Installing the extra un-skipped four `tests/test_cli.py` cases, and with the
+`av` pin in place they fail differently: `make-samples` now refuses with "found
+no window between 18 and 45 seconds that ends cleanly".
+
+The cause is adapter precedence. The fixture is a video **with a sidecar
+transcript**, but `resolve_transcriber(default)` prefers a real transcriber
+when one is installed, so faster-whisper transcribes a synthetic clip with no
+speech, finds no sentence breaks, and the moment-finder correctly declines.
+Arguably the explicit sidecar should win over inference — that is a change to
+Engine v0's transcriber selection, and `VIDEO_IMPLEMENTATION.md §6` says
+discover and verify, do not rebuild.
+
+Scope, stated plainly so it is not mistaken for a pass: **it does not affect
+CI** (those tests skip there), and **it does not affect V5's render path**
+(`cli_short.py` does not import `resolve_transcriber`; it reads the transcript
+from the plan — verified). It is pre-existing, it is Engine v0's, and it gets
+its own small pull request with `--transcriber script-sidecar` or a precedence
+fix. It is not averaged away and it is not being called green.
+
+### 5. The two items SCAN flagged, confirmed rather than waved through
+
+- **`migrate-preview.yml` (D151) overlaps the `preview-schema` job** that
+  arrived on `main` after this branch was cut. Both are kept, because they
+  answer different questions: `preview-schema` is per-pull-request and asks
+  "is preview ahead of this branch *before* it merges"; the dispatch asks
+  "apply *that* branch to preview *now*", which is the only one that can
+  bootstrap a branch whose migration preview has never seen. The overlap is
+  intentional and both are read-only with respect to production. No change.
+- **`tus-js-client` and `MANIFEST_OMITS_LICENCE`.** Confirmed deliberately
+  under non-negotiable 10 rather than inside a 46-file diff.
+  `tus-js-client` is MIT and is what Supabase's own resumable-upload
+  documentation points at. The exception admits exactly one transitive package,
+  `combine-errors`, which ships the full MIT text in `License.md` and omits the
+  `license` field in `package.json`; it is named individually with its evidence
+  file, and `UNKNOWN` keeps failing for everything else. `pnpm licence-check`
+  passes.
+
+### 6. A correction to an authoritative document
+
+`VIDEO_IMPLEMENTATION.md §6` lists, among what #44 already carries, "the
+versioned Video Manifest (JSON Schema canonical, generated TS/Python models)".
+**It does not, and nothing in the repository does.** Searched: no
+`*.schema.json` anywhere, and no `schemaVersion`, `revision`, `rewriteAttempt`
+or `contentClass` in `apps/web/lib/video` or `services/pipeline/src`. The only
+occurrences of the word are in planning documents. SCAN reached the same
+conclusion independently.
+
+So §109's "add only missing fields to the existing schema" has no existing
+schema to add to: the manifest is **new work**, not an amendment. It is
+deliberately **not** being added to #44 — the directive asks for it in a
+separate packet, #44 is the critical path for SCAN's #79, and a contract GEN
+consumes should not arrive inside an integration merge. Recorded here so the
+next session does not go looking for a file that was never written.

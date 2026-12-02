@@ -1,11 +1,100 @@
 # Progress — morning handoff
 
 > **Ordering note, 1 December 2026.** This file is newest-first, and the two
-> handoffs below it are not: the VIDEO session's 25 November handoff sits above
-> the SCAN session's 30 November one. That is the shape of the #44 merge — both
-> sessions appended to the top of a file neither could see the other's copy of,
-> and every line of both was kept rather than reordered. Read the 1 December
-> handoff first; it supersedes the 25 November VIDEO one entirely.
+> handoffs below the current one are not: the VIDEO session's 25 November
+> handoff sits above the SCAN session's 30 November one. That is the shape of
+> the #44 merge — both sessions appended to the top of a file neither could see
+> the other's copy of, and every line of both was kept rather than reordered.
+> The 1 December handoff immediately below supersedes the 25 November VIDEO one
+> entirely.
+
+## Handoff — VIDEO session, 1 December 2026 (#44 is reconciled with `main`; transcription was broken and is not any more)
+
+### What changed, in one line
+
+PR **#44** is merged up to `main`'s tip and off the critical path for SCAN's
+**#79** — and the reconciliation turned up a real defect that neither CI nor
+the container build could have caught.
+
+### State, verified today
+
+| | |
+|---|---|
+| Branch | `feat/video-v5-slice-1`, three commits on top of `ab0f22d` (the merge) |
+| Was | 11 ahead / **97** behind `main` (SCAN measured 93; it moved while they wrote) |
+| Conflicts | three, exactly as SCAN predicted — `docs/DECISIONS.md`, `docs/PROGRESS.md`, `services/worker/src/index.ts` |
+| Resolution | union on all three; **28 decisions from `main` + D150 + D151 = 30**, counted |
+| Migration | exactly one in #44, `20261125183653_video_pipeline`; `main` has none #44 lacks |
+| Preview | probed by status code only — `video_assets`/`transcripts`/`renders` **200**, `brand_validations`/`brand_reviews` **404**. Unchanged, untouched |
+| Decision | **D153**. D152 is reserved by #46, so D150, D151, D153 are spent and **D154** is next |
+
+### Test results — and read the distinction, it matters
+
+| Suite | Result | What it proves |
+|---|---|---|
+| `pnpm lint` · `pnpm typecheck` · `pnpm licence-check` | **pass** | including the `combine-errors` exception and the ffmpeg pin gate |
+| `pnpm test` | **2050 passed / 109 files** (was 1455) | fixtures and units only |
+| engine `pytest`, before the fix | 142 passed, **5 failed** | — |
+| engine `pytest`, after the fix | 143 passed, **4 failed** | the four are Engine v0's, see below |
+| Real video output | **never produced** | no render has ever run end to end |
+
+**Nothing here is real-video acceptance.** The 2050 are fixture and unit tests;
+the database side is unexercised beyond the status-code probe; and no frame of
+video has been rendered on this branch or any other. That remains the one gap
+that matters.
+
+### The defect, because it is the useful part of today
+
+`faster-whisper` asks only for `av>=11`. PyAV 19 removed the `metadata_errors`
+keyword faster-whisper 1.2.1 passes to `av.open`, so **every real transcription
+failed** on the first call a render makes after probing.
+
+It hid for six days because both of its witnesses were blind: **CI installs the
+engine without `--extra transcribe`**, so the tests that would catch it skip
+and the suite reads green; and **`Dockerfile.video` installs that extra without
+`--locked`**, so the image would have resolved PyAV 19 too. The image has never
+been built — "the first Railway build is the verification" was the plan, and
+this is what it would have verified, in a container, at the worst moment.
+
+`av<19` is pinned in the `transcribe` extra, which is the only place that binds
+both paths. PyAV is BSD-3-Clause; the licence surface is unchanged.
+
+### Still open, in priority order
+
+1. **The real-footage test has still never run.** Everything about slice 1
+   being "proven" waits on it, and the four per-beat coverage numbers are still
+   the measurement that decides whether a beat written as a *direction* can be
+   found in footage. `docs/TESTING_SLICE_1_ON_PREVIEW.md` is the procedure.
+   **Step 0 is now satisfied on this Mac** — ffmpeg 9.1 with `ass`,
+   faster-whisper installed, and transcription actually works since the pin.
+2. **`migrate-production` label on #44.** It carries a migration *and* touches
+   `services/worker`. Vlad's, twice over. Not added, and never will be by me.
+3. **The hole that hid the defect**, which is bigger than the pin: either
+   `--extra transcribe` joins CI, or the container install goes behind
+   `--locked`. Its own packet; D153 §3.
+4. **Four Engine v0 test failures** — sidecar transcript loses to an installed
+   real transcriber, so `make-samples` refuses a synthetic fixture. Pre-existing,
+   not in CI, **not** on V5's render path (`cli_short.py` does not import
+   `resolve_transcriber` — verified). Its own small PR. D153 §4.
+5. **The canonical Video Manifest does not exist.** `VIDEO_IMPLEMENTATION.md
+   §6` says #44 carries it; it does not, and nothing in the repo does — no
+   `*.schema.json`, no `schemaVersion`, no `contentClass`. It is new work in a
+   separate packet, not an amendment to an existing schema. D153 §6.
+6. **`video-worker` on Railway**, and the two preview secrets (D151). Both
+   still Vlad's, both unchanged from the 25 November list below.
+
+### Three things not to rediscover
+
+- **The `inFlight` assignment in `runOnce` is load-bearing for renders**, not
+  just scans. A render holds an hour-long lease against a scan's twenty
+  minutes, so skipping it strands a lease three times longer than the incident
+  D135 was written for. D153 §2.
+- **A merge, not a rebase**, and deliberately: 11 commits against 97 of drift
+  asks the same conflict question up to eleven times, and a force-push rewrites
+  a branch a reviewer is pointed at.
+- **A skipped test plus an unlocked install made a dead code path look
+  tested.** Neither is wrong alone. That combination is worth looking for
+  elsewhere.
 
 ## Handoff — VIDEO session, 25 November 2026 (slice 1 is built and green; the next move is Vlad's phone and four numbers)
 
