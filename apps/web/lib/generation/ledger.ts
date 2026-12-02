@@ -128,7 +128,9 @@ export async function checkGenerationSpend(
   const projectedUsd = projectGenerationUsd(request)
   const spentUsd = await readMediaMonthUsd(client, request.workspaceId, now)
 
-  return decideGenerationSpend(spentUsd, projectedUsd, limits, env)
+  // The request's own authorisation is passed through as well as the system
+  // ceilings. Three limits, checked in one place, and the narrowest wins.
+  return decideGenerationSpend(spentUsd, projectedUsd, limits, env, request.maxSpendUsd)
 }
 
 /**

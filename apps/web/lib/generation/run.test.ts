@@ -67,6 +67,8 @@ function requestFor(prompt: string, overrides: Partial<GenerationRequest> = {}):
     aspectRatio: '9:16',
     seconds: 3,
     resolution: '720p',
+    contentClass: 'preview_only',
+    maxSpendUsd: 1,
     ...overrides,
   }
 }

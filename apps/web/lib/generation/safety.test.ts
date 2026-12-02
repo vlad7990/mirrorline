@@ -182,6 +182,8 @@ describe('scenePrompt frames the request as an allow-list', () => {
     aspectRatio: '9:16',
     seconds: 5,
     resolution: '720p',
+    contentClass: 'preview_only',
+    maxSpendUsd: 1,
   }
 
   test('carries the scene through', () => {

@@ -29,6 +29,8 @@ const REQUEST: GenerationRequest = {
   aspectRatio: '9:16',
   seconds: 5,
   resolution: '720p',
+  contentClass: 'preview_only',
+  maxSpendUsd: 1,
 }
 
 describe('chooseAdapter', () => {

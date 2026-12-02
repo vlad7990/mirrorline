@@ -52,6 +52,8 @@ const CLIP: GenerationRequest = {
   aspectRatio: '9:16',
   seconds: 5,
   resolution: '720p',
+  contentClass: 'preview_only',
+  maxSpendUsd: 1,
 }
 
 const IMAGE: GenerationRequest = { ...CLIP, kind: 'image' }

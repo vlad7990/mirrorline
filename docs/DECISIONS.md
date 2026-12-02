@@ -11908,3 +11908,92 @@ answer whenever the migration rate makes rule 2 uncomfortable.
 only #44 and #79 carry one. Preview probed by status code only:
 `video_assets`/`transcripts`/`renders` **200**,
 `brand_validations`/`brand_reviews` **404**.
+
+## D143 — content class is a type, not a column yet, and the four reliability controls wait for a table rather than pretend in memory
+
+**1 December 2026.** GEN range D140–D149; D141 and D142 were taken on
+25 November, so this is the lowest free number. Taken while reconciling PR #47
+with `main` and completing the authorised fixture packet.
+
+### Content class enters as an input, not as a result
+
+`lib/generation/content-class.ts` holds the three classes master §5 names, and
+`GenerationRequest.contentClass` is **required with no default**. That is the
+whole of "provider jobs never choose content class": the class is fixed before
+the request object exists, so there is no code path by which an adapter or a
+provider reply can set it. Nothing has to remember to check.
+
+Four choices inside it are worth the ink:
+
+1. **Immutable means immutable, not immutable upward.** `checkClassUnchanged`
+   refuses a *narrowing* relabel too. "Immutable" is simpler to reason about
+   than "immutable upward", and a narrowing relabel is how a publishable asset
+   quietly leaves an audit that filters on its class.
+2. **`preview_only` is absorbing in derivation.** One preview-only scene in a
+   cut makes the cut preview-only; there is no share small enough to stop
+   being preview material. Mixing `client_publishable` with
+   `internal_marketing` also falls to `preview_only` — two different rights
+   bases, and guessing which survived is the bug.
+3. **The module exports no way to promote.** No `promoteContentClass`, no
+   setter, no `force`. Promotion is not a guarded operation here; it is an
+   operation that does not exist, and a test asserts the export surface stays
+   that way. This follows `types.ts`'s own argument that *"a field that exists
+   is a field somebody fills in eighteen months from now, in a hurry, for a
+   good reason."*
+4. **The parser fails closed with no safe default.** `parseContentClass`
+   returns `null` for anything unrecognised, and callers must refuse. A parse
+   that silently yields the safest class turns a typo in `client_publishable`
+   into a preview asset nobody can find.
+
+**What this is not.** Enforcement lives in the type layer and these functions.
+There is **no database column** for content class, so the guarantee holds for
+artifacts flowing through `lib/generation` and not for anything written by
+another route. VT-05 is **fixture-passed, not system-enforced**, and the
+evidence log says so.
+
+**What belongs to VIDEO and is deliberately not duplicated:** the 20%
+generated-visual coverage ceiling. Coverage is a property of a finished
+timeline, which GEN cannot see. A fraction computed here would be a second
+answer that disagrees with the real one.
+
+### `maxSpendUsd` asks a different question from the ceilings
+
+The per-request ceiling and the monthly cap ask "can we afford this?". The new
+`GenerationRequest.maxSpendUsd` asks "did whoever ordered this know what it
+costs?". A caller that orders a six-second 720p clip while authorising two
+cents has mis-ordered, and billing it the real price because the system could
+afford it is how a caller's bug becomes our invoice. Checked first; the
+narrowest of the three wins; `NaN`, `Infinity` and negatives are refused as
+"not a spendable figure" rather than read as "no limit".
+
+### The four reliability controls are not built, and that is the decision
+
+Idempotency, atomic budget reservation, unknown-outcome reconciliation and
+cancellation are **not implemented**, and no in-memory stand-in was written.
+
+Each needs durable storage to mean anything:
+
+- two concurrent requests sharing an idempotency key must collide on a
+  **unique constraint**; a process-local map collides only with itself;
+- a reservation must be an atomic insert that later readers see — today's
+  `checkGenerationSpend` reads the month's spend, decides, then submits, so
+  two concurrent runs read the same figure and both pass;
+- a provider request id must **survive the process** that lost the response,
+  or there is nothing to reconcile against;
+- a terminal cancellation state is a row, not a variable.
+
+An in-memory version would pass its own tests and fail in production in
+exactly the cases these controls exist for. Writing one and calling it
+protection is worse than not having it, because the next person reads the test
+names and stops worrying.
+
+**So they wait for a table — and the table waits for its turn.** Vlad's rule of
+1 December: GEN must not introduce a third unmerged migration into the shared
+preview database. VIDEO's PR #44 owns the preview ledger today
+(`20261125183653`); SCAN's #79 is next (D170, D171). GEN is third in that queue
+by sequence, not by importance. Design and tests may proceed; application may
+not, and applying one is a protected operation either way.
+
+Recorded here so the gap is a decision with a reason rather than an omission
+somebody later mistakes for an oversight. `checkGenerationSpend` is described
+in the evidence log as a **pre-flight check**, never as an enforceable cap.

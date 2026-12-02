@@ -26,6 +26,7 @@ import { createAgentServiceClient } from '@/lib/agents/service-client'
 import { generatedAssetUrl } from '@/lib/generation/asset-file'
 import { isGenerationEnabled } from '@/lib/generation/flag'
 import { runGeneration } from '@/lib/generation/run'
+import { MAX_GENERATION_REQUEST_USD } from '@/lib/generation/spend'
 import {
   type BrandKit,
   DEFAULT_CLIP_SECONDS,
@@ -142,6 +143,19 @@ export async function generateSceneAction(
     // documented "Clips only", and a zero would price as a zero-second clip.
     seconds: kind === 'clip' ? seconds : undefined,
     resolution,
+    // The most restrictive class, deliberately, and not because the dev screen
+    // is unimportant. Anything this screen makes is an engineering artefact:
+    // it is not client work and it is not our marketing, so neither of the
+    // wider classes is honestly available. `preview_only` also means
+    // `checkDestination` refuses to let it reach a client account or a client
+    // delivery by any route, which is the property worth having on a screen
+    // whose whole purpose is trying things out.
+    contentClass: 'preview_only',
+    // The system per-request ceiling, stated rather than implied. The dev
+    // screen has no narrower budget of its own, and passing the ceiling
+    // explicitly keeps the field honest: it is what this caller authorised,
+    // and it happens to equal the maximum the system would allow anyway.
+    maxSpendUsd: MAX_GENERATION_REQUEST_USD,
   }
 
   /*

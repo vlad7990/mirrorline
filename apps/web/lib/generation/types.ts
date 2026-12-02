@@ -48,6 +48,11 @@
  * code rather than in a plan.
  */
 
+import type { ContentClass } from './content-class'
+
+/** Re-exported so a consumer needs one import for the request and its class. */
+export type { ContentClass } from './content-class'
+
 /** A clip to play under a voice-over, or a still. */
 export type GenerationKind = 'clip' | 'image'
 
@@ -154,6 +159,33 @@ export interface GenerationRequest {
   /** Clips only. Bounded by `MAX_CLIP_SECONDS`, not by the provider's maximum. */
   readonly seconds?: number
   readonly resolution: Resolution
+  /**
+   * What this scene may ever become. **Required, with no default.**
+   *
+   * Master §5: the classes are "immutable per artifact lineage", and "provider
+   * jobs never choose content class". Both halves are enforced by this being an
+   * input rather than something the adapter or the response decides — there is
+   * no code path by which a provider reply can set it, because it is already
+   * fixed before the request is built.
+   *
+   * Required rather than defaulted to `preview_only`, on the reasoning
+   * `parseContentClass` is documented with: a default is a decision nobody
+   * made, and the one time it is wrong is the time it matters.
+   * `content-class.ts` holds the rule; this field is where it enters.
+   */
+  readonly contentClass: ContentClass
+  /**
+   * The ceiling this one request is authorised to spend, in dollars.
+   *
+   * Distinct from the monthly cap and from `MAX_GENERATION_REQUEST_USD`, and
+   * narrower than both: those are limits the system imposes, this is the
+   * exposure the **caller** authorised. A caller that orders a six-second 720p
+   * clip while authorising two cents is refused rather than billed the real
+   * price, because the gap means the caller is wrong about what it ordered.
+   *
+   * Checked before submission, never after.
+   */
+  readonly maxSpendUsd: number
 }
 
 /**
