@@ -435,6 +435,29 @@ shares the transition tables with the code under test, so it cannot catch a
 TypeScript/SQL disagreement — the migration-reading test exists for that. See
 E-GEN-010 for what remains.
 
+**CI on PR #47's head `b586b0d`** (the Packet A branch after merging `main`),
+measured rather than predicted: `changes` SUCCESS 22s · `verify` **SUCCESS
+1m29s** · `pipeline` **SUCCESS 1m56s** · `preview-schema` **FAILURE 28s** ·
+`e2e` SKIPPED (it `needs` `preview-schema`).
+
+The `preview-schema` failure is **inherited and not ours**, and the log says so
+in one line, at the **dry-run** step before anything could be applied:
+
+> `Remote migration versions not found in local migrations directory.`
+> `supabase migration repair --status reverted 20261125183653 --remote`
+
+`20261125183653` is VIDEO PR #44's migration, applied to shared preview and
+absent from `main` — D170's diagnosis, D172's blast radius. **PR #47 carries no
+migration at all**, confirmed by diff: zero files under `supabase/migrations/`.
+So every required check that can pass on this branch does, and the one that
+cannot is a queue problem upstream of GEN.
+
+Worth recording for the reliability packet specifically: that job dies at the
+**dry run**, which means it could not apply our migration today even if the
+branch had a pull request open. That is a coincidence of the current breakage
+and **not** a safeguard — the moment #44 lands, the dry run passes and the
+apply step runs. The gate remains "do not open the pull request".
+
 ## E-GEN-010 · Database acceptance — OUTSTANDING, and specified
 
 | | |
