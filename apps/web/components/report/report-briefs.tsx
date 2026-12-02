@@ -1,9 +1,8 @@
 'use client'
 
-import { AiLabel, Card, Eyebrow, StoryboardFrames } from '@mirrorline/ui'
+import { AiLabel, Card, Eyebrow } from '@mirrorline/ui'
 import { useState, type ReactNode } from 'react'
 
-import { storyboardFromBeats } from '@/components/trends/trend-beats'
 import type { SnapshotBrief } from '@/lib/report/snapshot'
 import type { FirstVideosData } from '@/lib/report/view-model'
 
@@ -77,8 +76,18 @@ export function ReportBriefs({ data }: { readonly data: FirstVideosData }) {
           {data.produced === 1 ? 'Your first video' : `Your first ${data.produced} videos`}
         </h2>
         <p className="m-0 text-body text-text-muted">
-          {data.produced} complete {data.produced === 1 ? 'brief' : 'briefs'}, each built from a
-          format this scan found and each resting on a fact from your own profile.{' '}
+          {/*
+            The word "complete" now comes from the validator rather than from
+            the length of the list. It read "3 complete briefs" while three of
+            them printed "Still to be filled in on this brief: four-beats"
+            underneath, which is the report contradicting itself on the one
+            claim the guarantee rests on.
+          */}
+          {data.complete === data.produced
+            ? `${data.produced} complete ${data.produced === 1 ? 'brief' : 'briefs'}`
+            : `${data.produced} ${data.produced === 1 ? 'brief' : 'briefs'}, ${data.complete} of them complete`}
+          , each built from a format this scan found and each resting on a fact from your own
+          profile.{' '}
           {/* RQ-15. The old sentence ended "The guarantee stands on 3 distinct
               formats", beside exactly three briefs — which reads as "and here
               they are". Counting briefs is not the guarantee check: that needs
@@ -106,8 +115,12 @@ export function ReportBriefs({ data }: { readonly data: FirstVideosData }) {
       ) : null}
 
       <ol className="m-0 list-none space-y-4 p-0">
+        {/* `data-print-flow` on each brief: a brief is about a page tall with
+            its notes expanded, so it must be allowed to break across pages.
+            Without it the brief is an unbreakable block that jumps to a fresh
+            page and strands the foot of the previous one. */}
         {shown.map((brief, index) => (
-          <li key={brief.briefId}>
+          <li data-print-flow key={brief.briefId}>
             <BriefCard brief={brief} position={index + 1} />
           </li>
         ))}
@@ -184,14 +197,14 @@ function BriefCard({
         four filled near-black rectangles per brief, a page of toner spent on
         something the reader already has in words.
       */}
-      <StoryboardFrames
-        beats={storyboardFromBeats(idea.beats.map((beat) => beat.label))}
-        // Capped: each frame is 9:16, so four across a full-width card are
-        // 440px tall and the storyboard becomes the page.
-        className="max-w-md"
-        data-print-hide
-        label={`Beats of ${idea.title}`}
-      />
+      {/*
+        The storyboard frames are removed from the report (not merely
+        print-hidden). They draw one near-black 9:16 rectangle per beat with
+        the beat label on it and no image, because we have no imagery for a
+        brief and are not permitted to fetch or generate any. On screen that is
+        four empty boxes above the words they label; the beats underneath are
+        the actual content. An empty panel is worse than no panel.
+      */}
       {/*
         RQ-07. The hook is printed in the header *and* is almost always the
         first beat verbatim, so a reader met the same sentence twice before

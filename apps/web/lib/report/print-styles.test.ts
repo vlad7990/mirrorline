@@ -117,7 +117,16 @@ describe('the printed report keeps what makes it evidence', () => {
     // pages: the briefs section is pages tall, could never fit in the space
     // left, and moved as one block every time. Atomic rows still hold.
     expect(PRINT).toMatch(/\[data-print-region\] section,[\s\S]*?break-inside:\s*auto/)
-    expect(PRINT).toMatch(/\[data-print-region\] li,[\s\S]*?break-inside:\s*avoid/)
+    // Atomic rows hold, *except* anything marked as flowing. A filming brief
+    // is an `<li>` and is about a page tall, so an unqualified `li` rule made
+    // every brief unbreakable — which is what produced the near-empty pages in
+    // the second PDF, after the `section` rule had already been fixed.
+    expect(PRINT).toMatch(
+      /\[data-print-region\] li:not\(\[data-print-flow\]\),[\s\S]*?break-inside:\s*avoid/,
+    )
+    expect(PRINT).toMatch(/\[data-print-region\] li\[data-print-flow\][\s\S]*?break-inside:\s*auto/)
+    // A heading group travels with its content, or "Scope" strands alone.
+    expect(PRINT).toMatch(/\[data-print-region\] header[\s\S]*?break-after:\s*avoid/)
     expect(PRINT).toMatch(/orphans:\s*2/)
     expect(PRINT).toMatch(/widows:\s*2/)
   })

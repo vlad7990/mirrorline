@@ -1,17 +1,17 @@
-import { Card, Eyebrow, LogoWordmark, ProgressBar, StatusChip, StoryboardFrames } from '@mirrorline/ui'
+import { Card, Eyebrow, LogoWordmark, ProgressBar, StatusChip } from '@mirrorline/ui'
 import type { ReactNode } from 'react'
 
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import { ReportBriefs } from '@/components/report/report-briefs'
 import { WeekPlan } from '@/components/report/week-plan'
 import { PrintButton } from '@/components/studio/print-button'
-import { storyboardFromBeats } from '@/components/trends/trend-beats'
 import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
 import { FIT_MAX } from '@/lib/niche-scan/report'
 import { AI_NOTE } from '@/lib/report/print-notes'
 import type { ReportSnapshot } from '@/lib/report/snapshot'
 import {
   materialOmissions,
+  opportunitySummary,
   reportReference,
   type CoverData,
   type FormatCardData,
@@ -94,6 +94,22 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
         <Cover data={view.cover.data} isSample={snapshot.isSample} timeZone={timeZone} />
       ) : null}
 
+      {/* RQ-16, and deliberately *before* the research counts: a business
+          owner opening a $79 report wants to know what it found and what to do
+          before they read how it was researched. Nothing in it is new — see
+          `opportunitySummary`. */}
+      <OpportunitySummary
+        data={opportunitySummary({
+          brandName: view.cover.state === 'rendered' ? view.cover.data.brandName : null,
+          formats: snapshot.findings.topFormats,
+          briefs: snapshot.briefs,
+          postsObserved:
+            view.scanMetrics.state === 'rendered' ? view.scanMetrics.data.postsObserved : 0,
+          sourcesConsulted:
+            view.scanMetrics.state === 'rendered' ? view.scanMetrics.data.sourcesConsulted : 0,
+        })}
+      />
+
       {view.scanMetrics.state === 'rendered' ? <ScanMetrics data={view.scanMetrics.data} /> : null}
 
       {view.keyFindings.state === 'rendered' ? (
@@ -113,6 +129,9 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
             title: brief.idea.title,
           }))}
           cadence={view.plan30.data}
+          postsObserved={
+            view.scanMetrics.state === 'rendered' ? view.scanMetrics.data.postsObserved : 0
+          }
         />
       ) : null}
 
@@ -149,6 +168,48 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
         <PrintButton />
       </footer>
     </div>
+  )
+}
+
+function OpportunitySummary({
+  data,
+}: {
+  readonly data: ReturnType<typeof opportunitySummary>
+}) {
+  if (data === null) return null
+
+  return (
+    <section aria-labelledby="summary-heading" className="space-y-3">
+      <header className="space-y-1">
+        <Eyebrow>In short</Eyebrow>
+        <h2 className="text-title text-text" id="summary-heading">
+          What this found, and what to do with it
+        </h2>
+      </header>
+      <Card className="space-y-4">
+        {data.supported.length === 0 ? null : (
+          <div className="space-y-1">
+            <Eyebrow>What the evidence supports</Eyebrow>
+            <ul className="m-0 list-disc space-y-1 ps-5 text-body text-text">
+              {data.supported.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="space-y-1">
+          <Eyebrow>What to do next</Eyebrow>
+          <ul className="m-0 list-disc space-y-1 ps-5 text-body text-text">
+            {data.nextSteps.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+        {/* Said once, under the summary rather than inside it, so a reader
+            cannot take a recommendation for a measurement. */}
+        <p className="m-0 text-meta text-text-muted">{data.evidenceCharacter}</p>
+      </Card>
+    </section>
   )
 }
 
@@ -490,16 +551,10 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
                   {/* Frames on screen, words on paper — the split
                       `niche-report-panel.tsx` made, for its reason: printed,
                       the frames are four near-black rectangles per format. */}
-                  <StoryboardFrames
-                    beats={storyboardFromBeats(card.beats)}
-                    // Capped. Each frame is 9:16, so across a full-width card
-                    // four of them are 440px tall and the storyboard becomes
-                    // the page. Caught by looking at the 1440 screenshot,
-                    // which is the entire argument for taking one.
-                    className="max-w-md"
-                    data-print-hide
-                    label={`Beats of ${card.name}`}
-                  />
+                  {/* Removed for the same reason as in `report-briefs.tsx`:
+                      with no imagery for a format, these are near-black boxes
+                      carrying the beat labels that are already listed beside
+                      them. */}
                   <ol className="m-0 list-decimal space-y-1 ps-5 text-meta text-text-muted">
                     {card.beats.map((beat, index) => (
                       <li key={`${beat}-${index}`}>{beat}</li>
@@ -507,8 +562,18 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
                   </ol>
                 </>
               )}
+              {/* The ranges are a property of the **niche**, not of this
+                  format: `formatCards` hands every card the same
+                  `findings.lengths`. Printed bare inside a card they read as
+                  "this format runs 15-22s", which is a measurement nobody
+                  made — and it was the gap that made a 45s brief look like it
+                  contradicted its own format. Labelled rather than removed:
+                  the ranges are a real finding, just not a per-format one. */}
               {card.lengths.length === 0 ? null : (
                 <ul className="m-0 list-none space-y-1 p-0 text-meta text-text-muted">
+                  <li className="font-medium text-text">
+                    Lengths seen across this niche, not measured for this format
+                  </li>
                   {card.lengths.map((length) => (
                     <li key={`${length.secondsMin}-${length.secondsMax}-${length.note}`}>
                       {length.secondsMin}–{length.secondsMax}s · {length.note}

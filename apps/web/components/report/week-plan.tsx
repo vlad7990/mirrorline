@@ -46,9 +46,23 @@ export interface WeekPlanProps {
   readonly cadence: readonly string[]
   /** Brief titles, in report order. */
   readonly briefs: readonly { readonly briefId: string; readonly title: string }[]
+  /**
+   * How many public posts this scan actually observed.
+   *
+   * Needed because the sentence under the cadence used to say "read from the
+   * posts this scan observed and the guidance it consulted" on every report,
+   * including the ones that observed none. The counts are in the metrics
+   * section a few inches above, so the contradiction was visible on one page.
+   */
+  readonly postsObserved: number
 }
 
-export function WeekPlan({ cadence, briefs }: WeekPlanProps) {
+export function WeekPlan({ cadence, briefs, postsObserved }: WeekPlanProps) {
+  const cadenceSource =
+    postsObserved === 0
+      ? 'the published guidance this scan consulted'
+      : 'the posts this scan observed and the guidance it consulted'
+
   // Spread across the week to start — Monday, Wednesday, Friday for three —
   // because an empty grid asks the reader to do the first piece of work, and a
   // pile on Monday is a suggestion nobody wants.
@@ -74,8 +88,12 @@ export function WeekPlan({ cadence, briefs }: WeekPlanProps) {
           ))}
         </ul>
         <p className="m-0 text-meta text-text-muted">
-          Read from the posts this scan observed and the guidance it consulted. Every line above is
-          a finding rather than a target we set for you.
+          {/* Was "Read from the posts this scan observed and the guidance it
+              consulted" on every report, including ones that observed no
+              posts. The source is now stated from what the cadence claims
+              actually rest on. */}
+          Read from {cadenceSource}. Every line above is a finding rather than a target we set
+          for you.
         </p>
       </Card>
 
