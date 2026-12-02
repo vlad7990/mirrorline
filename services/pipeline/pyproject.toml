@@ -12,7 +12,21 @@ dependencies = ["pillow>=11.0"]
 [project.optional-dependencies]
 # Real transcription. Not installed by default: the models are large, and CI
 # must stay offline. `uv sync --extra transcribe` turns it on.
-transcribe = ["faster-whisper>=1.1"]
+#
+# **`av<19` is load-bearing and is not tidying.** faster-whisper asks only for
+# `av>=11`, so a fresh resolve takes the newest PyAV; PyAV 19 removed the
+# `metadata_errors` keyword that faster-whisper 1.2.1's `decode_audio` passes to
+# `av.open`, and every transcription dies on
+# `TypeError: open() got an unexpected keyword argument 'metadata_errors'`.
+#
+# It stayed invisible for six days because the tests that would have caught it
+# `skip` when the extra is absent, which is how CI runs — and
+# `Dockerfile.video` installs this extra **without `--locked`**, so the
+# container resolves fresh at build time and would have shipped the same break.
+# An upper bound here is the only place that binds both. Remove it when
+# faster-whisper supports PyAV 19; PyAV is BSD-3-Clause either way, so the
+# licence surface does not change.
+transcribe = ["faster-whisper>=1.1", "av<19"]
 # WhisperX is preferred when present (word-level timestamps without a second
 # alignment pass) but its licence is unverified, so it is its own extra.
 transcribe-whisperx = ["whisperx>=3.3"]
@@ -22,6 +36,10 @@ claude = ["anthropic>=0.40"]
 
 [project.scripts]
 make-samples = "pipeline.cli:main"
+# V5's render leg. The worker shells out to these exactly as a human runs
+# make-samples, which is why they are console scripts rather than imports.
+render-short = "pipeline.cli_short:main"
+transcribe-source = "pipeline.cli_transcribe:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3"]
