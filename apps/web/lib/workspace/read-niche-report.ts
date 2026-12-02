@@ -122,14 +122,16 @@ export interface NicheReportResult {
   readonly hasScanned: boolean
 }
 
+/** The columns both reads select. One list, so they cannot diverge. */
+const REPORT_COLUMNS =
+  'id, niche, status, created_at, completed_at, error, top_formats, top_hooks, topics, lengths, posting_patterns, sources_used, first_videos'
+
 export async function readLatestNicheReport(): Promise<NicheReportResult | null> {
   const supabase = await createSupabaseServerClient()
 
   const reportResult = await supabase
     .from('niche_reports')
-    .select(
-      'id, niche, status, created_at, completed_at, error, top_formats, top_hooks, topics, lengths, posting_patterns, sources_used, first_videos',
-    )
+    .select(REPORT_COLUMNS)
     .order('created_at', { ascending: false })
     .limit(1)
 
@@ -141,6 +143,54 @@ export async function readLatestNicheReport(): Promise<NicheReportResult | null>
   const row = (reportResult.data ?? [])[0] as ReportRow | undefined
   if (!row) return { report: null, hasScanned: false }
 
+  return hydrate(supabase, row)
+}
+
+/**
+ * One report by id, for a URL that names it.
+ *
+ * **No workspace id, for the same reason the latest read has none.** RLS
+ * scopes the rows, so a report id belonging to somebody else's workspace comes
+ * back as "no such report" rather than as a permission error we had to
+ * remember to raise. A reader that could ask for any id and get a row is a
+ * reader with the check in the wrong place.
+ *
+ * `report: null` here means **no report with that id that you may see** — and
+ * the two are deliberately indistinguishable, because telling them apart would
+ * confirm the existence of another workspace's report. `hasScanned` is false
+ * for the same reason: this read is about one id, not about a history.
+ */
+export async function readNicheReportById(id: string): Promise<NicheReportResult | null> {
+  const supabase = await createSupabaseServerClient()
+
+  const reportResult = await supabase
+    .from('niche_reports')
+    .select(REPORT_COLUMNS)
+    .eq('id', id)
+    .limit(1)
+
+  if (reportResult.error) {
+    console.error('[niche-scan] could not read the report by id', reportResult.error.message)
+    return null
+  }
+
+  const row = (reportResult.data ?? [])[0] as ReportRow | undefined
+  if (!row) return { report: null, hasScanned: false }
+
+  return hydrate(supabase, row)
+}
+
+/**
+ * A row, plus its examples, as a `StoredNicheReport`.
+ *
+ * Shared by both reads, so a report opened by id and the same report opened as
+ * "the latest" go through one parser. Two parsers for one row is how a field
+ * starts rendering differently depending on which link you followed.
+ */
+async function hydrate(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  row: ReportRow,
+): Promise<NicheReportResult | null> {
   const trendsResult = await supabase
     .from('trends')
     .select(

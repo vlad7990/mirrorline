@@ -866,6 +866,52 @@
   }
 
   /* ---------------------------------------------------------------------------
+     Every `<details>` prints open, and this is correctness rather than taste.
+
+     `report-briefs.tsx` chose a native `<details>` over a JavaScript accordion
+     and gave the reason: "A JavaScript accordion prints collapsed, which would
+     put a brief on paper with its shot list missing." The reasoning was right
+     and the second half was never written — **a native `<details>` prints
+     collapsed too.** So the printed brief lost precisely the content a person
+     films from: the shot list, the creative direction, the restrictions and the
+     evidence links. A PDF of headings.
+
+     Two rules, because engines disagree about how a closed `<details>` hides
+     its content — the same pair `.footer-group` needs above, for the same
+     reason:
+
+       - current engines use a `::details-content` pseudo-element carrying
+         `content-visibility: hidden`;
+       - older ones apply the UA rule
+         `details:not([open]) > *:not(summary) { display: none }`.
+
+     The summary stays on the page as the section's heading, but stops being a
+     control: a disclosure triangle on paper is an instruction the reader cannot
+     follow.
+     --------------------------------------------------------------------------- */
+  [data-print-region] details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+
+  [data-print-region] details > :not(summary) {
+    display: block;
+  }
+
+  [data-print-region] details > summary {
+    list-style: none;
+    pointer-events: none;
+  }
+
+  [data-print-region] details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  [data-print-region] details > summary::marker {
+    content: '';
+  }
+
+  /* ---------------------------------------------------------------------------
      The URLs are printed, and this is the one rule that is not cosmetic.
 
      Every example in the report is a **link out** — we hold the pointer and

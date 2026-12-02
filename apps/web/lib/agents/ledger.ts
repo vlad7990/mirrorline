@@ -49,8 +49,14 @@ import {
  * the Remake Producer by `04 §Agents`, and its runs have to appear beside the
  * scan's on the Agents screen — or the month's spend stops being the sum of
  * its own log.
+ *
+ * `compliance` joins with the brand check (`lib/compliance/brand-check.ts`).
+ * It is one of `04`'s seven acquiring a capability, not an eighth agent — and
+ * its runs must be in the log for the same reason as the others: a refused or
+ * failed brand check that left no row would look identical to a brief nobody
+ * needed to check.
  */
-export type AgentName = 'trend_scout' | 'remake_producer' | 'copilot'
+export type AgentName = 'trend_scout' | 'remake_producer' | 'copilot' | 'compliance'
 
 export interface AgentRunRecord {
   readonly workspaceId: string

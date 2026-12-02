@@ -10086,6 +10086,497 @@ moment the field is filled, which is why it is the *first* field on the form.
 Writing the workspace name into the column instead would have made a guess
 permanent and indistinguishable from an answer.
 
+## D132 — the scan is two legs, because one leg spent the clock on the half that had tools
+
+**24 November 2026.** Of three live production scans, **one produced a report**.
+Job `5c20fa06` is the shape of the other two:
+
+```
+leg 1: 329s · 22 searches · end_turn · totals 329s/360s, 22/24
+report rejected: rule=placeholder-text formats=1 hooks=1 topics=1
+lengths=0 patterns=1 examples=1/1 sources=0 placeholders=7
+```
+
+**The model did not fail. It finished.** It was asked to research a niche *and*
+emit a complete, placeholder-free structured report in one turn under one clock,
+and it did the research — then had 31 seconds to write a report in and wrote
+seven placeholder fields.
+
+### The split, and the one property that matters
+
+- **`research.ts`** — web search, structured notes out, and an **absolute
+  deadline**. Absolute rather than a duration is the whole fix: the only thing
+  leg one can do by running long is run out. Its prompt lost every shaping rule
+  (named beats, fit scores, ranges, brand risk), so it is only ever asked to look
+  and record.
+- **`write-leg.ts`** — **no tools at all**. The `tools` key is omitted rather than
+  passed empty, which makes "no new searches" structural rather than promised.
+  Its own 75 seconds per attempt, one retry from the same notes with the matched
+  placeholder patterns quoted back, and the rejected assistant turn appended so
+  the notes stay in the cached prefix and the retry costs almost nothing.
+
+### Notes are deliberately rawer than the report
+
+The tempting design is to make `notes.ts` the report schema, so leg two is a
+reformat. That would have moved the problem rather than solved it: **the
+placeholders came from the shaping work.** So the division is by *kind of work* —
+leg one records observations (`howItGoes` is prose, `whereSeen` is urls, numbers
+only where a page showed them) and leg two shapes them. A retry is then a
+correction rather than a re-roll of the same dice.
+
+`notes.ts` also enforces non-negotiable 1 **one leg earlier**: a media-file url
+never reaches the write prompt, and a half-example is dropped rather than handed
+to a writer that would complete it.
+
+### Budgets, derived rather than remembered
+
+`SCAN_TIME_BUDGET_MS` is now **computed** from the legs — 270s of research plus
+two 75s write attempts — so giving research another minute moves the total and
+`budget.test.ts`'s margin assertion is what says what else has to give. With the
+script agent's 120s that is 540s of a 900s lease, 40% unspent. "Six minutes for
+the research itself" is now asserted against the *research leg*, which is what
+Vlad's number was always about.
+
+**Money: the $2 cap did not move.** The projection is 18k in, 56k out and 24
+searches — about $1.13. The split costs more than the single leg did (~$0.67) and
+still clears, so no money decision was smuggled in with a reliability fix. The
+spend decision still happens **once**, before anything is spent, covering both
+legs and the retry: a check after leg one would approve the expensive half and
+then guard the cheap one.
+
+## D133 — the fact check matched literally, so it refused the client's own price list
+
+**24 November 2026.** Three facts were withheld from Maya Torres Coaching, all
+three true and all three in the profile:
+
+| The script wrote | The profile holds |
+|---|---|
+| "Private reactive-dog sessions **are** $150 per session" | "Private reactive-dog sessions, $150 per session" |
+| "Reactive Rover 6-week package **is** $750" | "Reactive Rover 6-week package, $750" |
+| "Method **is** positive reinforcement, force-free, **with** no prong, choke or e-collars" | "positive reinforcement, force-free, no prong, choke or e-collars" |
+
+The check was two-directional normalised **substring containment**, which reads
+as generous and is not: it breaks on any inserted word. And `parseServiceLine`
+splits a service from its price on a *spaced dash*, so a line typed with a comma
+is stored whole — "sessions, $150" versus "sessions **are** $150" is one word
+apart and fails both directions. **A gate that refuses a client's own price list
+is not strict, it is broken.**
+
+### Two rules, and the second keeps the first honest
+
+1. **Token coverage, not substring.** A profile fact grounds a claim when ≥80% of
+   its content words appear in the claim, in any order. Inserted words, dropped
+   commas and reordered clauses stop mattering, because none of them changes
+   which words are being asserted.
+2. **Every number in the claim must be a number in the profile.** This still
+   refuses "she has trained over 500 dogs" and the right service at the wrong
+   price. Checked against the *whole* profile, because "$450 for 4 sessions"
+   legitimately splits across a name and a price.
+
+### The two edges that needed care
+
+**The reverse direction is closed on negations.** A claim shorter than the fact
+it quotes is legitimate — "positive reinforcement" out of a longer method — but
+"no prong, choke or e-collars" would otherwise ground "with prong collars",
+whose every word *does* appear in it. That is the one way substance matching
+could invert a client's method in public, so it is closed explicitly.
+
+**A one-word fact grounds that word and nothing more.** "Miami" still grounds
+"based in Miami" — the old check got that right and a blunt two-word minimum
+regressed it — but not "the most trusted trainer in Miami". A service area must
+not become a permission slip for a rating (non-negotiable 7).
+
+**Not done:** having the agent cite the profile field it used, verified
+structurally. Vlad offered it as the other half of an "and/or"; it needs a schema
+field, a prompt change and plumbing through `drafts`. Coverage plus strict
+numbers already gets 3 of 3 passing, so the citation stays available if a later
+failure needs it.
+
+## D134 — the scan eval, because no test could have caught what broke
+
+**24 November 2026.** Three live scans produced one report and **nobody found
+that out from a test** — they found it out from a client-facing report that said
+"Nothing was saved."
+
+The hermetic suite proves the parser, the schema, the budgets and the key's one
+door. It could not prove the only thing that was wrong: whether a real research
+run, on a real niche, with a real profile, ends in a report. That is a claim
+about a model's behaviour under a clock, and the only honest way to check it is
+to make the call.
+
+So: five fixed cases, on preview, reporting success rate and — per case — wall
+clock, searches and **cost**, read from the rows the run actually wrote. Fixed on
+purpose: an eval whose inputs move measures the inputs.
+
+The five are five *shapes* rather than five dog trainers: the reviewed profile; a
+licensed trade with a strict method boundary; a thin niche where a pass means an
+honest guidance-only report; a saturated niche full of accounts coasting on raw
+views; and an **empty profile**, where the script agent is never called and zero
+videos is the correct answer.
+
+**Thresholds:** 80% overall, and the dog-trainers case must pass absolutely and
+separately — it is the profile the product was reviewed on. 80% rather than 100%
+because one case is deliberately thin and a guard that cries wolf gets switched
+off.
+
+The rule in CLAUDE.md: **run it before merging any change to the scan or the
+script agents, and record the summary in the pull request.** `pnpm eval:scan:dog`
+runs the reviewed profile three times, each in its own workspace — three
+independent runs rather than one measured three times, which is the bar D132 has
+to clear.
+
+## D135 — a redeploy puts the scan back in the queue instead of stranding it
+
+**24 November 2026.** A merge to `main` restarted the worker at **21:53** and
+killed an in-flight scan. The job kept its lease, nothing could claim it, and it
+was claimed again at **22:07** — fourteen minutes of a 900-second lease expiring
+while the studio said "Scanning your niche…", which was the one thing that was
+not true.
+
+The old `SIGTERM` handler set `running = false`. That stops us claiming a **new**
+job and does nothing about the one in hand.
+
+### Both halves of the either/or, in order
+
+On a signal the job in hand gets whatever the drain window allows minus a release
+reserve; if it does not finish, the lease is released and the next worker claims
+it in seconds. **Which half you get is arithmetic rather than preference.** A
+scan is 420 seconds of model calls, so *finishing* an average interruption needs
+a window of several minutes — which would make **every** deploy that slow,
+including the ones that interrupt nothing. A release is one `UPDATE`.
+
+**`RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30`** is therefore the value: sized for a
+clean release, not for finishing a scan. 600 would buy the finish-the-scan
+behaviour at the price of ten-minute deploys.
+
+The process **exits immediately** after releasing, and that is not impatience:
+the abandoned handler is still running, and if it reached `finish()` it would
+overwrite the `queued` release with `complete` or `failed` and hand the client a
+result for a job the next worker is already re-running.
+
+`attempts` is **not** reset. `claim_job` counted this attempt and `max_attempts`
+is 3, so a released job has two more goes — the only thing standing between a bad
+deploy loop and an unbounded bill.
+
+### The cost, written down rather than discovered later
+
+A released scan **re-runs from the beginning**, so the research spend up to the
+signal is money paid for nothing — and it is **not in `agent_runs`**, because
+usage is only known when the stream ends. The release logs it so the gap is
+visible rather than inferred. It is still cheaper than a fourteen-minute spinner.
+
+### The marker is an outcome, not a fifth status
+
+`interrupted` on a **queued** job is the only combination that means "a worker
+put this back". A fifth `JobStatus` would have needed a migration and a
+check-constraint change for a fact that lives for seconds, and a status is for
+how a job *ended*. `claim_job` clears the marker by setting `running`.
+
+The banner sits **above** the generic pending branch, because `isJobPending` is
+true of a released job too — which is exactly why it recovers on its own.
+
+**Also fixed (E):** the failure banner said "Nothing was saved." twice. It
+appends that to every failure because it is true of every failure, and the
+placeholder message said it as well. Removed from the agent's message: the agent
+owns the diagnosis and the banner owns the reassurance.
+
+## D136 — the research leg stopped losing its notes, and preview stopped drifting
+
+**25 November 2026.** Two findings from the first real execution of the two-leg
+scan, and one of them is a flaw D132 introduced.
+
+### The eval's first verdict: 1 of 3
+
+```
+[scan-eval] 1/3 succeeded (33%) · 646s total · $1.21 total
+  FAIL  dog-trainers#1  104s  24 search(es)  $0.270  formats=0 videos=0
+  FAIL  dog-trainers#2  266s  24 search(es)  $0.244  formats=0 videos=0
+  PASS  dog-trainers#3  276s  16 search(es)  $0.696  formats=6 videos=3 withheld=0
+```
+
+Two runs hit the 24-search ceiling with **nothing written** — `formats=0 hooks=0
+topics=0 … pages=0`. #1 burned the ceiling in **103 seconds of its 270**, so this
+was never a time problem.
+
+**And it is not a flaky model.** The old single leg survived the same ceiling
+only because it was writing the report *in the same turn* and had usually
+produced something first. D132 stripped the shaping work out of leg one and
+removed that accident with it, so an abort now discards everything.
+
+### Two fixes, and the first is the real one
+
+**Rule 10 names the consequence rather than the number.** "The run is CUT OFF at
+24 … anything you have not written down is LOST — not summarised, not saved,
+lost. A short set of notes from ten searches is worth far more than nothing from
+twenty-five." A budget a model is told about is advice; a budget whose cost it is
+told is a constraint.
+
+**A salvage call, because the research was never lost.** The search *results* are
+content blocks of the aborted assistant message — the abort threw away the notes,
+not the pages. One short call with **no tools** asks for the notes from what was
+already read, and costs zero searches by construction.
+
+`salvageableContent` is what makes that safe to send. An aborted stream can leave
+a half-built final block, and an unpaired `server_tool_use` is a 400, so the turn
+is cut at the last completed `web_search_tool_result`: every search before it has
+its pair and nothing after it can be trusted. **It salvages nothing when no
+search completed** — a salvage call with no research in front of it would invent
+one, which is the placeholder reply D132 exists to prevent, reached by a new
+route.
+
+The budget stop is cleared **only** when the salvage produced usable notes, so a
+salvaged run continues and a hopeless one still fails. Both calls' tokens reach
+the ledger.
+
+### The good half, and it is the first proof of anything
+
+**Run #3 is the whole pipe working**: 6 formats, and **3 videos with 0
+withheld** — D133's target of 3 of 3, on the profile where all three facts were
+refused the night before.
+
+### Preview stopped drifting
+
+The `migrate-production` label applies a pull request's migrations to production
+and **nothing applied them to preview**, so preview sat three migrations behind:
+`worker_heartbeats`, `drafts` and `client_brand_name`. Nothing was watching. What
+found it was the eval failing on `Could not find the 'brand_name' column`.
+
+Preview being *behind* is the worse of the two directions: the browser suite and
+every manual check then run against a schema the deployed code does not target.
+So `preview-schema` runs before `e2e` and makes preview **ahead of or equal to**
+production — which is the invariant worth stating, because preview may hold a
+migration production has not seen (that is what a pull request *is*) and must
+never lack one production has.
+
+**Preview credentials only, and the guard is a comparison rather than a
+convention.** It refuses when the ref is empty or equals
+`SUPABASE_PRODUCTION_PROJECT_REF`. D96's warning is that the CLI reaches
+production from any workdir and `--project-ref` is the only thing that decides
+which database is touched; without the comparison, a typo in one secret is an
+unreviewed production migration on every pull request.
+
+Until the three preview secrets exist the job **warns** on ordinary pull requests
+and **fails** on any pull request touching `supabase/migrations/`. A skip is
+drift, and drift on a migration PR is precisely what this closes.
+
+## D137 — the research leg's real ceiling was its own length, and it looked like success
+
+**25 November 2026.** Vlad ran `pnpm eval:scan:dog` locally — the third attempt
+at D134's gate, in a shell where a fifteen-minute process survives — and it came
+back **2 of 3 at $2.15**:
+
+```
+PASS #1  293s  24 searches  research out 20,695 tok, end_turn      videos=3 withheld=0
+FAIL #2  231s  20 searches  research stop_reason max_tokens, out 20,783 tok  → notes empty
+PASS #3  234s  22 searches  research out 14,956 tok                videos=3 withheld=1
+```
+
+### The failure mode, named at last
+
+Not searches and not the clock — both of which D136 had already widened, and
+neither of which fired. **The output ceiling.** Run #1 finished 88 tokens under
+where run #2 stopped, and that is a coin flip rather than a budget.
+
+It is also the *quietest* of the three budgets, which is why it took three
+attempts to find. A search or time abort has no final message and says so in the
+logs. A `max_tokens` stop **returns a message**: `stop_reason` sits one word away
+from `end_turn`, the usage is billed, the text block is full of notes — and the
+last object is half-written, so `JSON.parse` throws, `jsonFrom` returns null, and
+the scan tells the client it "could not find enough about that niche" after
+paying for twenty searches.
+
+### Four changes, and the order matters
+
+1. **The ask is compact by design.** `RESEARCH_NOTE_CAPS` caps every section and
+   every field: 4 formats, 5 posts, 4 hook notes, 5 topic notes, 3 length notes,
+   4 pattern notes, 8 pages, notes of 20 words, "how it goes" of 40, coverage of
+   60. Rule 11 says why — a reply cut off mid-sentence loses the notes after the
+   cut. `notes.ts` caps the same sections a little *above* the ask
+   (`NOTE_KEEP_CAPS`), because both passing runs recorded six formats where four
+   were asked for and those tokens are already spent by the time they arrive;
+   `notes.test.ts` asserts the keep never drops below the ask.
+
+   **Not in the JSON schema.** `minimum`/`maximum` on an integer is a 400 on this
+   model, found by a live run, so `maxItems` is not something to try blind
+   against a gate that costs $3.30 a round. The prompt is the request and the
+   parser is the rule — the same division `notes.ts` already uses for media urls.
+
+2. **The ceiling moved, and the projection moved with it.**
+   `RESEARCH_MAX_TOKENS` 16k → **24k**. The honest part is the projection:
+   `max_tokens` is *per request* and a paused turn is resumed up to twice, so
+   projecting one leg charged for less output than a resumed turn can emit, while
+   projecting three legs (72k) would refuse every scan we have ever run. So
+   `RESEARCH_OUTPUT_PROJECTION` is **36k** — 1.7x the worst measured total, 1.5x
+   one full leg — and `budget.test.ts` now asserts the whole projected request
+   stays under `SCAN_MAX_REQUEST_USD` with a fifth of it in hand (it projects
+   about $1.52 of $2).
+
+3. **A truncated reply is read, not discarded** (`partial-json.ts`). Cut back to
+   where a value finished, close what is still open, parse. This is *not* D136's
+   salvage, which was structurally impossible: nothing is re-sent, because the
+   bytes are already in hand. One rule in it has teeth — **a number is never a
+   cut point**, since closing `"views": 12345` at `12` would write a figure
+   nobody reported into a report, which is rule 6 and non-negotiable 7 at once.
+   When notes are salvaged, `TRUNCATED_COVERAGE_NOTE` tells leg two the research
+   is incomplete rather than final, because a writer with no coverage note
+   invents one. `notesAreUsable` is still the gate: a truncation with nothing
+   complete in it still fails the scan.
+
+4. **Output against the cap is logged on every run**, in the per-leg line and in
+   the leg-1 summary. The number that would have named this in one reading was
+   there to be printed all along.
+
+### The fourth withheld fact (D133's tail)
+
+Run #3 withheld one video on the fact *"force-free, no prong, choke or e-collar
+method"* against a profile reading *"Positive reinforcement, force-free. No
+prong, choke or e-collars."* The claim is the client's own method with a label on
+the end and one plural dropped — 0.75 coverage against a 0.8 threshold.
+
+So the comparison now **singularises** (`collars` ≡ `collar`) and ignores
+**field labels** (`method`, `approach`, `style`) — the words a model adds to say
+which *kind* of fact it is using. Both lists are deliberately tiny: every word
+ignored is a word that can no longer be the reason a claim passes *or* fails, so
+places, services, numbers and qualifiers all stay content words, and `singular`
+leaves "texas" and "videos" alone rather than inventing a stem. The strict half
+is untouched and tested: an invented number still fails, the right service at the
+wrong price still fails, and *"prong and choke collar method"* is still refused,
+because dropping a label must never drop a negation with it.
+
+### What this does not do
+
+It does not lower `RESEARCH_EFFORT` and it does not split research into two
+calls. Those remain the next levers, in that order, if the gate still refuses —
+and they are changes to *what the research is*, where these four are changes to
+how much of it survives. The gate is unchanged: three consecutive dog-trainer
+runs, run by Vlad, because this environment kills a fifteen-minute process.
+
+## D138 — the research leg stopped answering, and a passing report cited nothing
+
+**25 November 2026, afternoon.** The fourth `pnpm eval:scan:dog`, run by Vlad on
+`d3e5731`: **2 of 3 at $1.25** — half the cost of the round before it, because
+D137's compact ask works.
+
+```
+PASS #1  157s  18 searches  research 8,444 of 24,000 tok (35%)  — report sources=0, pages=8
+PASS #2  179s  21 searches  research 10,130 tok (42%)           — one idea refused
+FAIL #3  361s  11 searches  out 5 tok, stop_reason aborted      → "ran out of research time"
+```
+
+**The token cap is solved.** 35% and 42% of a ceiling that two rounds ago was
+being hit. That question is closed; these are three new ones.
+
+### 1. The leg did not run out of time, it stopped answering
+
+361 seconds, 11 searches, **five output tokens**, then silence until the
+deadline. Every budget behaved correctly and the diagnosis was still wrong:
+"ran out of research time" says *this niche needs more than six minutes*, and it
+needed about forty seconds. It was no longer running.
+
+A stall is the only stop worth **retrying**, which is why it is now told apart
+from the other two. The other two fire because a leg did too much, and repeating
+that costs the same again — the argument `RESEARCH_MAX_RETRIES` already makes
+about letting the SDK retry behind our back. A stall accomplished nothing, so
+there is nothing to repeat.
+
+```
+RESEARCH_STALL_MS       90s     nothing streamed for this long
+RESEARCH_MAX_ATTEMPTS   2       and only a stall earns the second
+RESEARCH_MIN_RETRY_MS   120s    the least a retry may start with
+```
+
+Ninety seconds is the top of the range Vlad gave, and generous on purpose: the
+cost of being wrong is asymmetric but real in both directions, and a false
+positive is survivable *because* the retry exists. The slowest run we have
+measured averaged 33 seconds a search.
+
+**Three things make the retry free rather than a doubling**, and each is a
+place this could have gone wrong:
+
+- **Time.** The retry is handed the **same absolute deadline**, so two attempts
+  cannot outlast one. The obvious implementation — a duration per attempt —
+  would double the leg and put the lease back in play, which is what
+  `budget.test.ts` exists to catch; it now asserts the leg is shorter than two
+  of itself, and that a stall is detected early enough for a retry to be
+  allowed to start at all (otherwise the retry is dead code).
+- **Searches.** `searchesSoFar` carries the count into the next attempt, so the
+  ceiling is global and the spend cap's projection stays true. A fresh count
+  would have let two attempts run 64 searches against a projection of 32.
+- **Output.** A stalled attempt emitted five tokens, so `RESEARCH_OUTPUT_PROJECTION`
+  covers both attempts with the margin it already had.
+
+`streamLeg` had **no tests at all** before this. It does now — a stubbed SDK
+stream and a fake clock prove the watchdog fires on silence, leaves a slow-but-
+talking stream alone, bills the tokens a stalled attempt used, and reports a
+*timeout* rather than a stall when the deadline is what actually ran out.
+
+### 2. A passing report that cited nothing
+
+Run #1 produced `sources=0` while its notes held `pages=8`. Nothing threw:
+`sourcesUsed` was simply not in `REPORT_SCHEMA`'s `required` list, and a field
+that **copies** rather than writes is the first thing a model drops under length
+pressure. A niche report whose claims cite nothing reads as an assertion from us
+rather than a reading of the web.
+
+The fix is not to make the field required. The sources were never the writer's
+to invent — rule 10 already defined them as "the pages the notes say were read
+… and nothing else", which is a mechanical copy. So the write prompt stops
+asking, the schema stops carrying it, and `sources.ts` builds the list from the
+notes: pages first (the only rows with a real title), then the post urls behind
+the examples and formats, deduplicated and capped by the parser that already
+existed.
+
+- It cannot be dropped, because no model decides whether to bother.
+- It is cheaper — a few hundred output tokens of transcription, in the leg whose
+  ceiling D137 just had to raise.
+- **A url cannot be mistyped into a page that does not exist.** We hold the
+  pointer, never the work (non-negotiable 1), so the pointer had better be the
+  one the research actually read.
+
+Merged **before** `reviewReport`, because `counts.sources` feeds its substance
+test: deriving afterwards would make a thin-but-real report look thinner to the
+one check that decides whether to keep it.
+
+### 3. The fifth withheld fact, and why the threshold was asymmetric all along
+
+Run #2 refused: *"force-free approach, no prong, choke or e-collar used to read
+or correct the dog"*, against a profile holding *"positive reinforcement,
+force-free, no prong, choke or e-collars"*. Seven of the profile's nine terms are
+in the claim — **0.778** against a 0.8 bar — and the two missing ones are the
+clause the script did not happen to quote.
+
+The two directions were being held to one number, and they ask different
+questions:
+
+- **Forward** — *are the fact's key terms present?* Words the claim adds cannot
+  lower it, because a paraphrase is mostly additions. Now `MIN_FACT_TERM_COVERAGE`
+  = **0.75**.
+- **Reverse** — *is the claim inside the fact?* A stricter question, and it keeps
+  `MIN_COVERAGE` = 0.8.
+
+**Sentence-clause matching was the first attempt and it was wrong twice over.**
+Vlad's note quoted the profile with a full stop ("force-free. No prong…") and
+the eval fixture stores it with commas, so splitting on sentences would not have
+touched the failing case. Splitting on *commas* would have — and would have cut
+"no prong, choke or e-collars" into a clause reading "choke or e-collars" with
+no negation in it, which is the one way this check could invert a client's method
+in public. Not done.
+
+What makes 0.75 safe instead is that **the negation rule now applies in both
+directions**. It guarded the reverse direction only, which was enough while
+forward needed 0.8 of the terms; at 0.75, dropping the single word "no" from a
+nine-term method costs a ninth of the coverage and inverts the entire claim. A
+fact that says "no prong, choke or e-collars" may now only ever ground a claim
+that also says no — asserted on the exact inverted sentence.
+
+### What this does not do
+
+`RESEARCH_EFFORT` is still `high` and the research is still one call. Both remain
+the next levers if the gate refuses again, and both change *what the research
+is*; everything here is about a leg that stopped, a list that was dropped, and a
+true sentence that was refused. The gate is unchanged: three consecutive
+dog-trainer runs, run by Vlad.
+
 ---
 
 ## D140 — generators are adapters behind one interface, and the label is a literal rather than a default
@@ -10468,3 +10959,987 @@ read in the video panel fails soft, so CI is green with the tables absent — bu
 it is the reason the SCAN session's per-pull-request `preview-schema` job is
 the right tool for "preview must be ahead *before* this merges", and this one
 is the right tool for "apply that branch now".
+
+---
+
+## D161 — the brief's missing seven components are a field problem, and three of them must never be asked for
+
+1 December 2026. SCAN range D161–D169; D160 is the offer ladder on PR #56.
+
+### What was wrong
+
+Master §7.1 names eleven components a ready-to-film brief must carry.
+`VideoIdea` had fields covering four of them — identity, hook, the four-beat
+arc and the shot list. The other seven had **no field at all**: objective,
+evidence, creative direction, client facts, restrictions, validation and
+handoff.
+
+`briefCompleteness` reported this honestly, which meant `isComplete` was
+`false` for every brief that had ever been produced, `checkGuarantee` returned
+`brief-incomplete` for each of them, and the guarantee gate failed closed on
+every report. That was the gate working exactly as designed, and it was also a
+wall: the report a client pays for cannot be delivered while no brief can ever
+be complete.
+
+`from-briefs.ts` had already turned the finding into an assertion, with a test
+written to fail "the day somebody adds the last missing field". This is that
+day, and that test was rewritten rather than deleted — the distinction it drew
+is still the one that matters.
+
+### What changed
+
+Two new modules, and neither is in D134's gated set:
+
+- **`brief-fields.ts`** — the seven component shapes and their parsers.
+- **`brief-grounding.ts`** — grounding for what the model claimed, derivation
+  for what it must not be asked, and the identity we mint.
+
+`briefCompleteness` now reads all eleven. `isComplete` is capable of `true`,
+and `from-briefs.test.ts` proves it on a brief that carries everything, with
+**nothing overridden** — that block used to force `isComplete: true` by hand
+because the schema could not express the components, and its own comment
+admitted it was "granting a future schema's output".
+
+### The decision that needed making: who writes each component
+
+Only **four** need the script agent to write anything — objective, evidence,
+creative direction and client facts. The other **three are derived, and that
+is deliberate rather than convenient**:
+
+- **restrictions** is the profile's own avoid-list plus standing policy. Asking
+  a model to restate a constraint it is simultaneously being constrained by
+  invites it to paraphrase the constraint, and a paraphrased avoid-list is a
+  weaker avoid-list than the one the client wrote.
+- **validation** is our four verdicts. A brief that grades its own validation
+  is not validated.
+- **handoff** is an identity we mint, `reportId:index`. A model-chosen brief ID
+  is a collision waiting for a second run.
+
+That split is also what made this half cheap. Three of the seven need no
+prompt change, so this change **cannot move the model's behaviour** — which is
+the thing D134 exists to protect. No gated file is touched and no eval is owed
+for it.
+
+### Every new field is nullable, on purpose
+
+Ideas already in the database carry none of these components. Making any field
+required would have turned every historical report into an unparseable row —
+data loss dressed as a schema improvement. Absent parses to `null`, the
+component is reported *absent*, and the brief is **incomplete** (true) rather
+than **invalid** (not true). The gate's existing fail-closed behaviour is then
+simply what happens.
+
+### Grounding drops rather than flags, and that is RD-10
+
+The one field here that can manufacture a lie is `evidence`. A model asked for
+"the source behind this idea" will produce a plausible URL, and a plausible URL
+in a customer-publishable report is a fabricated citation — precisely what the
+predecessor project did.
+
+The tempting implementation keeps the reference and marks it `unverified`,
+because that preserves information. It is the wrong call: **a flagged citation
+still renders as a citation.** Same row, same link, and the flag is one
+attribute that a PDF template, a summary view or a careless refactor can drop.
+The only representation that cannot leak is absence.
+
+So an ungrounded reference is removed, and its removal is *counted* — the
+report can say two references were discarded as unverifiable rather than
+quietly showing three where the model wrote five. Information about the
+fabrication is preserved; the fabrication is not.
+
+The classification is taken from **our** record of the matched source rather
+than from the model's label, in both directions. A model calling an agency
+guide a `post_observation` would otherwise manufacture the one evidence class
+the gate counts toward a qualifying brief.
+
+`brief-grounding.test.ts` asserts the whole chain in one test rather than unit
+testing the grounder, because RD-10's failure mode is not "the grounder was
+wrong" — it is "the grounder was right and something downstream rendered the
+dropped row anyway". A model invents a source → grounding drops it →
+completeness reports `evidence` absent → the gate refuses. Four links, one
+test, so none of them can be removed quietly.
+
+### Sample data stays structurally incapable of passing
+
+`canned.ts`'s three sample briefs carry `UNWRITTEN_BRIEF_COMPONENTS` — all
+seven null. A sample brief that carried them would be reported complete, and a
+complete sample is one refactor away from being delivered as a real one.
+Non-negotiable 7 labels demo data; this makes the label redundant rather than
+load-bearing.
+
+### What this does not do
+
+**It does not make the live report deliverable.** `first-videos.ts` must ask
+the agent for the four model-written components, and that file is one of
+D134's seven gates — so it needs an owner-run `pnpm eval:scan:dog` before it
+can merge. Until then those four parse to `null` on live output and the gate
+still fails closed, now because a component is genuinely absent rather than
+because it had no field. The difference is that this is a wiring step with a
+known cost rather than an architectural hole.
+
+A green suite here proves the gate *can* pass a complete brief. It proves
+nothing about whether the live agent writes one.
+
+## D163 — the guarantee is decided at delivery, on one frozen snapshot both surfaces share
+
+1 December 2026. D162 is allocated to the script-agent change on PR #70, which
+is eval-gated and merges separately; SCAN's range is D161–D169.
+
+### Why there is a snapshot at all
+
+Master §8 wants the report on screen and the same report as a PDF. The obvious
+implementation hands each surface the stored row and lets each decide what to
+show — and that is the bug before it is written. **Two renderers reading one
+row will eventually disagree about whether a brief qualifies, and the one that
+disagrees generously is the one that ships a report we cannot stand behind.**
+
+So `buildReportSnapshot` builds it once, validates it once, deep-freezes it,
+and hands it to both. A surface cannot reach a brief that did not go through
+there.
+
+The freeze is deep rather than shallow on purpose. A shallow freeze protects
+the top-level object and leaves every brief and every evidence row writable,
+and the PDF renderer is exactly the kind of code that normalises a date or
+truncates a title in place. Then the screen and the PDF differ through an
+object both of them read, and no test catches it because both see the mutation.
+
+### Why the guarantee moved to delivery time
+
+Two reasons, and the first is mechanical rather than philosophical.
+
+**The handoff identity needs the report id.** §7.1's handoff is what VIDEO uses
+to build a manifest after approval, so it must name a specific report and
+revision. `writeFirstVideos` runs *before* `writeReport` creates the row, and
+there is no scan-scoped id in scope either — so at write time there is nothing
+true to put in it. A random identifier would be an identity referencing
+nothing, which is worse than a null. `validation` follows it, because the
+completeness verdict is computed from the components *including* the handoff.
+
+**And the guarantee is a promise about a delivered report** (master §9.1).
+Deciding it at delivery means the verdict reflects the rules in force when the
+client reads the report, not whichever version of the gate happened to be
+deployed the day the scan ran. A report written last week is judged by this
+week's gate, which is the only version we could defend to anyone.
+
+### The completeness verdict is not circular, and here is how
+
+`validation` is one of the eleven components and it *contains* a completeness
+verdict. Asking `briefCompleteness` whether a brief is complete, in order to
+fill in the verdict it will then read, is a loop.
+
+Broken by measuring the other ten: an idea carrying its handoff is
+complete-but-for-validation when `validation` is the only thing absent.
+Attaching the record then makes it complete, and the verdict inside it
+describes the ten it was computed from.
+
+### Four verdicts, one new real producer, one honest gap
+
+- **completeness** — computed here, as above.
+- **originality** — already on the idea; `screenIdeas` only ever stores a
+  passing one.
+- **fact** — **re-verified at delivery**, which is a new producer rather than
+  an assumption. A stored idea passed the fact check once, but "it passed when
+  it was written" is a different claim from "it is grounded in the profile this
+  client has now". A client who corrected their price list must not keep a
+  brief citing the old one.
+- **brand** — **`not-checked`, and there is no producer.** This is the named
+  remaining blocker for gate E-02.
+
+### Why there is no brand check, which is a decision rather than an omission
+
+The obvious deterministic implementation looks for an avoid-list term in the
+brief's text. It gets the semantics wrong in a way that matters: a force-free
+trainer's avoid-list contains "prong collars", and a myth-busting video *about*
+prong collars is exactly the content they should be making. A substring match
+cannot tell "use a prong collar" from "never use a prong collar", so it would
+refuse good briefs while looking rigorous.
+
+**Writing a weak checker to make the gate pass would be worse than having
+none.** So there is none, the gate refuses every brief with
+`brand-check-not-run`, and `ReportSnapshotInput.brandCheck` is the seam a real
+one plugs into. Only an actual checker may supply it — a caller passing
+`() => 'passed'` is claiming a check that never ran, which is the one thing
+`CheckVerdict` deliberately has no value for.
+
+`snapshot.test.ts` asserts both halves at once: the default path refuses with
+`brand-check-not-run` **and nothing else**, and a supplied checker makes the
+guarantee pass with three distinct formats. Either assertion alone would be
+misleading — the first would look like a broken gate, the second like a
+working product.
+
+### RD-10 is enforced on the snapshot, because that is what both surfaces share
+
+`synthetic-guard.ts` detects three things: the explicit `provenance:
+'synthetic'` marker, RFC-2606 reserved hosts (`example.com`, `*.example`,
+`localhost`) and the sample phrases `canned.ts` uses. A snapshot is publishable
+only when the guarantee passed, nothing synthetic is in it, **and** it is not
+the sample — three independent conditions, any one of which blocks both
+surfaces.
+
+The guard exists because we made our fixtures *more* realistic. Adding
+`provenance` and `observedAt` to `eval-fixtures.ts` correctly closed §9.1's
+observation-date gap, and created a hazard that did not exist before: **a
+derived date is indistinguishable from a real one once it is a string in a
+column.** `2026-09-14` reads the same whether a scan saw the post that day or
+`anchorPlusDays` computed it. So the defence has to be structural rather than
+"the dates look wrong".
+
+Two deliberate limits, both asserted as passing tests so they stay known:
+
+- **It does not flag an observation date on its own.** A date is not evidence
+  of anything by itself; `observedAt` is only ever read alongside `provenance`.
+- **It cannot catch a plausible invented URL.** Nothing about
+  `https://instagram.com/p/xyz` is structurally wrong. Grounding (D161) is what
+  refuses a reference we cannot match to a source we hold. Both gates are
+  needed and neither substitutes for the other — and a reader who believed this
+  one covered fabricated citations would skip the one that does.
+
+The guard is tested against `canned.ts`'s **actual** exported sample rather
+than an imitation. A detector tested only on fixtures written to be detected
+proves nothing about the artefact it exists to catch.
+
+### A limitation found while testing, not designed in
+
+The delivery-time fact re-check catches a changed **number** and not a changed
+**place name**: `factIsGrounded` is strict about every number asserted and uses
+token coverage for words, so a claim saying "Austin" still passes against a
+profile saying "Portland" — one swapped word in five clears the bar.
+
+That leniency is D133's, and it is correct there: naive containment refused
+three of a real client's own facts. But it means the re-check protects prices
+and counts rather than geography, and a client who moved city needs a rescan
+rather than a reread. Asserted as a passing test rather than left to be
+discovered.
+
+### Caller verification
+
+`buildReportSnapshot` is the **first production-shaped consumer of
+`checkGuarantee`** — before it, `from-briefs.ts` was imported by its own test
+and nothing else. But it is not yet wired to a route: **no screen and no PDF
+calls it in this change**, and that is recorded rather than implied. Gate E-02
+stays **NOT_RUN**, for two separate reasons now — no scan has been through a
+snapshot, and the brand check has no producer.
+
+## D164 — five of the sample report's eleven components cannot be built, so they are omitted with a reason rather than filled with an estimate
+
+1 December 2026.
+
+### The conflict
+
+`MirrorLine Niche Scan — Sample Report.html` is the mandatory visual,
+structural and functional reference, and it carries its own build spec naming
+eleven components in order. Checked against what the pipeline actually
+produces, **five of them have no data behind them:**
+
+| Component | Needs | What we hold |
+|---|---|---|
+| Cover's **Opportunity Score (0–100)** | a scoring model | **nothing.** `opportunityScore` appears nowhere in the repo |
+| **Scan metrics** | top-quartile median views, posting-gap multiple | **nothing.** Both need account-level aggregates the scan never collects |
+| **Winner list** ×5 | 5 accounts with followers, average views, cadence | **nothing.** `TrendExample` describes a *post*; we do not enumerate accounts |
+| **Gap analysis** ×5 | the client's values against a benchmark | **nothing real.** The client side would come from `@mirrorline/mock` and `SAMPLE_NOW`; the benchmark side does not exist |
+| **First *ten*** briefs | 10 complete briefs | **three.** `IDEAS_KEPT = 3`, which is also exactly what the guarantee promises |
+
+The sample is a *designed* artefact. Its numbers were written to show what the
+page looks like full — which is the right way to design a page and the wrong
+way to decide what a scan measures.
+
+### What decided it
+
+**Master v1.2 §8.1, which is the controlling source on report scope and
+anticipates this exactly:** *"Retain the target report's order and design
+language, **omitting deferred sections instead of showing invented numbers or
+empty faux-analytics**… Report v1 is an actionable content plan, not a
+quantitative competitive audit."* Its own V1 component table lists **six**
+components, not eleven.
+
+So the sample governs **order and design language**; §8.1 governs **scope**.
+Where they disagree, the section is omitted and the omission is recorded. No
+spec was overridden — the higher one was applied, per CLAUDE.md's precedence
+rule.
+
+Non-negotiable 7 and RD-10 point the same way. A faked opportunity score is not
+a harmless placeholder: it is the most quotable number on the page, and the
+first thing a client would repeat to somebody else. A gap analysis built from
+mock client numbers against an invented benchmark is a fabricated result twice
+over, on the one page we would show a lawyer.
+
+### Omitted with a reason, not simply absent
+
+`view-model.ts` returns every one of the eleven, each either `rendered` with
+data or `omitted` with a typed reason:
+
+- `not-measured` — the product does not compute this at all.
+- `account-aggregates-absent` — the scan observes posts, not accounts.
+- `client-baseline-unavailable` — would need the client's own connected numbers.
+- `nothing-found` — real and deliberate: *this* scan found nothing here.
+- `commercially-held` — built but not released (the offer ladder, PR #56).
+
+Two reasons for typing it rather than shortening the list. A surface handed a
+short list cannot tell *"this scan found no posting patterns"* from *"this
+product does not measure cadence"*, and those deserve different words in front
+of a client. And an omission with a machine-readable reason is reviewable: when
+a scoring model does land, the compiler points at every place that assumed it
+was missing.
+
+The distinction between `account-aggregates-absent` and `nothing-found` is the
+one that matters most. The winner list is **not** "no winners found" — we never
+look. Reporting it as "none found" would be a false statement about the niche
+rather than a true one about the product.
+
+What a surface must never do is render an omitted component with a zero, a dash
+or a skeleton. `15 §8` already says it better than this entry could: *"It is
+not wrong empty. It is wrong full."*
+
+### What is built, from real data
+
+Cover (no score), scan **counts** (posts observed, sources consulted, plus the
+scan's own thin-evidence caveat when it set one), key findings with their
+`posts`/`guidance` basis and any brand risk, format cards with fit and the
+reason behind the fit, the guarantee **verbatim from the constant**, the briefs
+with their actual count, the posting-cadence findings, and the compliance
+disclosures from constants.
+
+Three smaller refusals inside those:
+
+- **Key findings are not padded to three.** Fewer than three comes back as
+  fewer than three; topping up from topics the scan did not treat as findings
+  would be inventing a finding.
+- **Beat timelines carry no timestamps.** The sample shows timestamped beats;
+  the scan stores beats as plain strings with no timings, so the card shows
+  strings. Asserted negatively in the tests.
+- **The offer ladder defaults to held.** The report must render completely
+  without it, because a report that silently priced itself from a held source
+  would be the worst possible way for that hold to end.
+
+### The guarantee and the disclosures come from constants
+
+Build note 4 of the sample's spec: the Chapter 9 wording and the authenticity
+copy are legal-sensitive and must be rendered from constants rather than
+editable text. `GUARANTEE_TEXT` already matches the sample's required sentence
+exactly, so the view passes it through untouched and the test compares against
+the exported constant rather than a copy typed into the test file.
+
+**The guarantee renders even when it did not pass.** The gate's verdict changes
+the words around it, never whether it appears — a report that hid its own
+guarantee on failing is the version we could not defend.
+
+### What this does not do
+
+It draws nothing. This is the layer both the screen and the PDF read, so that
+neither decides for itself what belongs on the page; the components themselves
+are the next change. **No route consumes it yet**, which is recorded here
+rather than implied.
+
+## D165 — the brand check is split in two, because a keyword match gets four of five sentences wrong
+
+1 December 2026. This reverses D163's "there is no brand check", at Vlad's
+explicit instruction: he rejected removing the requirement.
+
+### What D163 said, and why it was half right
+
+D163 declined to write a brand checker and left `brandCheck` as a seam, on the
+grounds that the obvious implementation — look for an avoid-list term in the
+brief — gets the semantics backwards. That reasoning was correct. The
+conclusion drawn from it was not: the right response to "the obvious
+implementation is wrong" is a better implementation, not an absence.
+
+### The five sentences
+
+A force-free trainer's avoid list contains "prong collars". Every one of these
+is a sentence a brand check will meet:
+
+| Sentence | Stance | Should it ship? |
+|---|---|---|
+| "Use a prong collar for a reactive dog" | endorsement | **No** |
+| "Never use a prong collar" | prohibition | Yes — it is their position |
+| "A prong collar suppresses the bark and leaves the fear" | criticism | Yes |
+| "Here is what a prong collar does to a dog's throat" | educational | Yes |
+| "Instead of a prong collar, try a front-clip harness" | alternative | Yes, and it is the best video on the list |
+
+**Four of the five contain the banned phrase and are on-brand.** A substring
+match refuses four good briefs for every bad one it catches, and looks
+rigorous doing it. That is the whole argument for the split.
+
+### The split
+
+**`brand-objective.ts` — deterministic.** A rule belongs here only if no
+reading of the surrounding sentence could make it acceptable. Four clear the
+bar, and all four are our own non-negotiables rather than client preferences,
+so no profile can waive them: `outcome-guarantee` (rule 7), `unapproved-price`,
+`unverifiable-credential`, `unlabelled-ai-scene` (rule 4). **The avoid list is
+not matched here at all.**
+
+**`brand-assessor.ts` — context-aware.** It does not ask "is this brief
+compliant?", because that invites a yes. It asks, per prohibited term the brief
+mentions, **which one of six things the brief is doing about it** — the five
+stances above plus `unclear`. Framing it that way is what makes the reply
+checkable: "compliant: true" is unfalsifiable, while `stance: "prohibition",
+quote: "never use a prong collar"` is a claim with its evidence attached.
+
+**`brand-verdict.ts` — composition.** Pure and synchronous, which is what lets
+the snapshot keep its one-pass deep-frozen build while the model call happens
+outside it.
+
+### `passed` requires six positive conditions
+
+The inversion is the point. A checker where `passed` is the default and
+problems subtract from it reports "no problems found" for a provider outage, an
+unparseable reply, an empty profile, and a brief nobody looked at — all of
+which render identically to a brief that was examined and cleared.
+
+So `passed` requires: brand data to check against; no objective violation; an
+assessment that came back and parsed; outcome `aligned` rather than
+`uncertain`; confidence above `low`; and **a quote from the brief**. An
+assessment with an empty `evidence` list is an opinion about a document it may
+not have read, and it cannot pass. One more, which is the directive's central
+case: no prohibited term may be left at stance `unclear` — "never use a prong
+collar" and "use a prong collar" differ only in meaning, so a checker that
+could not tell which it read has not checked that brief.
+
+### Why `not-checked` rather than `failed` for an absence
+
+The gate treats both as disqualifying — `brand-check-failed` and
+`brand-check-not-run` are separate codes, both fail closed — so the outcome is
+identical and the distinction is for the person reading it. `failed` means *we
+looked and this brief is wrong*: fix the brief. `not-checked` means *we could
+not form an opinion*: fix the profile, the provider, or read it yourself.
+Collapsing them would send somebody to rewrite a good brief because an API call
+timed out.
+
+### Identity is what binds a verdict to a revision
+
+`brandCheckSeam` keys results by **object identity**, not by index or title. An
+edited brief is a new object, so it is absent from the map, so it is
+`not-checked`. A stale pass cannot survive an edit and nothing had to remember
+to invalidate it. Two briefs with the same title — which happens — cannot be
+confused either.
+
+### A capability, not an eighth agent
+
+Runs are logged as `agent: 'compliance'`. `agent_runs.agent` is free text by
+its own migration comment, so this needed no migration. The per-request ceiling
+is `$0.05`, a tenth of the script agent's, because this is a read: one brief in,
+a verdict out, no research and no tools.
+
+### What is proved, and what is not
+
+`brand-snapshot.test.ts` builds a real snapshot through `buildReportSnapshot`
+with the seam wired in, and asserts that `brand-check-not-run` — reported for
+every brief ever produced — is gone. It also asserts the reverse, which is the
+more important half: without the seam the code is still reported. If that ever
+goes green for the wrong reason, the gate has acquired an optimistic default
+and every test above it is measuring nothing.
+
+**Not proved: whether the model reads the five sentences correctly.** Every
+test here fakes the provider, so what is tested is the wiring — and the wiring
+is where "a 503 became a pass" lives. The model's accuracy is a live question
+and belongs in an eval. `lib/compliance/*` is **not** in D134's gated set, so
+this merges without one; the eval is worth adding when the report route gives
+it somewhere real to run.
+
+## D166 — the report has a route, and the snapshot finally has a caller
+
+1 December 2026. The companion to D163 and D164, both of which recorded in
+their own words that nothing consumed what they built.
+
+### The gap this closes, named plainly
+
+D163 built the frozen snapshot and wrote "**No route consumes it yet**". D164
+built the view model and said the same. Two contracts with no caller is not
+half a feature — it is zero of one, and it is the distinction between a
+working contract and a working product.
+
+`lib/report/read-report-view.ts` is the caller. Five steps, in an order that is
+the whole design:
+
+1. Take the stored report and the profile, read as the signed-in user so RLS
+   decides the rows.
+2. Derive the approved facts **once** and hand the same list to the brand check
+   and to the snapshot. Two derivations of one list is how they drift, and a
+   brief could then pass one check and fail the other on the same sentence.
+3. Run the brand check (D165), which is asynchronous.
+4. Build the snapshot — validated, RD-10-guarded, deep-frozen.
+5. Map it to the view.
+
+**The model call happens at step 3, outside the snapshot.** The snapshot stays
+a single pure synchronous pass, so "the report" cannot differ between two
+renders of one report id. That is also why the seam is synchronous and why the
+page is `force-dynamic`: a cached page would cache a compliance verdict against
+a brief that may since have been edited, and a stale `passed` is the one thing
+D165 exists to prevent. If it needs to get cheaper the verdict moves into the
+scan job, **not** into a cache key here.
+
+### What the page shows, and the four things it refuses to
+
+Structure from the mandatory sample report; content from D164's rules. Rendered:
+the cover, the research counts with their definitions, the findings with their
+basis, the format cards with fit bars and beats, the guarantee verbatim from the
+constant, the briefs with every §7.1 component they carry, the cadence, the
+compliance notes.
+
+Absent, and not as an oversight: **no opportunity score, no winner table, no gap
+analysis, no priced ladder.** The renderer contains no rule about any of that —
+every branch is `component.state === 'rendered'`, and the rules are in the pure,
+tested view model that the printed copy reads through the same function. There
+is no code path in the renderer that can draw a section the view model omitted,
+or invent a number for one.
+
+### `materialOmissions`, which is a new rule rather than a new component
+
+Every omission stays recorded internally — that is what the typed reasons are
+for. But a client-facing page listing all of them would be a roadmap, and one
+listing none would be quietly thinner than the sample it was sold from.
+
+The line is whether the absence changes how the rest of the page should be
+read. `account-aggregates-absent`, `client-baseline-unavailable`,
+`not-measured` and `nothing-found` all do, and are disclosed in one short
+"What this report does not claim" block. `commercially-held` does not: it is a
+fact about our price list, not about this research. A function rather than a
+per-surface judgement, so the screen and the PDF cannot disagree about what the
+client was told.
+
+### The count is three, and the heading says three
+
+The sample's section is "Your first 10 shorts". We produce three. The heading
+says three, because padding a list to reach a number would make every other
+number in the report untrustworthy. Ten stays the product target.
+
+### The PDF is the print stylesheet, and that is not laziness
+
+`data-print-region` plus the existing `PrintButton`. `print-button.tsx` already
+carries the argument: a PDF library lays the document out a second time with a
+second engine, and the two drift the first time anybody changes one. The
+browser's typesetter agrees with the screen by construction and is already
+installed. **No new dependency**, which the directive asks for directly.
+
+### Two conflicts resolved rather than papered over
+
+**Typography.** The sample sets Archivo, DM Serif Display and JetBrains Mono.
+`CLAUDE.md`'s standing amendment says Geist stays, and the design lock outranks
+a reference on how things look. The palette needed no compromise: the sample's
+gold and ink *are* the design system's `--color-gold*` and `--color-ink*`, so
+the tokens are used rather than the hex values restated.
+
+**The week plan.** The sample draws a filled 30-day calendar. This draws a week
+of weekday names and **no dates**, because a month of dates we chose would be an
+opportunity score by another name. The studio's Calendar is the real scheduler
+and it schedules *posts*; a brief is not a post, so placing one there would
+create a row promising a post nothing can fulfil. The planner says it is a
+suggestion and points at the Calendar.
+
+### Duplication admitted rather than hidden
+
+`components/trends/first-videos.tsx` renders the same briefs on the Niche Scan
+screen from raw ideas. This is a second surface over related data, which is the
+exact shape D121 and D131 both fixed. They are kept apart because they read
+different things — stored findings versus the frozen snapshot, and only the
+snapshot has brief ids, the absent list and D161's fields. The right end state
+is the studio screen linking here rather than re-rendering; that is the next
+change, written down so it is not a silent assumption.
+
+### What is proved, and what is not
+
+Proved: `read-report-view.test.ts` asserts the join — `brand-check-not-run`
+leaves the gate when the check runs, comes back when there is no API key,
+comes back for an empty profile, one `agent_runs` row is logged per brief, the
+sample spends nothing, and `scannedAt` is returned byte-identical to the stored
+string. 1,988 tests across 104 files; the route is in the build as
+`ƒ /app/report/[reportId]`.
+
+**Not proved: nobody has looked at it.** No Playwright screenshot at 1440px or
+390px has been taken, because the route needs a signed-in user and a seeded
+report row and that spec is the next change. Gate-green is not the same as
+seen, and `CLAUDE.md`'s verify-every-screen rule is unsatisfied until it is.
+Stated here rather than left for a reviewer to assume.
+
+---
+
+## D167 — the guarantee is enforced on every report and promised on none, until the commercial release is authorised
+
+**1 December 2026.** The studio report rendered the approved guarantee sentence
+unconditionally. The gate behind it — master §9.1, `guarantee/gate.ts` — is
+correct and is untouched by this decision. What was missing is a **release
+control**: the offer ladder has had one since D164 (`offerLadderReleased` →
+`commercially-held`), and the guarantee had none.
+
+### What was actually exposed, measured rather than assumed
+
+Less than the directive feared, and worth writing down precisely so the next
+reader does not re-derive it:
+
+- The report route is **not publicly reachable**. `/app/*` sits behind the
+  middleware matcher, `getOwnedWorkspace()`'s owner-membership check, and RLS
+  on `niche_reports`.
+- The public `/niche-scan/sample` page renders **no guarantee at all**. Its
+  figures are invented and labelled; the promise is not among them.
+- `GUARANTEE_TEXT` was imported by exactly three non-test modules: the gate
+  that defines it, the view model, and the report renderer.
+
+So the exposure closed here is an **unguarded commercial promise shown to
+signed-in account holders**, not a public leak. Saying otherwise would overstate
+the fix.
+
+### The decision
+
+`guaranteeReleased` on `ReportViewInput`, defaulting to **false**, omitting the
+section with the existing `commercially-held` reason. One flag per held
+commercial surface, both using the same mechanism. The alternatives were worse:
+
+- **An environment switch** would be a second release-control architecture, and
+  the directive rules that out. A boolean at a call site is readable by whoever
+  opens that file; an env var is readable by whoever remembers it exists.
+- **A single "commercial" flag** covering both the ladder and the guarantee
+  would make the next release decision all-or-nothing. They are separate
+  approvals and they get separate switches.
+- **Removing the section** would lose the position in the sample's order, which
+  §8.1 says to retain.
+
+### Three properties the flag must never acquire
+
+1. **It does not touch the constant.** Softening the wording would be the wrong
+   fix and would leave a weaker sentence behind once released.
+2. **It does not hold the gate.** `snapshot.guarantee` is computed either way,
+   so `isPublishable` still fails closed on a report that would not qualify.
+   Holding what we say never relaxes what we check.
+3. **It does not disclose itself.** `commercially-held` is excluded from
+   `materialOmissions`, so a client reading their own report is told nothing
+   about our release schedule. An absence that explained itself would be a
+   roadmap.
+
+### Why a sweep rather than a review
+
+The hold is one boolean, and one boolean is easy to flip by accident — a new
+surface importing the constant because it looked like the right one to reach
+for would be a live commercial promise nobody decided to make.
+`guarantee/visibility.test.ts` therefore sweeps every file under
+`app/(marketing)` and `app/(auth)` for the clause and for an import of the
+constant, comments stripped, in the shape `banned-phrases.test.ts` established
+and for its stated reason: a review catches what a reviewer looks at.
+
+Its fourth test is the one worth keeping: it asserts the constant still carries
+the clause the sweep searches for, so the sweep cannot be satisfied by weakening
+what it searches for.
+
+### What this does not decide
+
+PR #60's public release stays held. This grants no authorisation to publish the
+promise anywhere — it builds the switch and leaves it off. Turning it on is the
+owner's decision and is one of the four things to stop for.
+
+---
+
+## D169 — the printed report had never been looked at, and lost the half a client films from
+
+**1 December 2026.** Two defects in the print path, both invisible from every
+test we had, both found by emulating print and looking at the page.
+
+### The filming notes printed collapsed
+
+`report-briefs.tsx` chose a native `<details>` over a JavaScript accordion and
+wrote the reason down:
+
+> A JavaScript accordion prints collapsed, which would put a brief on paper
+> with its shot list missing.
+
+The reasoning was right and the second half was never written. **A native
+`<details>` prints collapsed too.** So the printed brief lost the shot list,
+the creative direction, the restrictions and the evidence links — everything
+inside the disclosure, which is everything a person films from. What printed
+was the hook, the beats and a summary line reading "Filming notes, shot list
+and evidence" with nothing under it.
+
+The fix is two rules rather than one, because engines disagree about how a
+closed `<details>` hides its content — the same pair `.footer-group` already
+needs for the opposite reason. The summary stays as the section's heading and
+stops being a control: a disclosure triangle on paper is an instruction the
+reader cannot follow.
+
+### The PDF opened on screen markup
+
+`globals.css` has carried a complete `.report-cover` print treatment since
+D122 — ink bleed to the paper's edge, the serif display face, a meta grid, the
+AI note, `print-color-adjust: exact` so the one deliberate background survives
+— and **the $79 report used none of it.** D122 built that cover for
+`niche-report-panel.tsx`, and when the report got its own route nobody checked
+what it printed.
+
+`PrintCover` reuses those classes rather than adding a second set. The cover's
+look is decided and reviewed; a parallel implementation would be two covers
+drifting apart, which is the shape D121 and D131 both corrected elsewhere.
+
+A third thing came out of actually looking at it: the on-screen cover's
+metadata repeated immediately under the printed cover that had just stated it.
+`data-print-hide` on that one list. The heading and the lead stay, because page
+two needs an opening.
+
+### `AI_NOTE` moved rather than being copied
+
+It was private to `niche-report-panel.tsx`, which was right while that panel
+was the only thing anybody printed. Non-negotiable 4 requires AI work to be
+labelled, and a second copy of a disclosure is a second copy that can be edited
+alone — so it is one exported constant now, and both covers render the same
+sentence.
+
+### Why a stylesheet now has a test
+
+Because a regex over `globals.css` is the cheap guard that runs on every
+commit, and it names which rule went missing. It cannot prove a rule *wins* —
+only the browser can — so the pairing is deliberate: `print-styles.test.ts`
+makes a silent deletion loud, and `report-print.spec.ts` opens print media,
+asserts the cover appears only in print, and **produces an actual PDF**.
+
+`MINIMUM_PDF_BYTES` exists for one specific failure: `body * { visibility:
+hidden }` plus a missing `data-print-region` yields a perfectly valid,
+perfectly empty PDF. A size floor tells "it rendered" from "it hid everything".
+
+### No library, and that is still the decision
+
+`page.pdf()` drives the same stylesheet the button does, so the artefact is the
+document a client receives rather than an approximation. A PDF library would
+lay the document out a second time with a second engine and the two would drift
+the first time anybody changed one. **No new dependency.**
+
+### Evidence
+
+`docs/screens-built/report.pdf` — 215 kB, generated from a seeded preview
+report through the route — and `report-print--cover.png`. Both regenerate on
+every chromium e2e run.
+
+## D170 — the shared preview database is one mutable ledger, so an unmerged pull request's migration blocks every other pull request
+
+**1 December 2026.** Decided while validating PR #79 on preview after Vlad
+enabled the IPv4 add-on.
+
+### What happened
+
+The IPv4 add-on worked. `db.qypakxvxnjmsvxmxiynf.supabase.co` now resolves to
+an **A record and no AAAA**, `supabase link` finished, and
+`supabase migration list --remote` printed a full table for the first time.
+`preview-schema` still failed, on something else entirely:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Preview's `supabase_migrations.schema_migrations` ledger holds
+**`20261125183653`**, which exists in exactly one place in this repository:
+`origin/feat/video-v5-slice-1` — **PR #44**, the VIDEO PIPELINE slice, still
+open and currently `CONFLICTING` against `main`.
+
+Confirmed directly against preview with the service-role key, status codes
+only:
+
+| Table | Preview | Means |
+|---|---|---|
+| `video_assets`, `transcripts`, `renders` | **200** | PR #44's migration **was applied** to preview |
+| `brand_validations`, `brand_reviews` | **404** | PR #79's migration has **never** been applied |
+
+### Why this is structural rather than a mishap
+
+`preview-schema` runs `supabase db push --remote --yes` on **every** pull
+request, against **one** preview database. `db push` refuses to run when the
+remote ledger holds a version the local tree lacks — correctly, because that
+is real drift. So the first pull request whose migration reaches preview
+**blocks every other open pull request's `db push`** until it merges into
+`main`. PR #44 has been open since 25 November. Every migration-carrying pull
+request opened since then has been standing behind it, and the symptom arrived
+as an unrelated-looking red check on #79.
+
+This is D111's lesson again, one level up: `.next`, `node_modules` and the
+preview database all survive a `git checkout`, and the preview database also
+survives a *branch* — it is shared mutable state that no pull request owns.
+
+### The decision
+
+1. **Repair the ledger, do not widen the gate.** The remedy is
+   `supabase migration repair --status reverted 20261125183653 --remote`
+   against **preview only**. That removes the ledger row and leaves the three
+   video tables in place, which is safe here *because PR #44's migration is
+   idempotent* — `if not exists` on all three tables and all five indexes,
+   `create or replace function`, and `drop policy if exists` before each
+   `create policy`. When #44 is rebased and its own `preview-schema` runs, the
+   push re-applies it without error and the ledger row returns.
+2. **`--status reverted` is not `db reset`, and neither is a licence to drop
+   anything.** No table, column or row is deleted by the repair. Nothing in
+   production is touched; the repair names the preview ref explicitly.
+3. **The gate is not relaxed.** It would have been easy to make this green by
+   dropping the drift check or passing a flag that tolerates remote-only
+   versions. That would delete the only mechanism that tells us preview and the
+   tree disagree, which is the one thing `preview-schema` exists to say.
+4. **Claude does not run the repair.** The preview access token and database
+   password exist only as GitHub Actions secrets; the locally authenticated
+   Supabase CLI is signed into a different account with no Mirrorline project.
+   Vlad runs it, or dispatches it. Adding an automatic repair step to the
+   migration workflow is explicitly **rejected**: a step that silently deletes
+   ledger rows whenever they are inconvenient is the same hole as item 3 with a
+   friendlier face.
+5. **A database per pull request is the real fix, and it is deferred.**
+   Supabase branching would give each pull request its own schema and remove
+   the shared ledger entirely. That is a change to how every pull request is
+   validated and it is not being made inside a validation run. Recorded here so
+   the next person hitting this finds the reason rather than the symptom.
+
+### Correction to what was written earlier today
+
+The first write-up of this failure said *"production has IPv4 reachability and
+`mirrorline-preview` does not."* **That was wrong about production.**
+`db.uvwedufzjldfahlqtisk.supabase.co` resolves to an **AAAA record only** — no
+A record — and yet *Production schema check* genuinely connects and prints a
+full migration table naming `mirrorline-production`. So production reaches its
+database from an IPv4-only runner by some route other than a dedicated IPv4
+address, the Supavisor pooler being the obvious candidate.
+
+Two consequences worth stating rather than burying:
+
+- The diagnosis that mattered was still right — preview's direct endpoint was
+  IPv6-only and the add-on fixed it, which the DNS change and the first
+  successful `migration list` both prove.
+- But **the add-on may not have been strictly necessary**, if whatever route
+  production uses could have been made to work for preview. Preview and
+  production now reach their databases by *different* routes, which is less
+  alike than before, not more.
+
+**Vlad's ruling, 1 December: keep the add-on on preview for now**, and record
+that **production's actual connection mechanism is NOT conclusively
+established.** The pooler is the obvious candidate and nothing here proves it.
+What is established is narrow, and worth keeping separate from the guess:
+
+| Established | Not established |
+|---|---|
+| `db.uvwedufzjldfahlqtisk.supabase.co` has an AAAA record and **no A record** | *how* production connects from an IPv4-only runner |
+| *Production schema check* connects for real — full table, names `mirrorline-production` | whether that route would have worked for preview |
+| It is not passing vacuously — `PRODUCTION_MIGRATIONS_ENABLED` is `true`, and `migration-drift.mjs` exits 1 on empty stdin (verified) | whether the $4/month is permanently needed |
+
+**Production connectivity and credentials are not to be modified** to find out.
+Establishing the mechanism is a read-only investigation for later, not a
+licence to experiment against production.
+
+### Evidence
+
+Run **46675772699**, job **143061841850**, head
+`cd4cbe1797550937ef5fa4cb983dbc6ca69b86c1`. Full write-up in
+`docs/evidence/preview/PR79_PREVIEW_SCHEMA.md`.
+
+**Superseded in part by D171:** the repair D170 proposed is **not** being run.
+Vlad's ruling, 1 December, is that a version must not be marked reverted while
+its objects remain applied without a reviewed reconciliation procedure. The
+resolution is to integrate PR #44 instead. D170's diagnosis stands; its remedy
+does not.
+
+## D171 — a worktree is not a database, and the fix is to merge PR #44 rather than edit preview's ledger
+
+**1 December 2026.** Vlad's ruling after D170's diagnosis, plus the governance
+assessment he asked for.
+
+### The structural problem, stated once
+
+**Separate Git worktrees do not provide separate database schemas.** Seven
+worktrees share one preview project. `preview-schema` runs
+`supabase db push --remote --yes` on every pull request, into that one
+database, and the applied migration **outlives the job, the branch and the
+pull request**. `db push` then refuses for everybody else, because the remote
+ledger holds a version their tree lacks.
+
+So **any migration-bearing pull request silently takes a lock on every other
+migration-bearing pull request** from the moment its CI first runs until it
+merges. PR #44 took that lock on 25 November. PR #79 hit it on 1 December and
+the symptom arrived as a red check on #79 — the wrong pull request entirely.
+
+D111 said a branch switch isolates only what git tracks. This is the same
+sentence one level up: the preview database survives a branch, not just a
+checkout.
+
+### Why the ledger is not being edited
+
+D170 proposed `supabase migration repair --status reverted 20261125183653`.
+**Vlad has ruled that out for now**, and the reasoning is better than the
+original proposal: marking a version reverted while `video_assets`,
+`transcripts`, `renders`, their indexes, policies and
+`approve_render(...)` **remain applied** leaves the ledger disagreeing with the
+database in the opposite direction. That is not a repair, it is a second drift
+with a tidier log. Reconciliation of objects and ledger needs an explicit
+reviewed procedure, and none exists.
+
+Therefore: **no ledger edit, no dropped objects, no preview reset, no relaxed
+drift validation, and no automated migration-history repair.** The VIDEO
+tables, functions, indexes, policies and data are preserved exactly as they
+are.
+
+### The resolution, and why it needs no repair at all
+
+Integrate **PR #44**. The arithmetic is exact, and it is the whole reason this
+works:
+
+| | |
+|---|---|
+| Migrations on `main` | newest is `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the entire repository | **exactly two** — #44 (`20261125183653`) and #79 (`20261201150000`) |
+
+When #44 merges, `main` gains `20261125183653` and **`main`'s tree then equals
+preview's ledger exactly.** #79, updated from `main`, holds everything preview
+holds plus one new migration to push — which is precisely the state
+`db push` requires. **#79 unblocks with no repair, no flag and no exception.**
+No third migration exists anywhere to re-block it.
+
+### What integrating #44 actually costs
+
+Computed with `git merge-tree` against `origin/main`, touching no worktree:
+
+- **Three conflicting files, one of them code.** `docs/DECISIONS.md` and
+  `docs/PROGRESS.md` are append-at-the-end conflicts. The real one is
+  `services/worker/src/index.ts`.
+- **That conflict is orthogonal, not contradictory.** `main` added D135's
+  graceful draining (`./draining`, the `inFlight` record, signal handling);
+  #44 replaced the literal `CLAIMED_KINDS` with a `WORKER_KINDS`-driven
+  `claimedKinds()`, added `render-cuts` and `runRenderJob`. Both sides edited
+  the import block and the region around `runOnce`. The resolution is the union
+  of the two, not a choice between them.
+- **No decision-number collision.** #44 uses **D150 and D151**, inside VIDEO's
+  allocated D150–D159, and no `D15x` exists on `main`.
+- **The migration file itself does not conflict** and is #44's only new one.
+- 11 commits ahead, **93 behind**; all checks green but stale since 25 November.
+
+This is a conflict resolution and a re-run of the gates. It is **not**
+substantial additional development, so the smaller alternatives — a separately
+reviewed foundational migration PR, or isolated preview validation — are not
+needed and are not proposed. **#44 is not to be merged merely to unblock
+SCAN**: it merges on its own acceptance, through its own gates, under the
+existing migration governance, with Vlad's `migrate-production` label as the
+only merge route. SCAN does not modify VIDEO-owned implementation.
+
+### Governance — the three options assessed, and the smallest reliable one
+
+| Option | Does it fix it? | Cost |
+|---|---|---|
+| **Serialized shared-preview migration queue** (CI concurrency group) | **No.** The problem is not interleaving — it is that an *unmerged* migration persists after the job ends. Serialising two PRs still leaves the first blocking the second | low |
+| **Dependency-aware migration integration** (merge queue, ordering) | **Partly.** Shortens the window by merging migration PRs promptly and in order, but the window still exists | medium |
+| **Isolated temporary database per migration PR** (Supabase branching) | **Yes, properly.** Removes the shared ledger entirely | **new infrastructure and recurring cost — excluded by Vlad** |
+
+**Recommended, and the smallest thing that reliably prevents a repeat:**
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, the log should say which branch and pull request owns it. Finding
+   that `20261125183653` belonged to PR #44 took a sweep of every remote branch
+   by hand; it is a `git ls-tree` across `git branch -r` and turns a
+   forty-minute investigation into one line. Purely additive, weakens nothing,
+   changes no connection or credential.
+2. **One migration-bearing pull request open at a time**, recorded in
+   `CLAUDE.md` beside the decision-range rule, which already exists precisely
+   because parallel sessions cannot see each other's branches. The repository
+   has had exactly two migration PRs ever, so this costs nothing in practice
+   and removes the lock by construction.
+
+Both use mechanisms already in the repository. **Neither is implemented here**
+— §4 asked for a recommendation, and the CI architecture is not being
+redesigned autonomously. Isolated per-PR databases remain the right long-term
+answer whenever the migration rate makes rule 2 uncomfortable.
+
+### Evidence
+
+`git merge-tree --write-tree --name-only origin/main origin/feat/video-v5-slice-1`
+→ three conflicts. Migration inventory across all seven open pull requests →
+only #44 and #79 carry one. Preview probed by status code only:
+`video_assets`/`transcripts`/`renders` **200**,
+`brand_validations`/`brand_reviews` **404**.

@@ -41,6 +41,24 @@ import {
 } from '../originality/gate'
 import { normaliseForComparison } from '../originality/similarity'
 
+import {
+  type BriefClientFacts,
+  type BriefCreativeDirection,
+  type BriefEvidenceRef,
+  type BriefHandoff,
+  type BriefObjective,
+  type BriefRestrictions,
+  type BriefValidation,
+  parseClientFacts,
+  parseCreativeDirection,
+  parseEvidenceRefs,
+  parseHandoff,
+  parseObjective,
+  parseRestrictions,
+  parseValidation,
+} from './brief-fields'
+import { factIsGrounded } from './fact-check'
+
 /** Four beats, in order. The recipe's shape, with the client's content. */
 export interface VideoBeat {
   /** "Hook", "Setup", "Payoff", "Call to action". */
@@ -81,6 +99,45 @@ export interface VideoIdea {
    * so the studio shows the gate's own arithmetic rather than repeating it.
    */
   readonly originality: OriginalityVerdict | null
+
+  // ==========================================================================
+  // The seven §7.1 components that used to have nowhere to live
+  // ==========================================================================
+  //
+  // `brief-contract.ts` named all eleven of master §7.1's components and
+  // reported seven of them absent from every brief ever produced, which made
+  // `briefCompleteness().isComplete` structurally false and the guarantee gate
+  // fail closed on every report. These are those seven. Shapes and parsers are
+  // in `brief-fields.ts`; grounding and derivation are in `brief-grounding.ts`.
+  //
+  // **Every one is nullable, and that is deliberate.** Ideas stored before
+  // today carry none of them, and making any field required would turn every
+  // historical report into an unparseable row — data loss dressed as a schema
+  // improvement. Absent means the component is reported *absent*, so the brief
+  // is incomplete (true) rather than invalid (not true), and the gate's
+  // existing fail-closed behaviour is what happens.
+
+  /** §7.1 Objective. Written by the script agent. */
+  readonly objective: BriefObjective | null
+  /**
+   * §7.1 Evidence. Written by the script agent, then **grounded**.
+   *
+   * Empty is not the same as null: null is "never asked for", empty is "asked
+   * for and nothing survived grounding". The second is a finding — it means
+   * every reference the model gave pointed at a source we do not hold — and
+   * the gate reports `evidence-missing` for it either way.
+   */
+  readonly evidence: readonly BriefEvidenceRef[] | null
+  /** §7.1 Creative direction. Written by the script agent. */
+  readonly creativeDirection: BriefCreativeDirection | null
+  /** §7.1 Client facts. Written by the script agent, then grounded. */
+  readonly clientFacts: BriefClientFacts | null
+  /** §7.1 Restrictions. **Derived** from the profile, never asked for. */
+  readonly restrictions: BriefRestrictions | null
+  /** §7.1 Validation. **Ours.** A brief does not grade its own validation. */
+  readonly validation: BriefValidation | null
+  /** §7.1 Handoff. **Minted** by us; a model-chosen ID is a collision. */
+  readonly handoff: BriefHandoff | null
 }
 
 export interface RejectedIdea {
@@ -251,6 +308,20 @@ export function parseVideoIdea(value: unknown): VideoIdea | null {
     // Absent on a model's reply (it never writes this) and on any report
     // stored before V3. `parseVerdict` returns null rather than inventing one.
     originality: parseVerdict(row.originality),
+
+    // The §7.1 seven. Each parser returns null for a row that does not carry
+    // the component, which is every row written before today — so an old
+    // report still parses and is simply reported incomplete.
+    objective: parseObjective(row.objective),
+    // `null` when the key is absent, an array when it is present. The
+    // distinction survives because "asked for and nothing was grounded" is a
+    // different fact from "never asked for", and the report says which.
+    evidence: row.evidence === undefined ? null : parseEvidenceRefs(row.evidence),
+    creativeDirection: parseCreativeDirection(row.creativeDirection ?? row.creative_direction),
+    clientFacts: parseClientFacts(row.clientFacts ?? row.client_facts),
+    restrictions: parseRestrictions(row.restrictions),
+    validation: parseValidation(row.validation),
+    handoff: parseHandoff(row.handoff),
   }
 }
 
@@ -283,23 +354,16 @@ export function ideaDraft(idea: VideoIdea): string {
 /**
  * Does the idea's `fact` actually come from the profile?
  *
- * Substring in either direction, on the normalised text: the model will write
- * "her reactive-dog intensive, $450 for four sessions" from a profile holding
- * "Reactive dog intensive" and "$450 for 4 sessions", and that is a fact used
- * properly rather than a new one invented. What it refuses is the fact that
- * appears nowhere in the profile — "she has trained over 500 dogs" — which is
- * exactly the plausible, unverifiable sentence a client would be quoted on.
+ * **Moved to `fact-check.ts` (D133).** It used to be two-directional substring
+ * containment right here, and that refused three of Maya Torres Coaching's own
+ * facts on the first live run — "Private reactive-dog sessions **are** $150 per
+ * session" against a profile holding "Private reactive-dog sessions, $150 per
+ * session" is one inserted word apart and fails containment both ways.
+ *
+ * Re-exported rather than relocated silently, because `screenIdeas` below is the
+ * only caller that matters and the name is the one `§V2` is written about.
  */
-export function factIsGrounded(fact: string, facts: readonly string[]): boolean {
-  const claimed = normaliseForComparison(fact)
-  if (!claimed) return false
-
-  return facts.some((known) => {
-    const normalised = normaliseForComparison(known)
-    if (normalised.length < 3) return false
-    return claimed.includes(normalised) || normalised.includes(claimed)
-  })
-}
+export { factIsGrounded }
 
 export interface ScreenInput {
   readonly ideas: readonly VideoIdea[]
