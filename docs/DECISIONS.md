@@ -11734,7 +11734,52 @@ only #44 and #79 carry one. Preview probed by status code only:
 `video_assets`/`transcripts`/`renders` **200**,
 `brand_validations`/`brand_reviews` **404**.
 
-## D172 — configuring the preview secrets turned an advisory gate into a blocking one, so the stuck migration now freezes every pull request, not just the ones carrying a migration
+## D172 — configuring the preview secrets turned an advisory gate into a blocking one, so the stuck migration reaches every pull request, not just the ones carrying a migration
+
+> ### ⚠ Corrected 1 December 2026, later the same evening — PLATFORM's finding
+>
+> **The mechanism below is right. One consequence I drew from it is wrong, and
+> it is wrong in the more dangerous direction.**
+>
+> I wrote that `e2e` reporting **skipping** cannot satisfy the `main` ruleset,
+> and therefore that "no code-changing pull request can merge into `main`".
+> **PLATFORM established independently that a skipped required GitHub Actions
+> job does satisfy branch protection**, and the repository agrees:
+>
+> | PR | `e2e` conclusion | `mergeable` | `mergeStateStatus` |
+> |---|---|---|---|
+> | #70 | **`SKIPPED`** | **`MERGEABLE`** | `UNSTABLE` |
+> | #87 | **`SKIPPED`** | **`MERGEABLE`** | `UNSTABLE` |
+>
+> `UNSTABLE` means a **non-required** check is failing — `preview-schema`.
+> Required `verify` and `pipeline` pass, and the skipped `e2e` counts as
+> satisfied. Neither PR is blocked by the ruleset.
+>
+> **How I got it wrong:** I read `mergeStateStatus: BLOCKED` on #70 and blamed
+> the skipped `e2e`. #70 was a **draft** at that moment, and a draft is
+> `BLOCKED` whatever its checks say. Marking it ready turned it `UNSTABLE`. I
+> had one observation consistent with two explanations and asserted the one I
+> was already looking for, without separating them.
+>
+> **The real finding is the inverse, and it is worse than a freeze.** A frozen
+> queue is loud: nothing merges and somebody asks why. What actually exists is
+> **silent**: `preview-schema` fails, `e2e` never runs, and the ruleset is
+> satisfied anyway — so a pull request can merge with its browser suite having
+> never executed, reported as a required check in good standing. The table
+> below, which I offered as proof of a lockout, is really a list of three pull
+> requests that **could** merge untested.
+>
+> **PLATFORM owns the shared CI enforcement implementation and this fix.**
+> Nothing here is to be changed from SCAN: no `ci.yml` edit, no `needs`
+> rewiring, no ruleset change. SCAN's part was to measure it and hand it over.
+>
+> **What survives unchanged:** the escalation mechanism, every measured check
+> result, and **D170 and D171 in full**. PR #44 remains a genuine **acceptance
+> and migration dependency** — preview's ledger still holds its migration and
+> `db push` still refuses — but it is **not** a guaranteed technical
+> branch-protection lock, and must not be described as one. Where this decision
+> says "shut", "frozen" or "cannot merge", read **"fails `preview-schema` and
+> runs no browser suite"**.
 
 **1 December 2026, evening.** D170 diagnosed the shared-preview ledger and
 D171 ruled that the resolution is to integrate PR #44 rather than edit
