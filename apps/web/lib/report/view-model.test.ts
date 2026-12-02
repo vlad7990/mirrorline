@@ -29,6 +29,7 @@ import {
   formatCards,
   keyFindings,
   materialOmissions,
+  reportReference,
   omittedComponents,
   platformsObserved,
   renderedIds,
@@ -269,6 +270,30 @@ describe('scan metrics are counts, not estimates', () => {
   })
 })
 
+describe('the report reference a person can read aloud (RQ-02)', () => {
+  it('shortens a UUID to a quotable reference', () => {
+    expect(reportReference('3b803aa7-602c-4881-86fd-6e3786ba46e3')).toBe('MR-3B80-3AA7')
+  })
+
+  it('ignores the dashes rather than counting them as characters', () => {
+    // A naive slice of the raw string would stop mid-group on some ids and
+    // produce a reference whose length depended on where the dashes fell.
+    expect(reportReference('3b-80-3a-a7-602c-4881-86fd-6e3786ba46e3')).toBe('MR-3B80-3AA7')
+  })
+
+  it('returns the id untouched when there is not enough to shorten', () => {
+    // Better a long reference than a misleadingly short one built from
+    // nothing. This is a label, and a label nobody can match is worse than none.
+    expect(reportReference('abc')).toBe('abc')
+  })
+
+  it('is derived, so it never replaces the id it describes', () => {
+    const id = '3b803aa7-602c-4881-86fd-6e3786ba46e3'
+    expect(reportReference(id)).not.toBe(id)
+    expect(id.toUpperCase()).toContain(reportReference(id).replace('MR-', '').replace('-', ''))
+  })
+})
+
 describe('key findings', () => {
   it('puts observed claims before guidance', () => {
     const found = keyFindings(
@@ -303,6 +328,61 @@ describe('key findings', () => {
 
   it('carries the basis, because it is a claim about evidence', () => {
     expect(keyFindings(findings())[0]?.basis).toBe('posts')
+    expect(keyFindings(findings())[0]?.provenance).toBe('posts')
+  })
+
+  describe('a claim cannot rest on posts the scan never observed (RQ-03)', () => {
+    // The two halves arrive from different legs: the counts come from the
+    // research leg's `examples`, and `basis` is written by the write leg. So a
+    // report can say "0 public posts observed" at the top and badge a finding
+    // "From posts we observed" below it, and nothing reconciled the two.
+
+    it('reports the provenance as unverifiable when no post was observed', () => {
+      // Arrange
+      const contradictory = findings({
+        examples: [],
+        topHooks: [{ text: 'Stop doing X', basis: 'posts', brandRisk: null }],
+        topics: [],
+      })
+
+      // Act
+      const found = keyFindings(contradictory)
+
+      // Assert
+      expect(found[0]?.basis).toBe('posts')
+      expect(found[0]?.provenance).toBe('unverifiable')
+    })
+
+    it('keeps the finding rather than deleting it', () => {
+      // The claim may well be true. What we cannot do is vouch for where it
+      // came from, and dropping the row would hide a finding to tidy a badge.
+      const found = keyFindings(
+        findings({
+          examples: [],
+          topHooks: [{ text: 'Stop doing X', basis: 'posts', brandRisk: null }],
+          topics: [],
+        }),
+      )
+
+      expect(found).toHaveLength(1)
+      expect(found[0]?.headline).toBe('Stop doing X')
+    })
+
+    it('leaves a guidance claim alone, because no post was ever claimed', () => {
+      const found = keyFindings(
+        findings({
+          examples: [],
+          topHooks: [{ text: 'From a guide', basis: 'guidance', brandRisk: null }],
+          topics: [],
+        }),
+      )
+
+      expect(found[0]?.provenance).toBe('guidance')
+    })
+
+    it('leaves a posts claim alone when posts really were observed', () => {
+      expect(keyFindings(findings())[0]?.provenance).toBe('posts')
+    })
   })
 
   it('carries a brand risk when the topic splits the niche', () => {

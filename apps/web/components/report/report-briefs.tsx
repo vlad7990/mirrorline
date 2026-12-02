@@ -78,8 +78,15 @@ export function ReportBriefs({ data }: { readonly data: FirstVideosData }) {
         </h2>
         <p className="m-0 text-body text-text-muted">
           {data.produced} complete {data.produced === 1 ? 'brief' : 'briefs'}, each built from a
-          format this scan found and each resting on a fact from your own profile. The guarantee
-          stands on {data.guaranteeRequires} distinct formats.
+          format this scan found and each resting on a fact from your own profile.{' '}
+          {/* RQ-15. The old sentence ended "The guarantee stands on 3 distinct
+              formats", beside exactly three briefs — which reads as "and here
+              they are". Counting briefs is not the guarantee check: that needs
+              distinct *evidence-backed* formats, brand validation and a human
+              review, and it is decided at delivery, not here. */}
+          The guarantee needs {data.guaranteeRequires} distinct formats whose evidence we can stand
+          behind, and it is checked when the report is delivered — not by counting the briefs on
+          this page.
         </p>
       </header>
 
@@ -185,13 +192,26 @@ function BriefCard({
         data-print-hide
         label={`Beats of ${idea.title}`}
       />
+      {/*
+        RQ-07. The hook is printed in the header *and* is almost always the
+        first beat verbatim, so a reader met the same sentence twice before
+        reaching anything new. The beat is dropped rather than the header line:
+        the header is where a skimming reader looks, and the beat list reads
+        correctly starting at the setup.
+
+        Compared on trimmed text rather than on the label alone, because a
+        brief whose opening beat genuinely says something different is not a
+        duplicate and must keep it.
+      */}
       <ol className="m-0 list-none space-y-2 p-0">
-        {idea.beats.map((beat, index) => (
-          <li key={`${beat.label}-${index}`}>
-            <span className="text-meta text-text-muted">{beat.label} · </span>
-            <span className="text-body text-text">{beat.text}</span>
-          </li>
-        ))}
+        {idea.beats
+          .filter((beat, index) => !(index === 0 && beat.text.trim() === idea.hook.trim()))
+          .map((beat, index) => (
+            <li key={`${beat.label}-${index}`}>
+              <span className="text-meta text-text-muted">{beat.label} · </span>
+              <span className="text-body text-text">{beat.text}</span>
+            </li>
+          ))}
       </ol>
 
       <dl className="m-0 space-y-3">
@@ -202,8 +222,15 @@ function BriefCard({
           </>
         )}
         <Field label="The fact it rests on">{idea.fact}</Field>
+        {/*
+          RQ-09. Two different things were both called "call to action": the
+          line the presenter says on camera, which is a beat above, and the
+          business action the video exists to produce. Labelling this one
+          "Where it should lead" separates them without inventing a field —
+          the spoken line keeps the beat's own label.
+        */}
         {idea.clientFacts === null ? null : (
-          <Field label="Call to action">{idea.clientFacts.cta}</Field>
+          <Field label="Where it should lead">{idea.clientFacts.cta}</Field>
         )}
       </dl>
 
@@ -276,7 +303,16 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
                 <p className="m-0 text-body text-text">{entry.relevance}</p>
                 {/* A link out and nothing else — no thumbnail, no embed. We
                     hold the pointer, never the work (non-negotiable 1, D115). */}
-                <a href={entry.sourceRef} rel="noreferrer noopener" target="_blank">
+                {/* RQ-13. `data-href-shown` tells the print stylesheet not to
+                    append the address: the link text already *is* the address,
+                    and the rule that exists so a printed report keeps its
+                    sources was printing every one of them twice. */}
+                <a
+                  data-href-shown
+                  href={entry.sourceRef}
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
                   {entry.sourceRef}
                 </a>
                 {entry.limitations === null ? null : (

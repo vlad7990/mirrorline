@@ -104,6 +104,13 @@ export function WeekPlan({ cadence, briefs }: WeekPlanProps) {
                       </option>
                     ))}
                   </select>
+                  {/* RQ-14. The `<select>` is hidden in print, so the chosen
+                      day has to exist as text or the printed plan reads "Film
+                      and post on" and stops. `hidden` keeps it off the screen,
+                      where the control already says it. */}
+                  <span className="hidden font-medium text-text" data-print-only>
+                    {placement[brief.briefId] ?? DAYS[0]}
+                  </span>
                 </label>
               </li>
             ))}
