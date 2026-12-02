@@ -28,6 +28,7 @@ import {
   REPORT_COMPONENTS,
   formatCards,
   keyFindings,
+  materialOmissions,
   omittedComponents,
   platformsObserved,
   renderedIds,
@@ -350,9 +351,67 @@ describe('format cards', () => {
   })
 })
 
-describe('the guarantee is verbatim', () => {
-  it('passes the approved sentence through untouched', () => {
+/**
+ * The guarantee's visibility, which is a separate question from its wording.
+ *
+ * Two properties, pulling in opposite directions on purpose:
+ *
+ * - **Held by default**, because printing "or we will refund your $79" before
+ *   refunds exist is a commercial promise nothing downstream can keep.
+ * - **Verbatim when released**, because the held version must not quietly be a
+ *   softened version waiting to be un-softened.
+ *
+ * The third is the one a release flag could silently break: holding the
+ * *promise* must never hold the *gate*. That is asserted through the snapshot
+ * rather than through the view, so a view that stopped carrying the section
+ * cannot also stop deciding.
+ */
+describe('the guarantee is held until it is released', () => {
+  it('omits the section by default, as commercially held', () => {
     const guarantee = view().guarantee
+
+    expect(guarantee.state).toBe('omitted')
+    if (guarantee.state === 'omitted') {
+      expect(guarantee.reason).toBe('commercially-held')
+    }
+  })
+
+  it('does not tell the client about our own release schedule', () => {
+    // `commercially-held` is excluded from the material list, so the omission
+    // is recorded for us and invisible to them. A client reading their own
+    // report has no use for the fact that our price list is unpublished.
+    const held = view()
+
+    expect(materialOmissions(held).map((omission) => omission.id)).not.toContain('guarantee')
+    expect(omittedComponents(held).map((omission) => omission.id)).toContain('guarantee')
+  })
+
+  it('still runs the gate while the promise is held', () => {
+    // The property worth protecting most. Holding the sentence must not relax
+    // the rule, so the verdict is read off the snapshot the held view is built
+    // from.
+    const snapshot = snapshotOf()
+
+    expect(snapshot.guarantee.guaranteePassed).toBe(false)
+    expect(view().guarantee.state).toBe('omitted')
+  })
+
+  it('keeps the section out of the rendered list while held', () => {
+    expect(renderedIds(view())).not.toContain('guarantee')
+  })
+
+  it('keeps it in the ordered list, in the sample position', () => {
+    // Omitted is not absent. The sample's order is load-bearing and a surface
+    // mapping over `ordered` must still see eleven slots.
+    expect(view().ordered.map((component) => component.id)).toEqual([...REPORT_COMPONENTS])
+  })
+})
+
+describe('the guarantee is verbatim once released', () => {
+  const released = () => view({ guaranteeReleased: true }).guarantee
+
+  it('passes the approved sentence through untouched', () => {
+    const guarantee = released()
 
     expect(guarantee.state).toBe('rendered')
     if (guarantee.state === 'rendered') {
@@ -361,11 +420,11 @@ describe('the guarantee is verbatim', () => {
     }
   })
 
-  it('is always rendered, including when it did not pass', () => {
-    // A report that hides its own guarantee when it failed is the version we
-    // could not defend. The gate's verdict changes the words around it, never
-    // whether it appears.
-    const guarantee = view().guarantee
+  it('is rendered even when it did not pass', () => {
+    // A released report that hides its own guarantee when it failed is the
+    // version we could not defend. Once the promise is published, the gate's
+    // verdict changes the words around it, never whether it appears.
+    const guarantee = released()
 
     expect(guarantee.state).toBe('rendered')
     if (guarantee.state === 'rendered') {
@@ -381,9 +440,22 @@ describe('the guarantee is verbatim', () => {
   })
 
   it('states the required count rather than leaving it implied', () => {
-    const guarantee = view().guarantee
+    const guarantee = released()
 
     if (guarantee.state === 'rendered') expect(guarantee.data.required).toBe(3)
+  })
+
+  it('is a separate switch from the offer ladder', () => {
+    // One flag per held surface. Releasing the ladder must not release the
+    // guarantee, and the reverse — a single "commercial" flag would make the
+    // next release decision an all-or-nothing one.
+    const ladderOnly = view({ offerLadderReleased: true })
+    const guaranteeOnly = view({ guaranteeReleased: true })
+
+    expect(ladderOnly.guarantee.state).toBe('omitted')
+    expect(ladderOnly.offerLadder.state).toBe('rendered')
+    expect(guaranteeOnly.guarantee.state).toBe('rendered')
+    expect(guaranteeOnly.offerLadder.state).toBe('omitted')
   })
 })
 
@@ -478,6 +550,20 @@ describe('what a surface is told to draw', () => {
       'scan-metrics',
       'key-findings',
       'format-cards',
+      'first-videos',
+      'plan-30',
+      'compliance',
+    ])
+  })
+
+  it('lists the rendered components with the guarantee released', () => {
+    // The same list with the one released section in the sample's position,
+    // asserted so a release cannot quietly reorder the page.
+    expect(renderedIds(view({ guaranteeReleased: true }))).toEqual([
+      'cover',
+      'scan-metrics',
+      'key-findings',
+      'format-cards',
       'guarantee',
       'first-videos',
       'plan-30',
@@ -488,8 +574,45 @@ describe('what a surface is told to draw', () => {
   it('lists the omitted ones separately, so neither can be rendered as empty', () => {
     expect(omittedComponents(view()).map((component) => component.id)).toEqual([
       'winner-list',
+      'guarantee',
       'gap-analysis',
       'offer-ladder',
     ])
+  })
+})
+
+describe('what the client is told about an absence', () => {
+  it('discloses the two that change how the page should be read', () => {
+    // A reader who expected "who is winning" and "you versus the top quartile"
+    // needs to know why neither is here. Both are material.
+    expect(materialOmissions(view()).map((component) => component.id)).toEqual([
+      'winner-list',
+      'gap-analysis',
+    ])
+  })
+
+  it('does not tell a client about our own price list', () => {
+    // `commercially-held` is a fact about what we have published rather than
+    // about this research. A client reading their report has no use for it,
+    // and listing it would turn the disclosure into a roadmap.
+    expect(materialOmissions(view()).map((component) => component.id)).not.toContain('offer-ladder')
+  })
+
+  it('keeps every omission internally, including the one it does not disclose', () => {
+    // The typed reasons are the audit record. Disclosure is a narrower question
+    // than recording, and this is the line between them.
+    // Four recorded, two disclosed. The two undisclosed ones are both
+    // `commercially-held` — the ladder and the guarantee.
+    expect(omittedComponents(view())).toHaveLength(4)
+    expect(materialOmissions(view())).toHaveLength(2)
+  })
+
+  it('each disclosed omission reads as a sentence, not as a code', () => {
+    for (const omission of materialOmissions(view())) {
+      expect(omission.note.length).toBeGreaterThan(0)
+      // The reason code is for us. Leaking it onto the page is the
+      // "developer-oriented omission diagnostic" this is written to avoid.
+      expect(omission.note).not.toContain(omission.reason)
+    }
   })
 })

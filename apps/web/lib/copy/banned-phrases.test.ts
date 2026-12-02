@@ -87,6 +87,14 @@ const ALLOWED: Readonly<Record<string, string>> = {
   // third test below earning its place twice in one commit.
   'apps/web/lib/copy/banned-phrases.test.ts':
     'The allowlist reasons quote the phrases they exempt — "guaranteed results" and "runs locally, on this machine" are both named here as the subject of an exemption, not as a claim.',
+  // The Compliance agent's brand check, and the same phrase-as-subject case as
+  // the acceptable-use page: a checker that forbids a claim has to be able to
+  // name it. Both are the detector rather than the copy, and the only string
+  // either of them renders is a refusal.
+  'apps/web/lib/compliance/brand-objective.ts':
+    'The deterministic brand rules. Each `why` line tells a person why a claim was refused — "Nobody can guarantee views, followers or growth, and non-negotiable 7 forbids saying otherwise" is the prohibition itself, which is the one sentence about guarantees we do want shown.',
+  'apps/web/lib/compliance/brand-objective.test.ts':
+    'Feeds the forbidden claims to objectiveViolations as briefs that must fail, and asserts the refusal. The phrase is the input to a detector, exactly as generation/safety.test.ts above — building the fixture out of fragments would be testing the detector with the detector.',
 }
 
 function walk(directory: string): readonly string[] {

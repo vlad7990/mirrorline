@@ -11196,3 +11196,617 @@ It draws nothing. This is the layer both the screen and the PDF read, so that
 neither decides for itself what belongs on the page; the components themselves
 are the next change. **No route consumes it yet**, which is recorded here
 rather than implied.
+
+## D165 — the brand check is split in two, because a keyword match gets four of five sentences wrong
+
+1 December 2026. This reverses D163's "there is no brand check", at Vlad's
+explicit instruction: he rejected removing the requirement.
+
+### What D163 said, and why it was half right
+
+D163 declined to write a brand checker and left `brandCheck` as a seam, on the
+grounds that the obvious implementation — look for an avoid-list term in the
+brief — gets the semantics backwards. That reasoning was correct. The
+conclusion drawn from it was not: the right response to "the obvious
+implementation is wrong" is a better implementation, not an absence.
+
+### The five sentences
+
+A force-free trainer's avoid list contains "prong collars". Every one of these
+is a sentence a brand check will meet:
+
+| Sentence | Stance | Should it ship? |
+|---|---|---|
+| "Use a prong collar for a reactive dog" | endorsement | **No** |
+| "Never use a prong collar" | prohibition | Yes — it is their position |
+| "A prong collar suppresses the bark and leaves the fear" | criticism | Yes |
+| "Here is what a prong collar does to a dog's throat" | educational | Yes |
+| "Instead of a prong collar, try a front-clip harness" | alternative | Yes, and it is the best video on the list |
+
+**Four of the five contain the banned phrase and are on-brand.** A substring
+match refuses four good briefs for every bad one it catches, and looks
+rigorous doing it. That is the whole argument for the split.
+
+### The split
+
+**`brand-objective.ts` — deterministic.** A rule belongs here only if no
+reading of the surrounding sentence could make it acceptable. Four clear the
+bar, and all four are our own non-negotiables rather than client preferences,
+so no profile can waive them: `outcome-guarantee` (rule 7), `unapproved-price`,
+`unverifiable-credential`, `unlabelled-ai-scene` (rule 4). **The avoid list is
+not matched here at all.**
+
+**`brand-assessor.ts` — context-aware.** It does not ask "is this brief
+compliant?", because that invites a yes. It asks, per prohibited term the brief
+mentions, **which one of six things the brief is doing about it** — the five
+stances above plus `unclear`. Framing it that way is what makes the reply
+checkable: "compliant: true" is unfalsifiable, while `stance: "prohibition",
+quote: "never use a prong collar"` is a claim with its evidence attached.
+
+**`brand-verdict.ts` — composition.** Pure and synchronous, which is what lets
+the snapshot keep its one-pass deep-frozen build while the model call happens
+outside it.
+
+### `passed` requires six positive conditions
+
+The inversion is the point. A checker where `passed` is the default and
+problems subtract from it reports "no problems found" for a provider outage, an
+unparseable reply, an empty profile, and a brief nobody looked at — all of
+which render identically to a brief that was examined and cleared.
+
+So `passed` requires: brand data to check against; no objective violation; an
+assessment that came back and parsed; outcome `aligned` rather than
+`uncertain`; confidence above `low`; and **a quote from the brief**. An
+assessment with an empty `evidence` list is an opinion about a document it may
+not have read, and it cannot pass. One more, which is the directive's central
+case: no prohibited term may be left at stance `unclear` — "never use a prong
+collar" and "use a prong collar" differ only in meaning, so a checker that
+could not tell which it read has not checked that brief.
+
+### Why `not-checked` rather than `failed` for an absence
+
+The gate treats both as disqualifying — `brand-check-failed` and
+`brand-check-not-run` are separate codes, both fail closed — so the outcome is
+identical and the distinction is for the person reading it. `failed` means *we
+looked and this brief is wrong*: fix the brief. `not-checked` means *we could
+not form an opinion*: fix the profile, the provider, or read it yourself.
+Collapsing them would send somebody to rewrite a good brief because an API call
+timed out.
+
+### Identity is what binds a verdict to a revision
+
+`brandCheckSeam` keys results by **object identity**, not by index or title. An
+edited brief is a new object, so it is absent from the map, so it is
+`not-checked`. A stale pass cannot survive an edit and nothing had to remember
+to invalidate it. Two briefs with the same title — which happens — cannot be
+confused either.
+
+### A capability, not an eighth agent
+
+Runs are logged as `agent: 'compliance'`. `agent_runs.agent` is free text by
+its own migration comment, so this needed no migration. The per-request ceiling
+is `$0.05`, a tenth of the script agent's, because this is a read: one brief in,
+a verdict out, no research and no tools.
+
+### What is proved, and what is not
+
+`brand-snapshot.test.ts` builds a real snapshot through `buildReportSnapshot`
+with the seam wired in, and asserts that `brand-check-not-run` — reported for
+every brief ever produced — is gone. It also asserts the reverse, which is the
+more important half: without the seam the code is still reported. If that ever
+goes green for the wrong reason, the gate has acquired an optimistic default
+and every test above it is measuring nothing.
+
+**Not proved: whether the model reads the five sentences correctly.** Every
+test here fakes the provider, so what is tested is the wiring — and the wiring
+is where "a 503 became a pass" lives. The model's accuracy is a live question
+and belongs in an eval. `lib/compliance/*` is **not** in D134's gated set, so
+this merges without one; the eval is worth adding when the report route gives
+it somewhere real to run.
+
+## D166 — the report has a route, and the snapshot finally has a caller
+
+1 December 2026. The companion to D163 and D164, both of which recorded in
+their own words that nothing consumed what they built.
+
+### The gap this closes, named plainly
+
+D163 built the frozen snapshot and wrote "**No route consumes it yet**". D164
+built the view model and said the same. Two contracts with no caller is not
+half a feature — it is zero of one, and it is the distinction between a
+working contract and a working product.
+
+`lib/report/read-report-view.ts` is the caller. Five steps, in an order that is
+the whole design:
+
+1. Take the stored report and the profile, read as the signed-in user so RLS
+   decides the rows.
+2. Derive the approved facts **once** and hand the same list to the brand check
+   and to the snapshot. Two derivations of one list is how they drift, and a
+   brief could then pass one check and fail the other on the same sentence.
+3. Run the brand check (D165), which is asynchronous.
+4. Build the snapshot — validated, RD-10-guarded, deep-frozen.
+5. Map it to the view.
+
+**The model call happens at step 3, outside the snapshot.** The snapshot stays
+a single pure synchronous pass, so "the report" cannot differ between two
+renders of one report id. That is also why the seam is synchronous and why the
+page is `force-dynamic`: a cached page would cache a compliance verdict against
+a brief that may since have been edited, and a stale `passed` is the one thing
+D165 exists to prevent. If it needs to get cheaper the verdict moves into the
+scan job, **not** into a cache key here.
+
+### What the page shows, and the four things it refuses to
+
+Structure from the mandatory sample report; content from D164's rules. Rendered:
+the cover, the research counts with their definitions, the findings with their
+basis, the format cards with fit bars and beats, the guarantee verbatim from the
+constant, the briefs with every §7.1 component they carry, the cadence, the
+compliance notes.
+
+Absent, and not as an oversight: **no opportunity score, no winner table, no gap
+analysis, no priced ladder.** The renderer contains no rule about any of that —
+every branch is `component.state === 'rendered'`, and the rules are in the pure,
+tested view model that the printed copy reads through the same function. There
+is no code path in the renderer that can draw a section the view model omitted,
+or invent a number for one.
+
+### `materialOmissions`, which is a new rule rather than a new component
+
+Every omission stays recorded internally — that is what the typed reasons are
+for. But a client-facing page listing all of them would be a roadmap, and one
+listing none would be quietly thinner than the sample it was sold from.
+
+The line is whether the absence changes how the rest of the page should be
+read. `account-aggregates-absent`, `client-baseline-unavailable`,
+`not-measured` and `nothing-found` all do, and are disclosed in one short
+"What this report does not claim" block. `commercially-held` does not: it is a
+fact about our price list, not about this research. A function rather than a
+per-surface judgement, so the screen and the PDF cannot disagree about what the
+client was told.
+
+### The count is three, and the heading says three
+
+The sample's section is "Your first 10 shorts". We produce three. The heading
+says three, because padding a list to reach a number would make every other
+number in the report untrustworthy. Ten stays the product target.
+
+### The PDF is the print stylesheet, and that is not laziness
+
+`data-print-region` plus the existing `PrintButton`. `print-button.tsx` already
+carries the argument: a PDF library lays the document out a second time with a
+second engine, and the two drift the first time anybody changes one. The
+browser's typesetter agrees with the screen by construction and is already
+installed. **No new dependency**, which the directive asks for directly.
+
+### Two conflicts resolved rather than papered over
+
+**Typography.** The sample sets Archivo, DM Serif Display and JetBrains Mono.
+`CLAUDE.md`'s standing amendment says Geist stays, and the design lock outranks
+a reference on how things look. The palette needed no compromise: the sample's
+gold and ink *are* the design system's `--color-gold*` and `--color-ink*`, so
+the tokens are used rather than the hex values restated.
+
+**The week plan.** The sample draws a filled 30-day calendar. This draws a week
+of weekday names and **no dates**, because a month of dates we chose would be an
+opportunity score by another name. The studio's Calendar is the real scheduler
+and it schedules *posts*; a brief is not a post, so placing one there would
+create a row promising a post nothing can fulfil. The planner says it is a
+suggestion and points at the Calendar.
+
+### Duplication admitted rather than hidden
+
+`components/trends/first-videos.tsx` renders the same briefs on the Niche Scan
+screen from raw ideas. This is a second surface over related data, which is the
+exact shape D121 and D131 both fixed. They are kept apart because they read
+different things — stored findings versus the frozen snapshot, and only the
+snapshot has brief ids, the absent list and D161's fields. The right end state
+is the studio screen linking here rather than re-rendering; that is the next
+change, written down so it is not a silent assumption.
+
+### What is proved, and what is not
+
+Proved: `read-report-view.test.ts` asserts the join — `brand-check-not-run`
+leaves the gate when the check runs, comes back when there is no API key,
+comes back for an empty profile, one `agent_runs` row is logged per brief, the
+sample spends nothing, and `scannedAt` is returned byte-identical to the stored
+string. 1,988 tests across 104 files; the route is in the build as
+`ƒ /app/report/[reportId]`.
+
+**Not proved: nobody has looked at it.** No Playwright screenshot at 1440px or
+390px has been taken, because the route needs a signed-in user and a seeded
+report row and that spec is the next change. Gate-green is not the same as
+seen, and `CLAUDE.md`'s verify-every-screen rule is unsatisfied until it is.
+Stated here rather than left for a reviewer to assume.
+
+---
+
+## D167 — the guarantee is enforced on every report and promised on none, until the commercial release is authorised
+
+**1 December 2026.** The studio report rendered the approved guarantee sentence
+unconditionally. The gate behind it — master §9.1, `guarantee/gate.ts` — is
+correct and is untouched by this decision. What was missing is a **release
+control**: the offer ladder has had one since D164 (`offerLadderReleased` →
+`commercially-held`), and the guarantee had none.
+
+### What was actually exposed, measured rather than assumed
+
+Less than the directive feared, and worth writing down precisely so the next
+reader does not re-derive it:
+
+- The report route is **not publicly reachable**. `/app/*` sits behind the
+  middleware matcher, `getOwnedWorkspace()`'s owner-membership check, and RLS
+  on `niche_reports`.
+- The public `/niche-scan/sample` page renders **no guarantee at all**. Its
+  figures are invented and labelled; the promise is not among them.
+- `GUARANTEE_TEXT` was imported by exactly three non-test modules: the gate
+  that defines it, the view model, and the report renderer.
+
+So the exposure closed here is an **unguarded commercial promise shown to
+signed-in account holders**, not a public leak. Saying otherwise would overstate
+the fix.
+
+### The decision
+
+`guaranteeReleased` on `ReportViewInput`, defaulting to **false**, omitting the
+section with the existing `commercially-held` reason. One flag per held
+commercial surface, both using the same mechanism. The alternatives were worse:
+
+- **An environment switch** would be a second release-control architecture, and
+  the directive rules that out. A boolean at a call site is readable by whoever
+  opens that file; an env var is readable by whoever remembers it exists.
+- **A single "commercial" flag** covering both the ladder and the guarantee
+  would make the next release decision all-or-nothing. They are separate
+  approvals and they get separate switches.
+- **Removing the section** would lose the position in the sample's order, which
+  §8.1 says to retain.
+
+### Three properties the flag must never acquire
+
+1. **It does not touch the constant.** Softening the wording would be the wrong
+   fix and would leave a weaker sentence behind once released.
+2. **It does not hold the gate.** `snapshot.guarantee` is computed either way,
+   so `isPublishable` still fails closed on a report that would not qualify.
+   Holding what we say never relaxes what we check.
+3. **It does not disclose itself.** `commercially-held` is excluded from
+   `materialOmissions`, so a client reading their own report is told nothing
+   about our release schedule. An absence that explained itself would be a
+   roadmap.
+
+### Why a sweep rather than a review
+
+The hold is one boolean, and one boolean is easy to flip by accident — a new
+surface importing the constant because it looked like the right one to reach
+for would be a live commercial promise nobody decided to make.
+`guarantee/visibility.test.ts` therefore sweeps every file under
+`app/(marketing)` and `app/(auth)` for the clause and for an import of the
+constant, comments stripped, in the shape `banned-phrases.test.ts` established
+and for its stated reason: a review catches what a reviewer looks at.
+
+Its fourth test is the one worth keeping: it asserts the constant still carries
+the clause the sweep searches for, so the sweep cannot be satisfied by weakening
+what it searches for.
+
+### What this does not decide
+
+PR #60's public release stays held. This grants no authorisation to publish the
+promise anywhere — it builds the switch and leaves it off. Turning it on is the
+owner's decision and is one of the four things to stop for.
+
+---
+
+## D169 — the printed report had never been looked at, and lost the half a client films from
+
+**1 December 2026.** Two defects in the print path, both invisible from every
+test we had, both found by emulating print and looking at the page.
+
+### The filming notes printed collapsed
+
+`report-briefs.tsx` chose a native `<details>` over a JavaScript accordion and
+wrote the reason down:
+
+> A JavaScript accordion prints collapsed, which would put a brief on paper
+> with its shot list missing.
+
+The reasoning was right and the second half was never written. **A native
+`<details>` prints collapsed too.** So the printed brief lost the shot list,
+the creative direction, the restrictions and the evidence links — everything
+inside the disclosure, which is everything a person films from. What printed
+was the hook, the beats and a summary line reading "Filming notes, shot list
+and evidence" with nothing under it.
+
+The fix is two rules rather than one, because engines disagree about how a
+closed `<details>` hides its content — the same pair `.footer-group` already
+needs for the opposite reason. The summary stays as the section's heading and
+stops being a control: a disclosure triangle on paper is an instruction the
+reader cannot follow.
+
+### The PDF opened on screen markup
+
+`globals.css` has carried a complete `.report-cover` print treatment since
+D122 — ink bleed to the paper's edge, the serif display face, a meta grid, the
+AI note, `print-color-adjust: exact` so the one deliberate background survives
+— and **the $79 report used none of it.** D122 built that cover for
+`niche-report-panel.tsx`, and when the report got its own route nobody checked
+what it printed.
+
+`PrintCover` reuses those classes rather than adding a second set. The cover's
+look is decided and reviewed; a parallel implementation would be two covers
+drifting apart, which is the shape D121 and D131 both corrected elsewhere.
+
+A third thing came out of actually looking at it: the on-screen cover's
+metadata repeated immediately under the printed cover that had just stated it.
+`data-print-hide` on that one list. The heading and the lead stay, because page
+two needs an opening.
+
+### `AI_NOTE` moved rather than being copied
+
+It was private to `niche-report-panel.tsx`, which was right while that panel
+was the only thing anybody printed. Non-negotiable 4 requires AI work to be
+labelled, and a second copy of a disclosure is a second copy that can be edited
+alone — so it is one exported constant now, and both covers render the same
+sentence.
+
+### Why a stylesheet now has a test
+
+Because a regex over `globals.css` is the cheap guard that runs on every
+commit, and it names which rule went missing. It cannot prove a rule *wins* —
+only the browser can — so the pairing is deliberate: `print-styles.test.ts`
+makes a silent deletion loud, and `report-print.spec.ts` opens print media,
+asserts the cover appears only in print, and **produces an actual PDF**.
+
+`MINIMUM_PDF_BYTES` exists for one specific failure: `body * { visibility:
+hidden }` plus a missing `data-print-region` yields a perfectly valid,
+perfectly empty PDF. A size floor tells "it rendered" from "it hid everything".
+
+### No library, and that is still the decision
+
+`page.pdf()` drives the same stylesheet the button does, so the artefact is the
+document a client receives rather than an approximation. A PDF library would
+lay the document out a second time with a second engine and the two would drift
+the first time anybody changed one. **No new dependency.**
+
+### Evidence
+
+`docs/screens-built/report.pdf` — 215 kB, generated from a seeded preview
+report through the route — and `report-print--cover.png`. Both regenerate on
+every chromium e2e run.
+
+## D170 — the shared preview database is one mutable ledger, so an unmerged pull request's migration blocks every other pull request
+
+**1 December 2026.** Decided while validating PR #79 on preview after Vlad
+enabled the IPv4 add-on.
+
+### What happened
+
+The IPv4 add-on worked. `db.qypakxvxnjmsvxmxiynf.supabase.co` now resolves to
+an **A record and no AAAA**, `supabase link` finished, and
+`supabase migration list --remote` printed a full table for the first time.
+`preview-schema` still failed, on something else entirely:
+
+```
+Remote migration versions not found in local migrations directory.
+supabase migration repair --status reverted 20261125183653 --remote
+```
+
+Preview's `supabase_migrations.schema_migrations` ledger holds
+**`20261125183653`**, which exists in exactly one place in this repository:
+`origin/feat/video-v5-slice-1` — **PR #44**, the VIDEO PIPELINE slice, still
+open and currently `CONFLICTING` against `main`.
+
+Confirmed directly against preview with the service-role key, status codes
+only:
+
+| Table | Preview | Means |
+|---|---|---|
+| `video_assets`, `transcripts`, `renders` | **200** | PR #44's migration **was applied** to preview |
+| `brand_validations`, `brand_reviews` | **404** | PR #79's migration has **never** been applied |
+
+### Why this is structural rather than a mishap
+
+`preview-schema` runs `supabase db push --remote --yes` on **every** pull
+request, against **one** preview database. `db push` refuses to run when the
+remote ledger holds a version the local tree lacks — correctly, because that
+is real drift. So the first pull request whose migration reaches preview
+**blocks every other open pull request's `db push`** until it merges into
+`main`. PR #44 has been open since 25 November. Every migration-carrying pull
+request opened since then has been standing behind it, and the symptom arrived
+as an unrelated-looking red check on #79.
+
+This is D111's lesson again, one level up: `.next`, `node_modules` and the
+preview database all survive a `git checkout`, and the preview database also
+survives a *branch* — it is shared mutable state that no pull request owns.
+
+### The decision
+
+1. **Repair the ledger, do not widen the gate.** The remedy is
+   `supabase migration repair --status reverted 20261125183653 --remote`
+   against **preview only**. That removes the ledger row and leaves the three
+   video tables in place, which is safe here *because PR #44's migration is
+   idempotent* — `if not exists` on all three tables and all five indexes,
+   `create or replace function`, and `drop policy if exists` before each
+   `create policy`. When #44 is rebased and its own `preview-schema` runs, the
+   push re-applies it without error and the ledger row returns.
+2. **`--status reverted` is not `db reset`, and neither is a licence to drop
+   anything.** No table, column or row is deleted by the repair. Nothing in
+   production is touched; the repair names the preview ref explicitly.
+3. **The gate is not relaxed.** It would have been easy to make this green by
+   dropping the drift check or passing a flag that tolerates remote-only
+   versions. That would delete the only mechanism that tells us preview and the
+   tree disagree, which is the one thing `preview-schema` exists to say.
+4. **Claude does not run the repair.** The preview access token and database
+   password exist only as GitHub Actions secrets; the locally authenticated
+   Supabase CLI is signed into a different account with no Mirrorline project.
+   Vlad runs it, or dispatches it. Adding an automatic repair step to the
+   migration workflow is explicitly **rejected**: a step that silently deletes
+   ledger rows whenever they are inconvenient is the same hole as item 3 with a
+   friendlier face.
+5. **A database per pull request is the real fix, and it is deferred.**
+   Supabase branching would give each pull request its own schema and remove
+   the shared ledger entirely. That is a change to how every pull request is
+   validated and it is not being made inside a validation run. Recorded here so
+   the next person hitting this finds the reason rather than the symptom.
+
+### Correction to what was written earlier today
+
+The first write-up of this failure said *"production has IPv4 reachability and
+`mirrorline-preview` does not."* **That was wrong about production.**
+`db.uvwedufzjldfahlqtisk.supabase.co` resolves to an **AAAA record only** — no
+A record — and yet *Production schema check* genuinely connects and prints a
+full migration table naming `mirrorline-production`. So production reaches its
+database from an IPv4-only runner by some route other than a dedicated IPv4
+address, the Supavisor pooler being the obvious candidate.
+
+Two consequences worth stating rather than burying:
+
+- The diagnosis that mattered was still right — preview's direct endpoint was
+  IPv6-only and the add-on fixed it, which the DNS change and the first
+  successful `migration list` both prove.
+- But **the add-on may not have been strictly necessary**, if whatever route
+  production uses could have been made to work for preview. Preview and
+  production now reach their databases by *different* routes, which is less
+  alike than before, not more.
+
+**Vlad's ruling, 1 December: keep the add-on on preview for now**, and record
+that **production's actual connection mechanism is NOT conclusively
+established.** The pooler is the obvious candidate and nothing here proves it.
+What is established is narrow, and worth keeping separate from the guess:
+
+| Established | Not established |
+|---|---|
+| `db.uvwedufzjldfahlqtisk.supabase.co` has an AAAA record and **no A record** | *how* production connects from an IPv4-only runner |
+| *Production schema check* connects for real — full table, names `mirrorline-production` | whether that route would have worked for preview |
+| It is not passing vacuously — `PRODUCTION_MIGRATIONS_ENABLED` is `true`, and `migration-drift.mjs` exits 1 on empty stdin (verified) | whether the $4/month is permanently needed |
+
+**Production connectivity and credentials are not to be modified** to find out.
+Establishing the mechanism is a read-only investigation for later, not a
+licence to experiment against production.
+
+### Evidence
+
+Run **46675772699**, job **143061841850**, head
+`cd4cbe1797550937ef5fa4cb983dbc6ca69b86c1`. Full write-up in
+`docs/evidence/preview/PR79_PREVIEW_SCHEMA.md`.
+
+**Superseded in part by D171:** the repair D170 proposed is **not** being run.
+Vlad's ruling, 1 December, is that a version must not be marked reverted while
+its objects remain applied without a reviewed reconciliation procedure. The
+resolution is to integrate PR #44 instead. D170's diagnosis stands; its remedy
+does not.
+
+## D171 — a worktree is not a database, and the fix is to merge PR #44 rather than edit preview's ledger
+
+**1 December 2026.** Vlad's ruling after D170's diagnosis, plus the governance
+assessment he asked for.
+
+### The structural problem, stated once
+
+**Separate Git worktrees do not provide separate database schemas.** Seven
+worktrees share one preview project. `preview-schema` runs
+`supabase db push --remote --yes` on every pull request, into that one
+database, and the applied migration **outlives the job, the branch and the
+pull request**. `db push` then refuses for everybody else, because the remote
+ledger holds a version their tree lacks.
+
+So **any migration-bearing pull request silently takes a lock on every other
+migration-bearing pull request** from the moment its CI first runs until it
+merges. PR #44 took that lock on 25 November. PR #79 hit it on 1 December and
+the symptom arrived as a red check on #79 — the wrong pull request entirely.
+
+D111 said a branch switch isolates only what git tracks. This is the same
+sentence one level up: the preview database survives a branch, not just a
+checkout.
+
+### Why the ledger is not being edited
+
+D170 proposed `supabase migration repair --status reverted 20261125183653`.
+**Vlad has ruled that out for now**, and the reasoning is better than the
+original proposal: marking a version reverted while `video_assets`,
+`transcripts`, `renders`, their indexes, policies and
+`approve_render(...)` **remain applied** leaves the ledger disagreeing with the
+database in the opposite direction. That is not a repair, it is a second drift
+with a tidier log. Reconciliation of objects and ledger needs an explicit
+reviewed procedure, and none exists.
+
+Therefore: **no ledger edit, no dropped objects, no preview reset, no relaxed
+drift validation, and no automated migration-history repair.** The VIDEO
+tables, functions, indexes, policies and data are preserved exactly as they
+are.
+
+### The resolution, and why it needs no repair at all
+
+Integrate **PR #44**. The arithmetic is exact, and it is the whole reason this
+works:
+
+| | |
+|---|---|
+| Migrations on `main` | newest is `20261124213000_client_brand_name.sql` |
+| Preview's ledger | everything on `main`, **plus** `20261125183653` |
+| Migration-bearing PRs in the entire repository | **exactly two** — #44 (`20261125183653`) and #79 (`20261201150000`) |
+
+When #44 merges, `main` gains `20261125183653` and **`main`'s tree then equals
+preview's ledger exactly.** #79, updated from `main`, holds everything preview
+holds plus one new migration to push — which is precisely the state
+`db push` requires. **#79 unblocks with no repair, no flag and no exception.**
+No third migration exists anywhere to re-block it.
+
+### What integrating #44 actually costs
+
+Computed with `git merge-tree` against `origin/main`, touching no worktree:
+
+- **Three conflicting files, one of them code.** `docs/DECISIONS.md` and
+  `docs/PROGRESS.md` are append-at-the-end conflicts. The real one is
+  `services/worker/src/index.ts`.
+- **That conflict is orthogonal, not contradictory.** `main` added D135's
+  graceful draining (`./draining`, the `inFlight` record, signal handling);
+  #44 replaced the literal `CLAIMED_KINDS` with a `WORKER_KINDS`-driven
+  `claimedKinds()`, added `render-cuts` and `runRenderJob`. Both sides edited
+  the import block and the region around `runOnce`. The resolution is the union
+  of the two, not a choice between them.
+- **No decision-number collision.** #44 uses **D150 and D151**, inside VIDEO's
+  allocated D150–D159, and no `D15x` exists on `main`.
+- **The migration file itself does not conflict** and is #44's only new one.
+- 11 commits ahead, **93 behind**; all checks green but stale since 25 November.
+
+This is a conflict resolution and a re-run of the gates. It is **not**
+substantial additional development, so the smaller alternatives — a separately
+reviewed foundational migration PR, or isolated preview validation — are not
+needed and are not proposed. **#44 is not to be merged merely to unblock
+SCAN**: it merges on its own acceptance, through its own gates, under the
+existing migration governance, with Vlad's `migrate-production` label as the
+only merge route. SCAN does not modify VIDEO-owned implementation.
+
+### Governance — the three options assessed, and the smallest reliable one
+
+| Option | Does it fix it? | Cost |
+|---|---|---|
+| **Serialized shared-preview migration queue** (CI concurrency group) | **No.** The problem is not interleaving — it is that an *unmerged* migration persists after the job ends. Serialising two PRs still leaves the first blocking the second | low |
+| **Dependency-aware migration integration** (merge queue, ordering) | **Partly.** Shortens the window by merging migration PRs promptly and in order, but the window still exists | medium |
+| **Isolated temporary database per migration PR** (Supabase branching) | **Yes, properly.** Removes the shared ledger entirely | **new infrastructure and recurring cost — excluded by Vlad** |
+
+**Recommended, and the smallest thing that reliably prevents a repeat:**
+
+1. **Make the failure name its owner.** When `db push` reports a remote-only
+   version, the log should say which branch and pull request owns it. Finding
+   that `20261125183653` belonged to PR #44 took a sweep of every remote branch
+   by hand; it is a `git ls-tree` across `git branch -r` and turns a
+   forty-minute investigation into one line. Purely additive, weakens nothing,
+   changes no connection or credential.
+2. **One migration-bearing pull request open at a time**, recorded in
+   `CLAUDE.md` beside the decision-range rule, which already exists precisely
+   because parallel sessions cannot see each other's branches. The repository
+   has had exactly two migration PRs ever, so this costs nothing in practice
+   and removes the lock by construction.
+
+Both use mechanisms already in the repository. **Neither is implemented here**
+— §4 asked for a recommendation, and the CI architecture is not being
+redesigned autonomously. Isolated per-PR databases remain the right long-term
+answer whenever the migration rate makes rule 2 uncomfortable.
+
+### Evidence
+
+`git merge-tree --write-tree --name-only origin/main origin/feat/video-v5-slice-1`
+→ three conflicts. Migration inventory across all seven open pull requests →
+only #44 and #79 carry one. Preview probed by status code only:
+`video_assets`/`transcripts`/`renders` **200**,
+`brand_validations`/`brand_reviews` **404**.
