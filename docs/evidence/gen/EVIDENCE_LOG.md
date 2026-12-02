@@ -288,6 +288,77 @@ authoritative answer remains VIDEO's bucket and its **RLS review**; legacy
 flat assets are deliberately unreachable; **VT-05 is enforced at one boundary
 only**; `GENERATION_ENABLED` must stay off in production.
 
+## E-GEN-008 · Writer-side workspace authorisation closed (D145)
+
+| | |
+|---|---|
+| Date | 1 December 2026 |
+| Environment | local — real temp filesystem, scripted provider, no database |
+| Category | **fixture + local** |
+| Status | **PASS**, with the limits below |
+
+**What was built.** `lib/generation/workspace-authority.ts` — a
+`WorkspaceAuthority` carrying a module-private `Symbol`, mintable only by
+`authoriseWorkspace` with an injected membership check that fails closed on a
+malformed id, a refusal, a throw, a rejection, and any answer that is not
+exactly `true`. `lib/generation/owned-authority.ts` wires the one real check
+there is: `getOwnedWorkspace()`, which asks as the signed-in user through RLS,
+filtered on `user_id` and `role = 'owner'`.
+
+`GenerationRequest.workspaceId: string` is **gone**, replaced by
+`workspace: WorkspaceAuthority`. Three boundaries read it through
+`workspaceIdOf`, which throws on anything unminted:
+
+1. `generationWorkspaceDirectory` — so bytes land in an authorised directory or
+   nowhere. This is the boundary E-GEN-006 left open.
+2. `checkGenerationSpend` — so the month charged is the month the caller may
+   spend from. A forged workspace would otherwise have been told there was room
+   in somebody else's budget.
+3. `runGeneration`, at step **zero** — before screening, before the cap, before
+   an adapter is chosen. An unauthorised request reaches neither the provider
+   nor `agent_runs`.
+
+**What it proves.** `workspace-authority.test.ts`: **35 tests**, covering the
+six cases named in the directive — authorised creation, unauthorised
+cross-workspace creation, forged identity, missing authorisation, removed
+membership, fail-closed — plus two assertions over the source tree: exactly two
+non-test files import the minting function (`owned-authority.ts`,
+`authority-fixtures.ts`), and **no non-test file imports the fixtures**.
+
+The three writer cases run against a **real `mkdtemp` directory and a real
+`mkdir`**, through the adapter's *default* `saveBytes` rather than the injected
+seam. That distinction is the evidence: every other adapter test injects the
+sink, so the function that actually decides whose directory a client's bytes
+land in was the one path nothing covered. With a forged authority the provider
+call completes, the bytes come back, and `readdir` on the output directory
+returns `[]`.
+
+**Gates, local, on this branch:** `lint` clean · `typecheck` 4 packages ·
+`pnpm test` **2,174 tests across 111 files** (from 2,139 across 110) · `build`
+· `licence-check` 443 packages, GSAP scope clean. `lib/generation` plus the
+asset route: **288 tests** (from 253).
+
+**Limits that survive this entry, stated plainly.**
+
+1. **A proof, not a live subscription.** The membership check happens once. A
+   membership revoked between the mint and the write is **not** detected;
+   `verifiedAt` makes the window visible and it is bounded by one request.
+   There is a test asserting this limit exists rather than prose hoping
+   somebody reads it.
+2. **`authoriseWorkspace` will mint for any well-formed id if handed a
+   predicate that always says yes** — which is exactly what the fixture does.
+   The enforceable claim is therefore **not** "nobody can mint": it is that no
+   client-supplied value can become an authority, that a cast object throws at
+   the boundary, and that the minters are counted by a test. A reviewer should
+   read it as that and no more.
+3. **Still filesystem layout, not a row.** No per-asset provenance record
+   exists; `agent_runs` stores the run, not the file. Anything with filesystem
+   access bypasses the scheme. **VIDEO's storage bucket and its RLS review
+   remain the authoritative answer** and remain a VIDEO-owned dependency.
+4. **No database acceptance.** Nothing here was exercised against Postgres: no
+   RLS, no transaction isolation, no concurrency.
+5. `GENERATION_ENABLED` must stay off in production.
+
 ## Standing limitations
 
 1. **Nothing in this log is live-tested.** Every PASS is a fixture or local

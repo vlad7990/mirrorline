@@ -27,14 +27,25 @@
  *    believed.
  * 3. **The name.** Then, and only then, a stat.
  *
- * **The known limit, written down rather than implied.** A signed-in member of
- * one workspace can fetch another workspace's generated scene if they know the
- * name, because slice 1 has no bucket and therefore no row-level security over
- * these bytes — the name is derived from the prompt and the beat, and nothing
- * about it is workspace-scoped. That is one of the reasons the flag is off by
- * default and this screen lives under `/app/dev/*`. The real answer is the
- * VIDEO session's storage bucket and its RLS review; when that lands, this route
- * either gains a workspace check or is deleted in favour of a signed URL.
+ * ============================================================================
+ * A fourth gate, and the paragraph it replaced
+ * ============================================================================
+ *
+ * This header used to carry a limitation: *"a signed-in member of one workspace
+ * can fetch another workspace's generated scene if they know the name"*. That is
+ * no longer true, and the correction is the fourth gate below —
+ * `ownedWorkspaceAuthority()` resolves the asker's workspace from the session
+ * and the path is rebuilt under **that** workspace's directory. Nothing in the
+ * request names a workspace, so there is no identifier to forge.
+ *
+ * **What is still true, and must not be read as more than it is.** Ownership
+ * here is filesystem layout rather than a row: there is no per-asset provenance
+ * record anywhere, `agent_runs` stores the run and not the file, and anything
+ * with filesystem access bypasses the scheme entirely. The authoritative answer
+ * remains the VIDEO session's storage bucket and its RLS review; when that
+ * lands, the stored content class replaces this route's most-restrictive
+ * assumption and the directory scheme should be **deleted** rather than kept
+ * alongside it.
  */
 
 import { createReadStream } from 'node:fs'
@@ -50,8 +61,8 @@ import {
 } from '@/lib/generation/asset-file'
 import { checkDestination } from '@/lib/generation/content-class'
 import { isGenerationEnabled } from '@/lib/generation/flag'
+import { ownedWorkspaceAuthority } from '@/lib/generation/owned-authority'
 import { createSupabaseServerClient } from '@/lib/supabase/server-client'
-import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 
 /** `node:fs`, so not the edge. An edge runtime fails at request time. */
 export const runtime = 'nodejs'
@@ -99,7 +110,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   // Fail closed: a user with no resolvable workspace gets the same 404 as a
   // missing file, because "we cannot establish ownership" and "there is no
   // such asset" must be indistinguishable from outside.
-  const workspace = await getOwnedWorkspace()
+  const workspace = await ownedWorkspaceAuthority()
   if (workspace === null) return notFound()
 
   // The delivery policy, with the honest default.
@@ -113,7 +124,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   // assumption and this call site does not move.
   if (!checkDestination('preview_only', 'studio-preview').allowed) return notFound()
 
-  const assetPath = generatedAssetPath(file, workspace.id)
+  const assetPath = generatedAssetPath(file, workspace)
 
   let size: number
   try {

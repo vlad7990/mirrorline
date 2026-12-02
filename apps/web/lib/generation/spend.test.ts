@@ -14,6 +14,7 @@
 
 import { describe, expect, test } from 'vitest'
 
+import { fixtureAuthority } from './authority-fixtures'
 import {
   DEFAULT_GENERATION_CAP_USD,
   MAX_GENERATION_REQUEST_USD,
@@ -26,9 +27,12 @@ import { MAX_CLIP_SECONDS, type BrandKit, type GenerationRequest, type Resolutio
 
 const BRAND: BrandKit = { brandName: null, look: null, captionStyle: null, avoid: [] }
 
+/** Module scope: an authority is minted by an async check, and `clip` is sync. */
+const WORKSPACE = await fixtureAuthority()
+
 function clip(resolution: Resolution, seconds?: number): GenerationRequest {
   return {
-    workspaceId: 'ws-1',
+    workspace: WORKSPACE,
     beat: { ideaTitle: 'Three leash mistakes', label: 'Setup' },
     prompt: 'A worn tennis ball on wet grass',
     brand: BRAND,

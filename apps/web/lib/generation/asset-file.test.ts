@@ -23,6 +23,12 @@ import {
   isWorkspaceSegment,
   servableAssetName,
 } from './asset-file'
+import {
+  FIXTURE_WORKSPACE_ID,
+  fixtureAuthority,
+  OTHER_FIXTURE_WORKSPACE_ID,
+} from './authority-fixtures'
+import type { WorkspaceAuthority } from './workspace-authority'
 
 /** The shape the two builders really produce, as a constant to vary from. */
 const GOOD_CLIP = 'prompt_6b9f0a2c1d8e4f03-hook.mp4'
@@ -88,13 +94,23 @@ describe('reading a name out of a location', () => {
 })
 
 /** Workspace ids of the shape Postgres produces. Synthetic. */
-const WORKSPACE = '00000000-0000-4000-8000-000000000001'
-const OTHER_WORKSPACE = '00000000-0000-4000-8000-000000000002'
+const WORKSPACE_ID = FIXTURE_WORKSPACE_ID
+const OTHER_WORKSPACE_ID = OTHER_FIXTURE_WORKSPACE_ID
+
+/**
+ * Top-level `await`, because an authority cannot be built synchronously.
+ *
+ * That is a property rather than an inconvenience: the only way to get one is
+ * to run a check, and a check can go to a database. Vitest runs these files as
+ * ESM, so the await resolves before any `test` body does.
+ */
+const WORKSPACE = await fixtureAuthority(WORKSPACE_ID)
+const OTHER_WORKSPACE = await fixtureAuthority(OTHER_WORKSPACE_ID)
 
 describe('rebuilding the path, which is the only way one gets made', () => {
   test('joins a validated name onto the workspace’s own directory', () => {
     expect(generatedAssetPath(GOOD_CLIP, WORKSPACE, ELSEWHERE)).toBe(
-      `/var/tmp/generated/${WORKSPACE}/${GOOD_CLIP}`,
+      `/var/tmp/generated/${WORKSPACE_ID}/${GOOD_CLIP}`,
     )
   })
 
@@ -118,8 +134,8 @@ describe('rebuilding the path, which is the only way one gets made', () => {
 
 describe('the workspace segment, which is what makes a path someone’s', () => {
   test('accepts a UUID, in either case', () => {
-    expect(isWorkspaceSegment(WORKSPACE)).toBe(true)
-    expect(isWorkspaceSegment(WORKSPACE.toUpperCase())).toBe(true)
+    expect(isWorkspaceSegment(WORKSPACE_ID)).toBe(true)
+    expect(isWorkspaceSegment(WORKSPACE_ID.toUpperCase())).toBe(true)
   })
 
   test.each([
@@ -130,29 +146,41 @@ describe('the workspace segment, which is what makes a path someone’s', () => 
     ['a backslash', 'a\\b'],
     ['an absolute path', '/etc'],
     ['a plausible non-UUID', 'workspace-1'],
-    ['a UUID with a traversal glued on', `${WORKSPACE}/..`],
-    ['a UUID with trailing text', `${WORKSPACE}x`],
+    ['a UUID with a traversal glued on', `${WORKSPACE_ID}/..`],
+    ['a UUID with trailing text', `${WORKSPACE_ID}x`],
     ['a dot-prefixed name', '.hidden'],
   ])('refuses %s', (_label, value) => {
     expect(isWorkspaceSegment(value)).toBe(false)
   })
 
-  test('the directory builder throws on anything the segment check refuses', () => {
-    expect(() => generationWorkspaceDirectory('../..', ELSEWHERE)).toThrow('not a workspace id')
-    expect(() => generationWorkspaceDirectory('', ELSEWHERE)).toThrow('not a workspace id')
+  test('the directory builder throws on a workspace nobody authorised', () => {
+    // The ids that used to be tested here — `'../..'`, `''`, `'not-a-uuid'` —
+    // can no longer reach this function, because the parameter is no longer a
+    // string. They are refused one layer earlier, by `authoriseWorkspace`,
+    // and `workspace-authority.test.ts` asserts each of them there. What is
+    // left to assert here is the case that *can* still arrive: an object cast
+    // into the type by a caller who skipped the check.
+    const forged = { workspaceId: OTHER_WORKSPACE_ID, verifiedAt: '2026-12-01T19:00:00.000Z' }
+
+    expect(() =>
+      generationWorkspaceDirectory(forged as unknown as WorkspaceAuthority, ELSEWHERE),
+    ).toThrow('not an authorised workspace')
   })
 
-  test('a refused workspace id cannot produce a path at all', () => {
+  test('a forged workspace cannot produce an asset path at all', () => {
     // Fail closed: the throw happens before any join, so there is no partial
-    // path for a caller to use by mistake.
-    expect(() => generatedAssetPath(GOOD_CLIP, 'not-a-uuid', ELSEWHERE)).toThrow(
-      'not a workspace id',
+    // path for a caller to use by mistake — and, more to the point, no write
+    // into a directory belonging to the workspace named in the forgery.
+    const forged = { workspaceId: OTHER_WORKSPACE_ID } as unknown as WorkspaceAuthority
+
+    expect(() => generatedAssetPath(GOOD_CLIP, forged, ELSEWHERE)).toThrow(
+      'not an authorised workspace',
     )
   })
 
   test('the built directory stays inside the configured output directory', () => {
     expect(generationWorkspaceDirectory(WORKSPACE, ELSEWHERE)).toBe(
-      `/var/tmp/generated/${WORKSPACE}`,
+      `/var/tmp/generated/${WORKSPACE_ID}`,
     )
   })
 
@@ -163,6 +191,7 @@ describe('the workspace segment, which is what makes a path someone’s', () => 
     const resolved = generatedAssetPath(GOOD_CLIP, WORKSPACE, ELSEWHERE)
 
     expect(resolved).not.toBe(`/var/tmp/generated/${GOOD_CLIP}`)
+    expect(resolved).toBe(`/var/tmp/generated/${WORKSPACE_ID}/${GOOD_CLIP}`)
   })
 })
 

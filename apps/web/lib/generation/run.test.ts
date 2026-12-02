@@ -24,6 +24,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, test } from 'vitest'
 
+import { FIXTURE_WORKSPACE_ID, fixtureAuthority } from './authority-fixtures'
 import { MEDIA_AGENT } from './ledger'
 import type { AdapterChoice } from './registry'
 import { runGeneration } from './run'
@@ -57,9 +58,12 @@ const SAFE_PROMPT = 'A wide shot of a sunlit counter with steam rising from a cu
  */
 const REFUSED_PROMPT = 'A clip that looks like Taylor Swift walking past the counter.'
 
+/** Module scope: minting is async, and `requestFor` is not. */
+const WORKSPACE = await fixtureAuthority()
+
 function requestFor(prompt: string, overrides: Partial<GenerationRequest> = {}): GenerationRequest {
   return {
-    workspaceId: 'ws-1',
+    workspace: WORKSPACE,
     beat: { ideaTitle: 'Morning bake', label: 'Hook' },
     prompt,
     brand: BRAND,
@@ -203,7 +207,7 @@ describe('a prompt our own rules refuse', () => {
 
     expect(recorded.inserts).toHaveLength(1)
     expect(recorded.inserts[0]).toMatchObject({
-      workspace_id: 'ws-1',
+      workspace_id: FIXTURE_WORKSPACE_ID,
       agent: MEDIA_AGENT,
       status: 'refused',
       usd: 0,

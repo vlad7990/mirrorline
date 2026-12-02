@@ -15,8 +15,19 @@
 
 import { describe, expect, test } from 'vitest'
 
+import { fixtureAuthority } from './authority-fixtures'
 import { MAX_PROMPT_CHARS, scenePrompt, screenPrompt, type SafetyVerdict } from './safety'
 import type { BrandKit, GenerationRequest } from './types'
+
+/**
+ * Module scope, because `describe`'s callback is synchronous.
+ *
+ * An authority is minted by an async check and cannot be built inline inside a
+ * `describe` body. Hoisting it is the whole accommodation — and a small one
+ * against the property it buys: there is no synchronous constructor to reach
+ * for, in a test or anywhere else.
+ */
+const WORKSPACE = await fixtureAuthority()
 
 const BRAND: BrandKit = {
   brandName: 'Pawsitive Steps',
@@ -174,7 +185,7 @@ describe('a refusal is logged without the prompt in it', () => {
 
 describe('scenePrompt frames the request as an allow-list', () => {
   const request: GenerationRequest = {
-    workspaceId: 'ws-1',
+    workspace: WORKSPACE,
     beat: { ideaTitle: 'Three leash mistakes', label: 'Setup' },
     prompt: GOOD,
     brand: BRAND,

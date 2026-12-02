@@ -25,6 +25,7 @@ import { revalidatePath } from 'next/cache'
 import { createAgentServiceClient } from '@/lib/agents/service-client'
 import { generatedAssetUrl } from '@/lib/generation/asset-file'
 import { isGenerationEnabled } from '@/lib/generation/flag'
+import { ownedWorkspaceAuthority } from '@/lib/generation/owned-authority'
 import { runGeneration } from '@/lib/generation/run'
 import { MAX_GENERATION_REQUEST_USD } from '@/lib/generation/spend'
 import {
@@ -33,7 +34,6 @@ import {
   type GenerationRequest,
   MAX_CLIP_SECONDS,
 } from '@/lib/generation/types'
-import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 import { readClientProfile } from '@/lib/workspace/read-client-profile'
 
 import {
@@ -96,7 +96,12 @@ export async function generateSceneAction(
     return failed('Generation is switched off for this deployment.')
   }
 
-  const workspace = await getOwnedWorkspace()
+  // The authority, not the workspace row. `ownedWorkspaceAuthority` resolves
+  // the session's own workspace through RLS and hands back the proof the
+  // writer will demand — so the id that ends up naming a directory and
+  // charging a budget is one the database agreed this person owns, and the
+  // request cannot be built with any other.
+  const workspace = await ownedWorkspaceAuthority()
   if (!workspace) {
     // An ordinary answer rather than a failure of ours: somebody with a session
     // and no workspace. The same sentence the other studio actions use.
@@ -133,7 +138,7 @@ export async function generateSceneAction(
   }
 
   const request: GenerationRequest = {
-    workspaceId: workspace.id,
+    workspace,
     beat: { ideaTitle: 'Dev screen', label: beat },
     prompt,
     brand,

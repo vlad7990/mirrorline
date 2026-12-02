@@ -41,6 +41,17 @@ import os from 'node:os'
 import path from 'node:path'
 
 import type { EnvLike } from './types'
+import { type WorkspaceAuthority, workspaceIdOf } from './workspace-authority'
+
+/**
+ * Re-exported, because the shape check moved but its callers did not.
+ *
+ * The regex now lives in `workspace-authority.ts`, which is where the question
+ * "is this a workspace id" is *answered* — it had to, because authorising an id
+ * and naming a directory with it are the same check and two copies would
+ * eventually disagree. This export keeps `asset-file`'s surface whole.
+ */
+export { isWorkspaceSegment } from './workspace-authority'
 
 /** The variable, named once, so a deploy and a test spell it the same way. */
 export const GENERATION_OUTPUT_DIR_VAR = 'GENERATION_OUTPUT_DIR'
@@ -109,15 +120,15 @@ export function servableAssetName(location: string): string | null {
  */
 export function generatedAssetPath(
   name: string,
-  workspaceId: string,
+  workspace: WorkspaceAuthority,
   env: EnvLike = process.env,
 ): string {
   if (!isServableAssetName(name)) throw new Error('not a generated asset name')
 
   // Joined from a name that cannot contain a separator, under a directory
-  // whose own segment is a validated UUID, so this cannot leave the tree.
+  // whose own segment is an authorised UUID, so this cannot leave the tree.
   // The two validations are what make that sentence true.
-  return path.join(generationWorkspaceDirectory(workspaceId, env), name)
+  return path.join(generationWorkspaceDirectory(workspace, env), name)
 }
 
 /**
@@ -139,10 +150,19 @@ export function generatedAssetPath(
  *
  * The fix is a directory per workspace, and the property that matters is
  * **where the workspace id comes from**. It is never supplied by the caller.
- * The writer takes it from `GenerationRequest.workspaceId`, which the server
- * built; the reader takes it from the authenticated session's own workspace.
- * The HTTP request carries only a file name. So a forged workspace id is not
- * refused — it is *unrepresentable*, because there is no parameter to forge.
+ * Both sides now take a `WorkspaceAuthority` rather than a string: the reader
+ * mints one from the authenticated session (`ownedWorkspaceAuthority`), the
+ * writer carries the one on the request, and `workspaceIdOf` refuses anything
+ * that was not minted by an authorisation check. The HTTP request carries only
+ * a file name. So a forged workspace id is not refused — it is
+ * *unrepresentable*, because there is no parameter to forge, and an object cast
+ * into the type throws at this boundary rather than naming a directory.
+ *
+ * **The string signature was the remaining gap, and it is closed here.** The
+ * checkpoint recorded it: the writer's workspace was "trusted, not
+ * re-authorised", because `defaultSaveBytes` took whatever id the request
+ * carried. A parameter that cannot be a bare string is the only version of that
+ * fix a future caller cannot undo by accident.
  *
  * This is the "bind the namespace to trusted server-created provenance"
  * option rather than the "trust a workspace id in the file name" one. A
@@ -155,28 +175,15 @@ export function generatedAssetPath(
  * preview working is exactly the weakening this exists to stop.
  */
 export function generationWorkspaceDirectory(
-  workspaceId: string,
+  workspace: WorkspaceAuthority,
   env: EnvLike = process.env,
 ): string {
-  if (!isWorkspaceSegment(workspaceId)) throw new Error('not a workspace id')
-
-  return path.join(generationOutputDirectory(env), workspaceId)
+  // One call, doing both jobs: it rejects a value that was not authorised, and
+  // it rejects an id that is not a UUID. Re-testing the shape here as well
+  // would be a second opinion about a fact `workspaceIdOf` has already settled
+  // — and two checks that can disagree are worse than one that cannot.
+  return path.join(generationOutputDirectory(env), workspaceIdOf(workspace))
 }
-
-/**
- * A workspace id safe to use as one path segment.
- *
- * A UUID and nothing else. Not a general sanitiser: the ids this takes are
- * `workspaces.id`, which Postgres generates, so anything that is not a UUID
- * did not come from the database and has no business naming a directory.
- * Rejecting rather than escaping keeps `..`, separators, NUL bytes, absolute
- * paths and the empty string out by construction instead of by cleverness.
- */
-export function isWorkspaceSegment(value: string): boolean {
-  return WORKSPACE_SEGMENT.test(value)
-}
-
-const WORKSPACE_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Where the dev screen points a `<video>` or an `<img>`, or `null`. */
 export function generatedAssetUrl(location: string): string | null {

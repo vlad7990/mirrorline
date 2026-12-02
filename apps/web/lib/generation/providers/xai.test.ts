@@ -18,6 +18,7 @@
 
 import { describe, expect, test } from 'vitest'
 
+import { fixtureAuthority } from '../authority-fixtures'
 import type { BrandKit, GenerationRequest } from '../types'
 import {
   CLIP_POLL_TIMEOUT_MS,
@@ -43,8 +44,17 @@ const BRAND: BrandKit = {
   avoid: ['choke chains'],
 }
 
+/**
+ * One authority for the whole suite, awaited at module scope.
+ *
+ * `'ws-1'` used to do this job and cannot any more: an authority is minted
+ * from a UUID or not at all, which is the shape check that keeps a workspace
+ * id from naming a directory it should not.
+ */
+const WORKSPACE = await fixtureAuthority()
+
 const CLIP: GenerationRequest = {
-  workspaceId: 'ws-1',
+  workspace: WORKSPACE,
   beat: { ideaTitle: 'Three leash mistakes', label: 'Call to action' },
   prompt: 'A worn tennis ball on wet grass, shallow depth of field',
   brand: BRAND,

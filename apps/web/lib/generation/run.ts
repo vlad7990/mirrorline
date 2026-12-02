@@ -48,6 +48,7 @@ import { checkGenerationSpend, recordGenerationOutcome } from './ledger'
 import { type AdapterChoice, chooseAdapter } from './registry'
 import { type SafetyRule, screenPrompt } from './safety'
 import type { GenerationOutcome, GenerationRequest } from './types'
+import { workspaceIdOf } from './workspace-authority'
 
 /**
  * What happened, plus the things a screen needs that the outcome does not
@@ -107,6 +108,25 @@ export async function runGeneration(
   request: GenerationRequest,
   options: GenerationRunOptions = {},
 ): Promise<GenerationRun> {
+  // ------------------------------------------------------------------
+  // Step zero: the workspace, before any of the four steps
+  // ------------------------------------------------------------------
+  //
+  // `workspaceIdOf` throws on a request whose workspace was not authorised,
+  // and it is called **first** — before screening, before the cap, before the
+  // adapter is chosen. Three reasons, in the order they matter:
+  //
+  // 1. Nothing unauthorised reaches the provider, which is the only step that
+  //    costs money.
+  // 2. Nothing unauthorised writes an `agent_runs` row. A ledger line under a
+  //    workspace id we do not trust is worse than no line: it is a cost
+  //    attributed to somebody who did not incur it, in the table the cap reads.
+  // 3. It throws rather than returning a `failed` outcome, deliberately. The
+  //    four outcomes describe *generations*; "this request could not have been
+  //    built by a legitimate caller" is not one of them, and rendering it as a
+  //    failed clip would invite a retry of a request that must never run.
+  const workspaceId = workspaceIdOf(request.workspace)
+
   const env = options.env ?? process.env
   const now = options.now ?? new Date()
   const choice = options.choice ?? chooseAdapter(env)
@@ -127,7 +147,7 @@ export async function runGeneration(
       provenance: null,
     }
 
-    await recordGenerationOutcome(client, request.workspaceId, outcome, model)
+    await recordGenerationOutcome(client, workspaceId, outcome, model)
     return { ...common, outcome, safetyRule: verdict.rule }
   }
 
@@ -140,7 +160,7 @@ export async function runGeneration(
       message: decision.message,
     }
 
-    await recordGenerationOutcome(client, request.workspaceId, outcome, model)
+    await recordGenerationOutcome(client, workspaceId, outcome, model)
     return { ...common, outcome, safetyRule: null }
   }
 
@@ -148,7 +168,7 @@ export async function runGeneration(
   const outcome = await generateSafely(choice, request)
 
   // 4. The row, always.
-  await recordGenerationOutcome(client, request.workspaceId, outcome, model)
+  await recordGenerationOutcome(client, workspaceId, outcome, model)
   return { ...common, outcome, safetyRule: null }
 }
 

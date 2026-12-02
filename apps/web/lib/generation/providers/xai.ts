@@ -50,6 +50,7 @@ import {
   type GenerationRequest,
   type Provenance,
 } from '../types'
+import type { WorkspaceAuthority } from '../workspace-authority'
 
 export const XAI_ADAPTER_NAME = 'xai'
 
@@ -97,7 +98,7 @@ export interface XaiAdapterOptions {
   readonly saveBytes?: (
     bytes: Uint8Array,
     suggestedName: string,
-    workspaceId: string,
+    workspace: WorkspaceAuthority,
   ) => Promise<string>
   readonly sleep?: (ms: number) => Promise<void>
   /** Injectable so a test is not time-dependent. */
@@ -136,13 +137,21 @@ function defaultSleep(ms: number): Promise<void> {
 async function defaultSaveBytes(
   bytes: Uint8Array,
   suggestedName: string,
-  workspaceId: string,
+  workspace: WorkspaceAuthority,
 ): Promise<string> {
   // The workspace's own directory, not the shared one. The read route derives
   // the same directory from the session, so bytes written here are reachable
   // by that workspace and by nobody else — `generationWorkspaceDirectory`
   // explains why the namespace lives in the path rather than the file name.
-  const directory = generationWorkspaceDirectory(workspaceId)
+  //
+  // **An authority, not an id.** This is the write boundary the GEN checkpoint
+  // flagged: it used to take whatever string the request carried, which was
+  // sound for the one caller that existed and would have been silently wrong
+  // for the next. `generationWorkspaceDirectory` now calls `workspaceIdOf`,
+  // which throws on anything that did not come from an authorisation check —
+  // so a forged workspace does not write into somebody else's directory, it
+  // fails here, before `mkdir`.
+  const directory = generationWorkspaceDirectory(workspace)
   await mkdir(directory, { recursive: true })
 
   const file = path.join(directory, suggestedName)
@@ -393,7 +402,7 @@ export function createXaiAdapter(options: XaiAdapterOptions = {}): GenerationAda
 
     const bytes = new Uint8Array(await downloaded.arrayBuffer())
     const beatSlug = request.beat.label.toLowerCase().replace(/\s+/g, '-')
-    const location = await saveBytes(bytes, `${reference}-${beatSlug}.mp4`, request.workspaceId)
+    const location = await saveBytes(bytes, `${reference}-${beatSlug}.mp4`, request.workspace)
 
     // **The duration that came back, not the one we asked for.** Per-second
     // billing means a five-second request can return 4.8 seconds, and a ledger
@@ -579,7 +588,7 @@ export function createXaiAdapter(options: XaiAdapterOptions = {}): GenerationAda
     const reference = promptRef(request.prompt)
     const beatSlug = request.beat.label.toLowerCase().replace(/\s+/g, '-')
     const bytes = new Uint8Array(await downloaded.arrayBuffer())
-    const location = await saveBytes(bytes, `${reference}-${beatSlug}.jpg`, request.workspaceId)
+    const location = await saveBytes(bytes, `${reference}-${beatSlug}.jpg`, request.workspace)
     const { width, height } = dimensionsFor(request.aspectRatio, request.resolution)
 
     return {

@@ -12076,3 +12076,103 @@ log should not be read as if it were.
 Gates on the reconciled branch: lint clean, typecheck 4 packages, **2139 tests
 across 110 files**, build, licence-check 443 packages. Generation and route
 suites: 234 + 19. All **fixture or local**; nothing live.
+
+## D145 — the writer's workspace is a proof the caller cannot fabricate, not a string it hands over
+
+**1 December 2026.** GEN range D140–D149; D141 through D144 are taken. This
+completes the correction D144 began, and it is the limitation D144's own
+checkpoint wrote down rather than a new discovery.
+
+### What was left open, in the words it was recorded in
+
+`docs/PROGRESS.md`, at the GEN checkpoint:
+
+> **The writer's workspace is trusted, not re-authorised.** `defaultSaveBytes`
+> namespaces by `GenerationRequest.workspaceId`. That value is server-built and
+> the dev screen takes it from `getOwnedWorkspace()`, so it is sound **today** —
+> but nothing in the generation layer re-checks it at write time. A future
+> caller constructing a request with someone else's workspace id would write
+> into their directory and no test would fail.
+
+D144 closed the **read** path by removing the parameter: the route takes a file
+name and resolves the workspace from the session, so there is nothing to forge.
+The write path could not use that trick. The writer sits three layers below the
+session — an adapter, called by `runGeneration`, called by an action — and a
+string that has travelled that far is indistinguishable from any other string.
+
+### The decision
+
+`GenerationRequest.workspaceId: string` becomes
+`GenerationRequest.workspace: WorkspaceAuthority`. An authority is obtainable
+only from `authoriseWorkspace`, which runs an injected membership check and
+fails closed; it carries a module-private `Symbol` the module never exports, so
+`{ workspaceId: theirs } as WorkspaceAuthority` is rejected at the boundary
+rather than believed. `workspaceIdOf` is what every boundary that namespaces,
+writes or spends calls, and it throws on anything unminted.
+
+Three boundaries now read it that way: `generationWorkspaceDirectory` (so the
+write lands in an authorised directory or nowhere), `checkGenerationSpend` (so
+the budget charged is the budget the caller may spend from), and `runGeneration`
+at step **zero** — before screening, before the cap, before an adapter is
+chosen, so an unauthorised request reaches neither the provider nor `agent_runs`.
+
+### Why a branded string, or a write-time database read, were both rejected
+
+- **A branded `string`** would have been smaller and is defeated by one `as`
+  cast in a file nobody reads closely. The runtime symbol means the cast throws
+  where it is used rather than succeeding where it is written.
+- **Re-querying membership inside the writer** would be the strongest check and
+  needs a Supabase client in the adapter plus the actor's identity, which the
+  adapter does not have and should not acquire. The authority is the same
+  answer carried instead of fetched twice.
+- **Keeping `workspaceId` beside the authority** was considered and rejected on
+  this codebase's own rule: two expressions for "which workspace" is how a
+  preview starts 404ing on a file sitting on disk. One field, one reader.
+
+### What this is not, stated so nobody reads it as more
+
+1. **It is a provenance proof, not a live subscription.** The check happens
+   once; a membership revoked between the mint and the write is not detected.
+   `verifiedAt` makes that window visible rather than invisible, and it is
+   bounded by one request. There is a test asserting this limit exists, rather
+   than prose hoping somebody notices.
+2. **It is not row-level security.** Ownership is still filesystem layout.
+   There is no per-asset provenance record anywhere — `agent_runs` stores the
+   run, not the file — and anything with filesystem access bypasses the scheme.
+   VIDEO's storage bucket and its RLS review remain the authoritative answer;
+   when it lands, `saveBytes` is the one function that changes and the
+   directory scheme should be **deleted** rather than kept alongside.
+3. **`authoriseWorkspace` will mint for any well-formed id if handed a
+   predicate that always says yes.** That is what the test fixture does. The
+   guarantee is therefore not "nobody can mint" — it is "nothing can mint from
+   a value a client supplied, and the minters are counted". Which is why:
+
+### The minters are asserted, not agreed
+
+`workspace-authority.test.ts` walks `apps/web`, excludes tests, and asserts
+that exactly two non-test files import the minting function —
+`owned-authority.ts`, which derives the id from the session through RLS, and
+`authority-fixtures.ts` — and that **no non-test file imports the fixtures**.
+The discipline is `server-only.test.ts`'s, applied to a second boundary: a
+convention nothing enforces is how `defaultSaveBytes` came to trust a string.
+
+The looser first version of that test matched the bare name and failed on a doc
+comment in `types.ts`. Recorded because a rule that cries wolf is a rule
+somebody widens.
+
+### Evidence
+
+Gates, local, on this branch: `lint` clean · `typecheck` 4 packages ·
+**2,174 tests across 111 files** (from 2,139 across 110) · `build` ·
+`licence-check` 443 packages, GSAP scope clean.
+
+`lib/generation` plus the asset route: **288 tests** (from 253). The new file
+adds 35, covering the six cases Vlad named — authorised creation, unauthorised
+cross-workspace creation, forged identity, missing authorisation, removed
+membership, fail-closed — plus the two minter assertions. The writer cases run
+against a **real temp directory and a real `mkdir`**, through the adapter's
+*default* `saveBytes` rather than the injected seam, because the injected seam
+is precisely the thing that cannot fail this way.
+
+All **fixture or local**. Nothing live, nothing database-tested, nothing
+commercially accepted.
