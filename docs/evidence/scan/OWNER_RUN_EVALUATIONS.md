@@ -491,7 +491,17 @@ rerun is on the same frozen case.
 
 ---
 
-## EV-4 · The #70 script-agent eval — ✅ **RUN 1 December 2026. Six criteria verified; one criterion half-unverified**
+## EV-4 · The #70 script-agent eval — ✅ **RUN AND PASSED 7/7, 1 December 2026**
+
+> **Closed 1 December 2026, evening.** This card first recorded six criteria
+> verified and criterion 6's observational half open, because the grounding
+> warnings were missing from the output supplied. **Vlad recovered the complete
+> Terminal transcript — stdout and stderr, all three runs, execution started
+> 18:18:36, 708.68s — and it contains no grounding-rejection warning at all.**
+> Criterion 6 is now PASS on both halves; the verification that makes that
+> meaningful rather than merely quiet is in its section below. The transcript
+> also corrected one thing this card had wrong: **run #3 was evidence-thin
+> too**, not just run #2.
 
 PR #70 carries **D162**: the script agent is now asked for the four
 model-written §7.1 components — `objective`, `evidence`, `creativeDirection`,
@@ -557,9 +567,9 @@ way: 706s against EV-1's 569s, +24%, almost all of it run #3's 357s.
 
 ### Every acceptance criterion, checked against that output
 
-The seven were fixed in this card **before** the run. Six hold outright. The
-sixth holds in the half that protects a customer and is unverified in the half
-that measures the model.
+The seven were fixed in this card **before** the run, and **all seven hold.**
+Criterion 6 was the last to close and closed on recovered evidence rather than
+on a reading of the summary; its row links to the reasoning.
 
 | # | Criterion | Verdict | Evidence |
 |---|---|---|---|
@@ -568,73 +578,120 @@ that measures the model.
 | 3 | The four components are actually written | ✅ **PASS** | `briefs: 3/3 complete` in all three, and **no `missing:` line in any case** — the harness prints one whenever a non-minted component is absent |
 | 4 | ≥ 1 evidence reference survives grounding, per case | ✅ **PASS** | 4 · 3 · 3. Also *asserted*, so a 0 would have failed the test rather than printed |
 | 5 | ≥ 1 profile fact survives grounding, per case | ✅ **PASS** | 5 · 3 · 3, likewise asserted |
-| 6 | No invented URL reaches the report | ⚠️ **PASS on report safety · UNVERIFIED on fabrication rate.** See below | by construction + criteria 4/5; the warning lines are absent from the supplied output |
-| 7 | Existing quality and originality checks still hold | ✅ **PASS** | `formats=4` ×3, `videos=3` ×3, `withheld=0` ×3, both agent verdicts `ok` ×3 |
+| 6 | No invented URL reaches the report | ✅ **PASS**, both halves. Closed on the recovered transcript | zero grounding-rejection warnings across all three runs, in a stream proven live. See below |
+| 7 | Existing quality and originality checks still hold | ✅ **PASS** | `formats=4` ×3, `videos=3` ×3, `withheld=0` ×3, both agent verdicts `ok` ×3; **0 refused for similarity, max 1% overlap** against a 30% limit |
 
 The combination this card was written to catch — 1, 2 and 7 passing while 3, 4
 or 5 fail, a working scan with a hollow brief — **did not occur.** 3, 4 and 5
 are the ones that carry D162, and all three hold in every repeat.
 
-### Criterion 6, split honestly into the half that is proven and the half that is not
+### Criterion 6 — closed, and why the silence is evidence rather than a gap
 
-The criterion as written does two different jobs, and only one of them is
-answerable from a summary line.
+The criterion does two jobs. One is structural and was always answerable; the
+other needed the transcript and now has it.
 
-**Proven — no invented URL can reach the report.** This is structural, not
+**Half one — no invented URL can reach the report.** This is structural, not
 statistical. `groundEvidence` keeps only references that normalise onto a
 source we actually hold, and `brief-grounding.ts` drops the rest into an audit
 field that is never rendered as a citation — *dropped, never flagged*, because
 RD-10's judgement is that a flagged citation still renders as a citation and
 the flag is one attribute a PDF template can lose. The classification is then
 read off **our** record of the source rather than the model's label. So the
-report cannot contain a URL we do not hold, whatever the model wrote. The live
-result confirms the mechanism ran rather than short-circuiting: evidence
-references survived in all three repeats, which cannot happen if grounding
-matched nothing.
+report cannot contain a URL we do not hold, whatever the model wrote.
 
-**Unverified — how often the model tried.** The card also says *read the
-warnings even when it passes*, because a dropped reference naming a URL outside
-the supplied set is what a fabrication attempt looks like. Those lines are
-emitted per run by `first-videos.ts` as
-`[first-videos] "<title>" cited a source we do not hold: <url>` and
-`[first-videos] "<title>" cited a fact not in the profile: <ref>`. **They are
-not in the summary block the harness prints, and they are not in the output
-supplied to me.** The aggregate figures cannot substitute: 4 evidence
-references kept is consistent with four written and none dropped, and equally
-with nine written and five invented.
+**Half two — how often the model tried: zero times, across these three runs.**
+Vlad recovered the complete Terminal transcript — stdout and stderr, all three
+runs, started 18:18:36, 708.68s — and searched it for both warning strings:
 
-**This is recorded as unverified rather than waived.** The smallest thing that
-would close it is one `grep` over the run's scrollback, or the confirmation
-that nothing matched:
+| Searched | Occurrences |
+|---|---|
+| `cited a source we do not hold` | **0** |
+| `cited a fact not in the profile` | **0** |
 
-```
-grep -E 'cited a source we do not hold|cited a fact not in the profile' <scrollback>
-```
+**Absence of a log line is only evidence if the log was running.** That is the
+part worth verifying rather than assuming, and it verifies on the evaluated
+HEAD `554bab3` itself:
 
-If the scrollback is gone, criterion 6's observational half stays open and is
-answered by the next live run instead. **Nothing about the merge decision turns
-on it**, because the half that protects a paying customer is the half that is
-proven; what is missing is a quality measurement of the model's behaviour, and
-its worst case — the model invented citations and grounding silently removed
-all of them — is bounded by criteria 4 and 5 having passed.
+- Both warning families are emitted by `first-videos.ts` as two **adjacent,
+  unconditional** `console.warn` loops sharing one `[first-videos]` prefix —
+  `outcomeLines(...)` first, then `groundingLines`. No verbosity flag, no log
+  level, no sampling between them.
+- **The first of those two loops is present in the transcript for all three
+  runs.** The `drafted 4 · kept 3 · refused 0 · 1 passed and were held back by
+  the cap` line and the per-idea `% shared, limit 30%` lines are exactly its
+  output (`video-idea.ts:465-479`). So the channel was live, stderr was
+  captured, and it was captured for every case.
+- Therefore the grounding loop ran and produced nothing. **Silence here means
+  `evidence.dropped` and `clientFacts.dropped` were empty** — every reference
+  the model wrote matched a source we hold or a fact in the profile.
 
-### Two operational observations, kept rather than smoothed
+**The honest scope of that claim.** `screenedKept = screened.kept.slice(0,
+IDEAS_KEPT)` at `first-videos.ts:543` applies the output cap **before**
+grounding, and the grounder maps over `screenedKept`. So this covers the **9
+retained ideas, not the 12 drafted** — the 3 the cap held back were never
+grounded and never logged. They also never reach a report, so nothing a
+customer could see falls outside the measurement.
 
-**Run #2 returned an evidence-thin report, and said so.** Eight research
-sources, three retained evidence references, three retained fact references,
-**zero accepted content examples**, and an explicit thin-evidence caveat in the
-report. It still produced four formats and three complete briefs.
+**What this establishes, and what it does not.** It establishes **zero logged
+fabrication attempts in three evaluated runs** — a strong result for D162's
+central worry, which is that a model asked to cite without being handed the
+citable set invents plausible URLs in good faith. This one did not, because the
+set was handed to it. It does **not** establish that the model can never
+fabricate a reference: three runs on one niche is not a bound on model
+behaviour, and half one exists precisely because no number of clean runs would
+be one.
+
+### Three operational observations, kept rather than smoothed
+
+**Two of the three reports were evidence-thin, not one.** This card originally
+named only run #2. The transcript's `report accepted` lines correct that:
+
+| Run | `examples` | `lengths` | Verdict line |
+|---|---|---|---|
+| #1 | **2/2** | 1 | `sources=8 placeholders=0 · evidence present` |
+| #2 | **0/0** | 3 | `sources=8 placeholders=0 · thin evidence, caveat shown` |
+| #3 | **0/0** | **0** | `sources=8 placeholders=0 · thin evidence, caveat shown` |
+
+All three: `formats=4`, `dropped=0`, `placeholders=0`, eight sources. **Runs #2
+and #3 both returned zero accepted content examples and both showed the
+thin-evidence caveat** — so the behaviour is more common than one case in three
+suggested, which matters for how E-02 samples.
+
+**Run #3 also observed zero length categories**, and said so rather than
+guessing one. Recorded as an additional honest-omission observation: an empty
+`lengths` is D164's rule working — a dimension we could not observe is omitted
+with a reason instead of filled with an estimate.
 
 Zero accepted content examples does **not** establish that permitted evidence
 was insufficient — a report grounded on guides with no qualifying post
-observation is exactly what an honest run looks like when the niche's posts are
+observation is exactly what an honest run looks like when a niche's posts are
 not citable. It equally does **not** establish that the commercial guarantee
-would have been satisfied: the guarantee counts *distinct evidence-backed
-formats each with a complete brief*, and `post_observation` versus
-`industry_guidance` is precisely what `checkGuarantee` distinguishes. **This
-case is to be assessed against the approved evidence policy at integrated
-acceptance (E-02), not settled here.** It is the most useful single case EV-4
-produced, because it is the boundary one.
+would have been satisfied, **nor that it would have been refused**: the
+guarantee counts *distinct evidence-backed formats each with a complete brief*,
+and `post_observation` versus `industry_guidance` is precisely what
+`checkGuarantee` distinguishes. **Both thin cases are to be assessed against
+the approved evidence policy at integrated acceptance (E-02), not settled
+here.** They are the most useful cases EV-4 produced, because they are the
+boundary ones.
+
+**Originality held with room to spare.** From the same transcript, each run:
+`drafted 4 · kept 3 · refused 0 · 1 passed and were held back by the cap`.
+
+| | Figure |
+|---|---|
+| Drafted | 12 |
+| Retained | 9 |
+| Passed but held back by the output cap | 3 |
+| **Refused for similarity** | **0** |
+| Maximum measured overlap | **1%** (two ideas, run #1) |
+| Mean measured overlap, nine retained | **~0.22%** |
+| Configured limit | 30% |
+
+Every retained idea sat far below the threshold, and the three held back were
+held by the **cap**, not by a verdict. **This is a text-similarity measure
+against the formats we observed, and it is not copyright clearance.** It says
+these scripts are not near-copies of the posts we looked at, and nothing about
+rights in any other sense.
 
 **Run #3 stalled and recovered on its own.** Streaming stopped roughly 100s in
 and produced nothing for 90s — the stall detector's window. Bounded recovery
@@ -650,19 +707,25 @@ a short report.
 **Establishes:** live niche research works at the evaluated head; the four
 §7.1 components are genuinely written, three times out of three; evidence and
 profile-fact grounding both retain references rather than discarding
-everything; the existing originality and placeholder gates still hold; and
-D162's cost is not a regression.
+everything; **not one reference was rejected as ungrounded in any of the three
+runs**; the existing originality and placeholder gates still hold, with zero
+similarity refusals and a 1% worst case against a 30% limit; and D162's cost is
+not a regression.
 
 **Does not establish:** commercial guarantee readiness. EV-4 is one niche, run
 three times. **It is not E-02 and it is not the mandatory 10+2 commercial
 evaluation**, both of which remain outstanding. Three complete ideas do not by
 themselves make a report eligible — eligibility needs at least three *distinct
-evidence-backed* formats each with a complete ready-to-film brief, and run #2
-is exactly the case that tests it.
+evidence-backed* formats each with a complete ready-to-film brief, and **runs
+#2 and #3 are both exactly the case that tests it.** It also does not establish
+that the model cannot fabricate a reference, only that it did not here, and the
+similarity figures are not copyright clearance.
 
 **Limitation, named rather than smoothed: this output was reported to me, not
-observed by me.** Vlad ran it in a separate terminal. The figures are his; the
-criterion-by-criterion reading above is mine.
+observed by me.** Vlad ran it in a separate terminal and recovered the
+transcript from it. The figures and the warning-string searches are his; the
+verification that the warning channel was live, and the
+criterion-by-criterion reading, are mine.
 
 ### Why a 3/3 pass is not sufficient on its own, and what changed because of it
 
@@ -816,6 +879,13 @@ refs kept and fact refs kept. Then add an observation row to `EVIDENCE_LOG.md`
 **#70 stays a draft until all seven criteria hold.** It is not in the five
 reserved categories of non-negotiable 11, so once the eval has passed and the
 checks are green, Claude Code may mark it ready and auto-merge it.
+
+> **Resolved 1 December 2026, evening.** All seven hold, so **#70 was marked
+> ready for review**. Two things override the rest of that sentence, both at
+> Vlad's instruction: **auto-merge is not armed and #70 is not merged.** And it
+> could not be merged in any case — `preview-schema` fails on PR #44's
+> `20261125183653` and `e2e` `needs` it, so a required check cannot run. See
+> **D172**. The merge returns when #44 is legitimately integrated.
 
 ---
 

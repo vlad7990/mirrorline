@@ -26,24 +26,38 @@ after grounding · 59 live searches · ~$0.497 per scan, below EV-1's $0.58 ·
 reading in `docs/evidence/scan/OWNER_RUN_EVALUATIONS.md` (EV-4) and
 `docs/evidence/scan/EVIDENCE_LOG.md` (**SCAN-E-012**, **SCAN-E-013**).
 
-**Six of the seven fixed criteria pass outright. Criterion 6 is split and the
-split is recorded, not smoothed.** "No invented URL reaches the report" is
-*proven* — grounding drops an unmatched reference instead of flagging it, so a
-fabricated citation structurally cannot render — but *how often the model tried*
-is **unverified**, because the per-run `[first-videos] … cited a source we do
-not hold` warning lines are not in the output supplied. One `grep` over the
-run's scrollback would close it; if the scrollback is gone it carries to the
-next live run. No merge decision turns on it.
+**All seven fixed criteria pass. EV-4 is 7/7.** Criterion 6 closed last, on
+evidence rather than on a reading: Vlad recovered the complete Terminal
+transcript — stdout *and stderr*, all three runs — and it contains **zero**
+occurrences of `cited a source we do not hold` and **zero** of `cited a fact not
+in the profile`.
 
-Two findings kept rather than tidied away:
+**Silence is only evidence if the log was running, so that was verified rather
+than assumed.** Both warning families are two adjacent, unconditional
+`console.warn` loops in `first-videos.ts` — `outcomeLines(...)` then
+`groundingLines` — and the first loop's output *is* in the transcript for all
+three runs. So the grounder ran and dropped nothing. **Scope: the 9 retained
+ideas, not the 12 drafted** — the cap is applied before grounding
+(`first-videos.ts:543`), and the 3 held-back ideas never reach a report.
+This establishes zero logged fabrication attempts in three runs; it does **not**
+establish that the model cannot fabricate one.
 
-- **Run #2 is the interesting one.** Eight sources, an explicit thin-evidence
-  caveat, and **zero accepted content examples** — yet four formats and three
-  complete briefs. That neither proves permitted evidence was insufficient nor
-  proves the commercial guarantee would have been met. It is the boundary case,
-  and it is assessed at **E-02**, not here.
+Three findings kept rather than tidied away:
+
+- **Both runs #2 and #3 were evidence-thin, not just #2** — a correction the
+  transcript forced. Each: `examples=0/0`, eight sources, the caveat shown, yet
+  four formats and three complete briefs. Neither proves permitted evidence was
+  insufficient, and neither proves the guarantee would have been met **or
+  refused**. Both are boundary cases and both go to **E-02**.
+- **Run #3 observed zero length categories** and said so instead of guessing —
+  D164's omission rule working.
 - **Run #3 stalled 90 seconds and recovered itself** on research attempt 2 of 2.
   A recovered operational incident. Watched, not redesigned.
+
+**Originality held with room to spare:** 12 drafted, 9 retained, 3 held back by
+the output cap, **0 refused for similarity**, worst overlap **1%** against a 30%
+limit, mean ~0.22%. That is a text-similarity measure against the formats we
+observed — **not copyright clearance**.
 
 ### PR #70, reconciled — and the reconciliation provably changed nothing
 
@@ -66,8 +80,9 @@ pnpm build      ✅
 
 ### Needs Vlad
 
-1. **Criterion 6's missing warning lines**, if the scrollback still exists. This
-   is the only outstanding ask on #70 that is actually answerable today.
+1. ~~**Criterion 6's missing warning lines.**~~ **Answered** — transcript
+   recovered, zero warnings, EV-4 is **7/7** and **#70 is marked ready for
+   review**. Registered as **SCAN-E-014**.
 2. **Nothing to authorise on #70 yet — it cannot merge, and #44 is why.**
    Corrected after CI re-ran on the reconciliation: `verify` ✅ `pipeline` ✅
    but **`preview-schema` ❌ and `e2e` skipping**, because `e2e` `needs`
