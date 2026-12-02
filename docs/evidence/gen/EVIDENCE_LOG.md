@@ -250,6 +250,44 @@ with filesystem access bypasses it, and there is still no per-asset provenance
 record. The authoritative answer remains VIDEO's storage bucket and its RLS
 review. Recorded in D144.
 
+## E-GEN-007 · Checkpoint and ownership handoff
+
+| | |
+|---|---|
+| Date | 1 December 2026 |
+| Evaluated HEAD | **`2a93bb9324e51b08a97f4908f1edaf00cf29c1e9`** |
+| Branch | `feat/ai-generation-v4-dev-screen`, clean, pushed, **4 ahead / 0 behind** `main` |
+| Category | **fixture + local**; CI results are CI's own |
+| Status | **CHECKPOINT** |
+
+**CI on this exact HEAD** — fresh, not the six-day-stale greens this packet
+started from: `changes` SUCCESS · `verify` SUCCESS · `pipeline` SUCCESS ·
+`preview-schema` **FAILURE** (PR #44's `20261125183653`, not ours) · `e2e`
+SKIPPED (needs `preview-schema`).
+
+**PR #47:** OPEN, `MERGEABLE`, `UNSTABLE`, **auto-merge OFF**, not merged.
+**Monitors and background operations: none running.**
+
+**Counts preserved:** 2,139 repository-wide across 110 files · 234 in
+`lib/generation` · 19 asset-route security tests. **No live test exists.**
+
+**Authorisations standing at this checkpoint**, recorded so the next session
+does not re-ask or over-reach:
+
+- GEN reliability packet is prepared **separately from PR #47** — approved.
+- Migration order **VIDEO #44 → SCAN #79 → GEN reliability**; D170 and D171
+  preserved.
+- Preparing GEN migration **source** locally is authorised. **Applying it to
+  shared preview or production is not** — not by CI, not by hand.
+- Reliability implementation **not begun**, by instruction.
+
+**Security limitations carried forward** (full text in `docs/PROGRESS.md`
+under the GEN checkpoint): the writer's workspace is **trusted, not
+re-authorised**; ownership is **filesystem layout, not a row**; the
+authoritative answer remains VIDEO's bucket and its **RLS review**; legacy
+flat assets are deliberately unreachable; **VT-05 is enforced at one boundary
+only**; `GENERATION_ENABLED` must stay off in production.
+
 ## Standing limitations
 
 1. **Nothing in this log is live-tested.** Every PASS is a fixture or local

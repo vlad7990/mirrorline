@@ -9549,3 +9549,131 @@ Geist Serif display headings, format cards with a fit meter, and an honest
 reason. The one cosmetic nit is the e2e uniqueness suffix leaking into the
 client-facing headline (`independent dog trainers mx4wace6pjpl`, twice) — a
 fixture artefact, in #79's file, deliberately left alone.
+
+# GEN — checkpoint and ownership handoff, 1 December 2026
+
+Written at Vlad's instruction to close this session cleanly. **No reliability
+implementation was begun, no migration executed, no provider call made, no
+merge performed.**
+
+## Who did this work, which you need to know before trusting it
+
+**The SCAN session performed this work in `mirrorline-gen`.** It is not the
+original GEN session. Before anything was written, ownership was checked:
+
+| Check | Result |
+|---|---|
+| Reflog | no activity between 25 Nov 18:19 and this session |
+| Working tree | clean, 0 stashes, no `.git` lock files |
+| Processes with cwd in the worktree | 19, **all MCP servers** (pinecone, context7, claude-mem) started 25 Nov 12:41 with an inherited cwd — read-only, not writers |
+
+So no concurrent session was displaced. **The handoff a future GEN session
+needs is one line: pull `feat/ai-generation-v4-dev-screen` before touching
+it.** Four commits are on the remote that were not there on 25 November.
+
+## State, verified at the time of writing
+
+| | |
+|---|---|
+| Worktree | `/Users/vladb/Developer/mirrorline/mirrorline-gen` |
+| Branch | `feat/ai-generation-v4-dev-screen` |
+| HEAD | **`2a93bb9324e51b08a97f4908f1edaf00cf29c1e9`** |
+| Working tree | **clean** — 0 changes, 0 stashes |
+| Pushed | local **==** `origin/feat/ai-generation-v4-dev-screen` |
+| Against `main` | **4 ahead, 0 behind** |
+| PR #47 | **OPEN**, `MERGEABLE`, `UNSTABLE`, **auto-merge OFF** |
+| Monitors / background operations | **none running** |
+
+**CI is fresh on this exact HEAD**, which matters because the previous greens
+were six days stale:
+
+```
+changes          SUCCESS
+verify           SUCCESS     ← lint, typecheck, tests, build, licence, migration-safety
+pipeline         SUCCESS
+preview-schema   FAILURE     ← PR #44's 20261125183653, not ours
+e2e              SKIPPED     ← needs preview-schema
+```
+
+## What is preserved at `2a93bb9`
+
+- **PR #47 reconciled with `main`** — was 97 behind; one append-at-end conflict
+  in `docs/DECISIONS.md`, no code conflicts. D141/D142 and D161–D171 both kept
+  in ascending order; nothing renumbered or dropped.
+- **D143** — content class as an input rather than a result; `maxSpendUsd`;
+  and the recorded decision *not* to fake the four reliability controls in
+  memory.
+- **D144** — the generated-asset authorisation fix.
+- **E-GEN-001 … E-GEN-006** in `docs/evidence/gen/EVIDENCE_LOG.md`.
+- **Test counts, all fixture or local, nothing live:** **2,139 repository-wide
+  across 110 files**; **234** in `lib/generation`; **19** asset-route security
+  tests.
+
+## Security limitations that survive this checkpoint
+
+Written out rather than implied, because the fix is real and partial.
+
+1. **The writer's workspace is trusted, not re-authorised.**
+   `defaultSaveBytes` namespaces by `GenerationRequest.workspaceId`. That value
+   is server-built and the dev screen takes it from `getOwnedWorkspace()`, so
+   it is sound **today** — but nothing in the generation layer re-checks it at
+   write time. A future caller constructing a request with someone else's
+   workspace id would write into their directory and no test would fail. The
+   read path is authorised; the write path is *trusted by construction*.
+2. **Ownership is filesystem layout, not a row.** Durable and
+   server-controlled, and weaker than RLS: anything with filesystem access
+   bypasses it, and there is still **no per-asset provenance record** anywhere
+   — `agent_runs` stores the run, not the file, and no `generated_assets`
+   table exists in any migration.
+3. **The authoritative answer is VIDEO's storage bucket and its RLS review.**
+   When it lands, `saveBytes` is the one function that changes, the stored
+   content class replaces the route's most-restrictive assumption, and the
+   directory scheme should be **deleted** rather than kept alongside.
+4. **Legacy flat assets are unreachable, deliberately.** Bytes written before
+   the namespace have no provable owner, so any preview recorded before today
+   will 404. That is the correct outcome, not a regression to fix.
+5. **VT-05 is enforced at one boundary.** `content-class.ts` passes its 34
+   policy tests and the asset route enforces them. **No other boundary has
+   been shown to enforce them**, because no other boundary serves these bytes
+   yet. A passing policy test is not a passing boundary.
+6. **`GENERATION_ENABLED` must stay off in production** until the live-provider
+   and safety acceptance work is done. The flag is an extra guard, not the
+   authorisation — both are now enforced, and tested together.
+
+## Owner decisions recorded at this checkpoint
+
+- **The GEN reliability packet is prepared separately from PR #47.** Approved.
+  #47 is a security fix plus content-class work carrying **no migration**;
+  attaching an unapplied migration would couple a mergeable change to a
+  blocked queue position.
+- **Migration sequence, unchanged:** **VIDEO #44 → SCAN #79 → GEN
+  reliability.** D170 and D171 preserved.
+- **Preparing GEN migration source locally is authorised. Applying it to
+  shared preview or to production is not** — not by CI, not by hand.
+- No live xAI call, no paid generation, no client material to a provider, no
+  zero-data-retention purchase. The AUP "reselling Output" question stays with
+  counsel.
+
+## Where the next session picks up
+
+Not started, and deliberately: **workspace-scoped idempotency, atomic budget
+reservation, provider-operation persistence, uncertain-outcome reconciliation,
+durable cancellation, cost settlement, reservation release.**
+
+The assessment that shapes them, so it is not re-derived: **`agent_runs`
+cannot be safely extended for this.** It is an append-only completed-run
+ledger with no uniqueness constraint available for an idempotency key and no
+notion of an open reservation. Overloading it would make *"what did we spend"*
+and *"what might we spend"* the same column. A dedicated minimum additive
+table is the honest answer — with RLS, least privilege, and a
+`security definer` function carrying explicit authorisation checks and a
+pinned `search_path`.
+
+`checkGenerationSpend` remains a **pre-flight check against the cumulative
+monthly ledger** — racy under concurrency, correct for one request at a time,
+and described that way everywhere. It is not a reservation and must not be
+reported as one.
+
+**VT-03 stays blocked.** Re-verified today: no canonical Video Manifest, no
+JSON Schema, and no `ARCHITECTURE_V1_1_RECONCILIATION.md` on `main` or on #44.
+No competing manifest was introduced and no fixture compatibility was claimed.
