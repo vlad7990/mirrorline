@@ -12005,8 +12005,19 @@ It survived six days because the two things that should have seen it both
 could not:
 
 - **CI installs the engine with `uv sync --no-editable --dev`, without
-  `--extra transcribe`**, so every test that touches a real transcriber
-  `skip`s. The suite read `143 passed, 4 skipped` and looked green.
+  `--extra transcribe`.** With faster-whisper absent, `resolve_transcriber`
+  falls back to the script-sidecar adapter, so the real transcriber is never
+  constructed and the broken call is never reached. CI does not skip those
+  tests — **it passes them**, which is worse, because a skip is at least
+  visible. Run 46785936135's `pipeline` job reported `147 passed`, zero
+  skipped, on the very commit whose transcriber could not open a file.
+
+  *(Corrected 1 December, same day: this paragraph first said the tests
+  `skip` in CI and cited "143 passed, 4 skipped" as the evidence. Both were
+  wrong. That 143/4 was a **local** run on 25 November, and its four skips
+  were `needs_ass` in `test_short.py` — ffmpeg 8.1.1 had no libass — which is
+  a different four tests and nothing to do with transcription. The conclusion
+  is unchanged and the mechanism is not: fallback, not skip.)*
 - **`Dockerfile.video` installs that extra without `--locked`**, so the image
   resolves fresh at build time and would have taken PyAV 19 as well. The image
   has never been built, which is why "the first Railway build is the
@@ -12015,17 +12026,19 @@ could not:
 `av<19` in the extra is the only bound that binds both paths, so that is where
 it went. PyAV is BSD-3-Clause, so non-negotiable 10 is unaffected.
 
-**The lesson is the shape of the hole, not the pin.** A skipped test and an
-unlocked install are each individually defensible, and together they made a
-dead code path look tested. Either `--extra transcribe` belongs in CI, or the
-container install belongs behind `--locked`; both are larger than this pull
-request and are written up as the next VIDEO packet rather than done here.
+**The lesson is the shape of the hole, not the pin.** A silent adapter
+fallback and an unlocked install are each individually defensible, and
+together they made a dead code path look tested — a green `147 passed` over a
+transcriber that could not open a file. Either `--extra transcribe` belongs in
+CI, or the container install belongs behind `--locked`; both are larger than
+this pull request and are written up as the next VIDEO packet rather than done
+here.
 
 ### 4. Four Engine v0 tests fail, and they are a real finding that is not this PR's
 
-Installing the extra un-skipped four `tests/test_cli.py` cases, and with the
-`av` pin in place they fail differently: `make-samples` now refuses with "found
-no window between 18 and 45 seconds that ends cleanly".
+Installing the extra makes four `tests/test_cli.py` cases fail that pass
+everywhere else: `make-samples` refuses with "found no window between 18 and
+45 seconds that ends cleanly".
 
 The cause is adapter precedence. The fixture is a video **with a sidecar
 transcript**, but `resolve_transcriber(default)` prefers a real transcriber
@@ -12035,12 +12048,25 @@ Arguably the explicit sidecar should win over inference — that is a change to
 Engine v0's transcriber selection, and `VIDEO_IMPLEMENTATION.md §6` says
 discover and verify, do not rebuild.
 
-Scope, stated plainly so it is not mistaken for a pass: **it does not affect
-CI** (those tests skip there), and **it does not affect V5's render path**
-(`cli_short.py` does not import `resolve_transcriber`; it reads the transcript
-from the plan — verified). It is pre-existing, it is Engine v0's, and it gets
-its own small pull request with `--transcriber script-sidecar` or a precedence
-fix. It is not averaged away and it is not being called green.
+Scope, stated plainly so it is not mistaken for a pass, and measured rather
+than argued:
+
+- **It does not affect CI.** Not because the tests skip — they do not — but
+  because CI has no faster-whisper, so the sidecar adapter is selected and the
+  fixture behaves as its author intended. `147 passed` on run 46785936135.
+- **It does not affect V5's render path.** `cli_short.py` does not import
+  `resolve_transcriber`; it reads the transcript from the plan. Now proven
+  positively rather than by inspection: the 1 December rehearsal ran
+  `transcribe-source` and `render-short` with faster-whisper installed and
+  produced a playable 1080×1920 short (§7).
+- **It does not affect production scans.** The scan path is `runNicheScan` in
+  TypeScript; nothing under `apps/web/lib/niche-scan` or the worker's scan
+  branch shells out to Python. Only `services/worker/src/render/` does.
+
+It is pre-existing, it is Engine v0's, and the narrow correction —
+`--transcriber script-sidecar` in those four fixtures, which is what the flag
+exists for — belongs in its own pull request. It is not averaged away, it is
+not skipped to buy a green suite, and no assertion is weakened.
 
 ### 5. The two items SCAN flagged, confirmed rather than waved through
 
@@ -12076,6 +12102,58 @@ deliberately **not** being added to #44 — the directive asks for it in a
 separate packet, #44 is the critical path for SCAN's #79, and a contract GEN
 consumes should not arrive inside an integration merge. Recorded here so the
 next session does not go looking for a file that was never written.
+
+### 7. A video exists, and rendering one found a defect that nothing else could
+
+Slice 1 had never produced a frame. On 1 December it produced one, locally,
+through the real CLIs the worker shells out to — `transcribe-source` then
+`render-short` — and the result decodes cleanly end to end: **1080×1920, H.264
+High, AAC LC 48 kHz, 13.967 s, 419 frames at 30 fps**, with a poster and an
+`.ass` beside it.
+
+**The input was locally synthesised narration** (macOS `say` over a `testsrc2`
+visual), because the only footage in the repository is twelve silent 5-second
+UI loops in `apps/web/public/reels`, and a transcriber needs speech. That is
+stated rather than buried: the *input* is synthetic, the *output* is a real
+render through the real path. **It is not the real-footage acceptance** —
+human paraphrase, framing and a real room are exactly what it cannot stand in
+for — and it does not discharge the four-video rehearsal or VT-01–VT-12.
+
+What it does establish, which inspection could not:
+
+- **The beat aligner works against paraphrase.** The plan's beats were
+  deliberately *not* the spoken lines. Coverage: Hook **83.3%**, Setup
+  **85.7%**, Payoff **100%**, Call to action **66.7%** — all far above the 40%
+  floor. The lowest is the honest one: Whisper heard "gait" as "gate", and a
+  homophone costs roughly a word of coverage. **The 40% floor looks correctly
+  placed** on this evidence, and the open question from 25 November — whether a
+  beat written as a direction can be found in adjacent speech — now has a
+  number rather than an opinion against it.
+- **Captions land on the words.** Four frames sampled inside four beats each
+  carried exactly the line `captions.ass` places at that timestamp, and the
+  segment boundaries on the output timeline (0–3.44, 3.44–7.80, 7.80–10.80,
+  10.80–13.96) sum to the file's actual duration.
+- **Compliance passed, `aiScenes` empty, and the summary under-claims
+  correctly:** `encoder.isLgpl: false` for the Mac's `libx264`, and
+  `font.isBrandFont: false`. Neither pretends to be the container's answer.
+
+**The defect — the hook overlay is near-illegible, and it is a one-line
+cause.** `AssStyle.highlight_hex` defaults to coral `#FF5A36`, which is chosen
+to be seen. `short.py:_style_for` overrides it with `brand.colours[-1]`, and
+its comment reasons "(deep teal first, coral third)" — but
+`examples/brand.sample.json` has **four** colours and the last is **ink
+`#14171C`**. So the Overlay style renders near-black text with a near-black
+outline (`Style: Overlay,Arial,51,&H001C1714,…,&H00000000`), while the body
+captions stay correctly white-on-black. The same wrong colour is what the
+bold-highlight caption emphasis uses.
+
+The irony is exact: `_style_for`'s own comment says "a caption in the brand's
+dark primary over somebody's dark living room is unreadable", and the overlay
+does precisely that. **No amount of reading the code found this; rendering one
+video did.** It is cosmetic rather than a correctness, rights or compliance
+failure, so it does not go into #44 — it is a separate small pull request
+against `short.py`, and it wants a deliberate rule (an accent with contrast,
+not an index) rather than swapping `[-1]` for `[2]`.
 
 ---
 

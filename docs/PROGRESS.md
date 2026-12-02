@@ -36,7 +36,44 @@ the container build could have caught.
 | `pnpm test` | **2050 passed / 109 files** (was 1455) | fixtures and units only |
 | engine `pytest`, before the fix | 142 passed, **5 failed** | — |
 | engine `pytest`, after the fix | 143 passed, **4 failed** | the four are Engine v0's, see below |
-| Real video output | **never produced** | no render has ever run end to end |
+| Real video output | **produced, 1 December** | see below — synthetic *input*, real render |
+
+### A video exists now
+
+Slice 1 rendered its first frame on 1 December, locally, through the real CLIs
+the worker shells out to. The output decodes cleanly end to end: **1080×1920,
+H.264 High, AAC LC, 13.967 s, 419 frames at 30 fps**, poster and `.ass`
+alongside, compliance `passed`.
+
+**The input was locally synthesised narration** (macOS `say` over a test
+pattern), because the only footage in the repo is twelve silent 5-second UI
+loops. The *input* is synthetic; the *output* is a real render through the real
+path. **This is not the real-footage acceptance** and does not discharge the
+four-video rehearsal or VT-01–VT-12.
+
+The four coverage numbers, against beats written as **paraphrases** rather than
+the spoken lines — which is the case slice 1 had never been tested on:
+
+| Beat | Coverage |
+|---|---|
+| Hook | 83.3% |
+| Setup | 85.7% |
+| Payoff | 100% |
+| Call to action | 66.7% |
+
+All far above the 40% floor, so **the floor looks correctly placed**. The
+lowest is the honest one: Whisper heard "gait" as "gate", and a homophone costs
+about a word. Captions were verified frame-by-frame against `captions.ass` at
+four timestamps and landed exactly.
+
+**It also found a defect nothing else could.** The hook overlay renders
+near-black on a near-black outline, because `short.py:_style_for` takes
+`brand.colours[-1]` — and the sample brand's last colour is **ink `#14171C`**,
+not the coral the code's own comment assumes ("deep teal first, coral third";
+there are four colours). `AssStyle.highlight_hex` defaults to coral `#FF5A36`
+precisely to be legible. The same wrong colour drives the bold-highlight
+caption emphasis. Cosmetic rather than a correctness or compliance failure, so
+it is a separate small PR — D153 §7.
 
 **Nothing here is real-video acceptance.** The 2050 are fixture and unit tests;
 the database side is unexercised beyond the status-code probe; and no frame of
@@ -58,6 +95,39 @@ this is what it would have verified, in a container, at the worst moment.
 
 `av<19` is pinned in the `transcribe` extra, which is the only place that binds
 both paths. PyAV is BSD-3-Clause; the licence surface is unchanged.
+
+### The release finding — merging #44 activates a dead end for every client
+
+Found during the production-impact pass, and it changes the recommendation.
+
+`VideoPanel` is rendered **unconditionally** on `/app/upload`
+(`apps/web/app/app/(studio)/upload/page.tsx`) — there is no feature flag. So
+the merge, which is also the production deploy, makes the real upload panel
+live for every workspace. What happens next, in production as it stands today:
+
+1. A client uploads footage. It reaches Storage and consumes real storage.
+2. `start-render` queues a `render-cuts` job.
+3. **Nothing claims it.** The `video-worker` Railway service does not exist,
+   and the scan worker defaults to `WORKER_KINDS ?? 'niche-scan'`, so it will
+   not take a render. Verified in `services/worker/src/index.ts:94`.
+4. The job sits `queued`, and `queued` and `rendering` both read to the client
+   as **"Making your video…"** — forever.
+5. They cannot try again. `jobs_one_pending_per_kind` is a unique index on
+   `(workspace_id, kind) where status in ('queued','running')`, so the second
+   attempt is refused with *"We are already making a video for you."*
+
+One upload permanently disables the feature for that workspace, while telling
+them work is in progress. **The database, the RLS and the migration are all
+sound — this is purely that the UI ships ahead of the worker.**
+
+Either of two things clears it, and both are Vlad's:
+
+- **Create the `video-worker` Railway service first** (settings in
+  `V5_VIDEO_PIPELINE_PLAN.md §3.3`), so the feature works on arrival; or
+- **gate `VideoPanel`** behind an env flag, so the merge is schema-and-code
+  only and the panel appears when the worker does.
+
+The second is the smaller change and the one a revert can undo.
 
 ### Still open, in priority order
 
