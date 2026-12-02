@@ -66,17 +66,26 @@ pnpm build      ✅
 
 ### Needs Vlad
 
-1. **Merge authorisation for #70.** Production-impact assessment is in the PR
-   comment. It carries **no migration**, but it is **not inert**: the production
-   worker imports `runNicheScan` directly, so the next production scan after the
-   merge runs the D162 prompt. Not one of non-negotiable 11's five reserved
-   categories, but the directive withholds the merge for an explicit decision,
-   so **auto-merge is not armed**.
-2. **Criterion 6's missing warning lines**, if the scrollback still exists.
-3. **PR #44 (VIDEO) is still the blocker for #79.** Unchanged since 25 November,
-   `mergeStateStatus=DIRTY`, 11 ahead / 93 behind, checks green but stale. Its
-   migration is still the only copy in preview's ledger, so **#79's preview
-   migration stays held** — per D171, and SCAN has changed nothing of VIDEO's.
+1. **Criterion 6's missing warning lines**, if the scrollback still exists. This
+   is the only outstanding ask on #70 that is actually answerable today.
+2. **Nothing to authorise on #70 yet — it cannot merge, and #44 is why.**
+   Corrected after CI re-ran on the reconciliation: `verify` ✅ `pipeline` ✅
+   but **`preview-schema` ❌ and `e2e` skipping**, because `e2e` `needs`
+   `preview-schema` and `e2e` is a required check. The failure names
+   `20261125183653` — PR #44's migration, in the shared preview ledger.
+   **#70's earlier green `preview-schema` was a warn-only pass that never
+   contacted preview**, which is why this was not visible this morning.
+   Logged as **D172** (PR #86). The production-impact assessment in the PR
+   comment stands and is still accurate; there is simply no merge to approve
+   until #44 integrates. **Auto-merge is not armed.**
+3. **PR #44 (VIDEO) now blocks three pull requests, not one.** Unchanged since
+   25 November, `mergeStateStatus=DIRTY`, 11 ahead / 93 behind, checks green but
+   stale. **#70 (SCAN, no migration), #47 (GEN, no migration) and #79 (SCAN,
+   migration) are all shut** — no code-changing PR can reach `main`.
+   Documentation-only ones still merge. Per D171 the remedy is unchanged and
+   SCAN has changed nothing of VIDEO's; D172 records the two shortcuts that
+   would unblock #70 and #47 sooner and leaves both to Vlad, because one relaxes
+   a drift check and the other changes credentials.
 
 ## Handoff — 30 November 2026 (SCAN session paused for the Master Architecture v1.2 transition)
 
