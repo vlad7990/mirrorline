@@ -58,6 +58,7 @@ import { monthStartIso } from '../agents/ledger'
 import type { EnvLike, SpendDecision, SpendLimits } from '../copilot/spend'
 import { decideGenerationSpend, projectGenerationUsd } from './spend'
 import type { GenerationOutcome, GenerationRequest } from './types'
+import { workspaceIdOf } from './workspace-authority'
 
 /** The value written to `agent_runs.agent`. See the header for why it is its own. */
 export const MEDIA_AGENT = 'media_generator'
@@ -126,9 +127,15 @@ export async function checkGenerationSpend(
   limits: SpendLimits = {},
 ): Promise<SpendDecision> {
   const projectedUsd = projectGenerationUsd(request)
-  const spentUsd = await readMediaMonthUsd(client, request.workspaceId, now)
+  // Through `workspaceIdOf`, never `.workspaceId`. The cap is a financial
+  // control, so the budget this reads has to be the budget the caller was
+  // authorised to spend from — a forged workspace would otherwise charge its
+  // request against somebody else's month and be told there was room.
+  const spentUsd = await readMediaMonthUsd(client, workspaceIdOf(request.workspace), now)
 
-  return decideGenerationSpend(spentUsd, projectedUsd, limits, env)
+  // The request's own authorisation is passed through as well as the system
+  // ceilings. Three limits, checked in one place, and the narrowest wins.
+  return decideGenerationSpend(spentUsd, projectedUsd, limits, env, request.maxSpendUsd)
 }
 
 /**

@@ -14,6 +14,7 @@
 
 import { describe, expect, test } from 'vitest'
 
+import { fixtureAuthority } from './authority-fixtures'
 import {
   DEFAULT_GENERATION_CAP_USD,
   MAX_GENERATION_REQUEST_USD,
@@ -26,9 +27,12 @@ import { MAX_CLIP_SECONDS, type BrandKit, type GenerationRequest, type Resolutio
 
 const BRAND: BrandKit = { brandName: null, look: null, captionStyle: null, avoid: [] }
 
+/** Module scope: an authority is minted by an async check, and `clip` is sync. */
+const WORKSPACE = await fixtureAuthority()
+
 function clip(resolution: Resolution, seconds?: number): GenerationRequest {
   return {
-    workspaceId: 'ws-1',
+    workspace: WORKSPACE,
     beat: { ideaTitle: 'Three leash mistakes', label: 'Setup' },
     prompt: 'A worn tennis ball on wet grass',
     brand: BRAND,
@@ -36,6 +40,10 @@ function clip(resolution: Resolution, seconds?: number): GenerationRequest {
     aspectRatio: '9:16',
     ...(seconds === undefined ? {} : { seconds }),
     resolution,
+    contentClass: 'preview_only',
+    // Deliberately generous, so these cases exercise the *system* ceilings
+    // rather than the request's own authorisation, which has its own cases.
+    maxSpendUsd: Number.MAX_SAFE_INTEGER,
   }
 }
 
@@ -230,5 +238,69 @@ describe('what the approved ceilings mean in practice', () => {
 
     expect(projected).toBeGreaterThan(MAX_GENERATION_REQUEST_USD)
     expect(decideGenerationSpend(0, projected, {}).allowed).toBe(false)
+  })
+})
+
+describe('the request’s own authorised maximum', () => {
+  // The caller says what it is willing to spend. That is a different question
+  // from whether the system can afford it, so it is checked separately and
+  // first — a caller that mis-ordered should be told, not billed.
+
+  test('refuses a projection above what the request authorised', () => {
+    // Arrange: the system would happily allow $0.09; the caller authorised 2c.
+    const projected = 0.09
+
+    // Act
+    const decision = decideGenerationSpend(0, projected, {}, {}, 0.02)
+
+    // Assert
+    expect(decision.allowed).toBe(false)
+    expect(decision.allowed === false && decision.reason).toContain('authorised')
+  })
+
+  test('allows a projection inside the authorisation', () => {
+    expect(decideGenerationSpend(0, 0.05, {}, {}, 0.5).allowed).toBe(true)
+  })
+
+  test('treats exactly the authorised figure as allowed, not as over', () => {
+    expect(decideGenerationSpend(0, 0.05, {}, {}, 0.05).allowed).toBe(true)
+  })
+
+  test('is checked before the system ceiling, so the caller hears its own number', () => {
+    // Both limits are breached. The message should name the one the caller set,
+    // because that is the one they can act on.
+    const decision = decideGenerationSpend(0, 5, {}, {}, 0.01)
+
+    expect(decision.allowed).toBe(false)
+    expect(decision.allowed === false && decision.reason).toContain('authorised')
+  })
+
+  test('a zero authorisation refuses everything that costs anything', () => {
+    expect(decideGenerationSpend(0, 0.0001, {}, {}, 0).allowed).toBe(false)
+  })
+
+  test.each([
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['a negative figure', -1],
+  ])('refuses %s rather than treating it as no limit', (_label, value) => {
+    const decision = decideGenerationSpend(0, 0.01, {}, {}, value)
+
+    expect(decision.allowed).toBe(false)
+    expect(decision.allowed === false && decision.reason).toContain('not a spendable figure')
+  })
+
+  test('omitting it leaves the existing ceilings behaving exactly as before', () => {
+    // Backward compatibility: the four-argument form is unchanged.
+    expect(decideGenerationSpend(0, 0.05, {})).toEqual(decideGenerationSpend(0, 0.05, {}, {}))
+    expect(decideGenerationSpend(0, 5, {}).allowed).toBe(false)
+  })
+
+  test('does not override the monthly cap — the narrowest limit wins', () => {
+    // Generous authorisation, exhausted month. The cap still refuses.
+    const decision = decideGenerationSpend(999, 0.01, { monthlyCapUsd: 15 }, {}, 100)
+
+    expect(decision.allowed).toBe(false)
+    expect(decision.allowed === false && decision.reason).toContain('month at')
   })
 })

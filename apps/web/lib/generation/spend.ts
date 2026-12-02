@@ -204,9 +204,43 @@ export function decideGenerationSpend(
   projectedUsd: number,
   limits: SpendLimits = {},
   env: EnvLike = process.env,
+  /**
+   * What the caller authorised for this one request, in dollars.
+   *
+   * Checked **first**, and separately from the system ceilings, because it
+   * answers a different question. The ceilings ask "is this too expensive for
+   * us?"; this asks "did whoever ordered this know what it costs?". A caller
+   * whose authorisation is below the real price has mis-ordered, and billing
+   * it the real price because the system could afford it is how a caller's
+   * bug becomes our invoice.
+   *
+   * Optional so existing consumers keep working unchanged; when it is absent
+   * the two system ceilings still apply exactly as before. `GenerationRequest`
+   * makes it required at the edge, which is where the fail-closed rule needs
+   * to bite — a value that never reached this function cannot be checked by it.
+   */
+  authorisedMaxUsd?: number,
 ): SpendDecision {
   const perRequestCeiling = limits.maxRequestUsd ?? MAX_GENERATION_REQUEST_USD
   const cap = limits.monthlyCapUsd ?? generationCapUsd(env)
+
+  if (authorisedMaxUsd !== undefined) {
+    if (!Number.isFinite(authorisedMaxUsd) || authorisedMaxUsd < 0) {
+      return {
+        allowed: false,
+        reason: `the request's authorised maximum was ${String(authorisedMaxUsd)}, which is not a spendable figure`,
+        message: 'We could not read the spending limit for that request.',
+      }
+    }
+
+    if (projectedUsd > authorisedMaxUsd) {
+      return {
+        allowed: false,
+        reason: `one generation projected at $${projectedUsd.toFixed(4)}, over the $${authorisedMaxUsd.toFixed(4)} the request authorised`,
+        message: 'That scene costs more than the limit set for it.',
+      }
+    }
+  }
 
   if (projectedUsd > perRequestCeiling) {
     return {

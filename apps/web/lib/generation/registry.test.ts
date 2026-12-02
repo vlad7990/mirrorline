@@ -9,6 +9,7 @@
 
 import { describe, expect, test } from 'vitest'
 
+import { fixtureAuthority } from './authority-fixtures'
 import { CANNED_ADAPTER_NAME, cannedAdapter } from './providers/canned'
 import { adapterNames, chooseAdapter } from './registry'
 import { dimensionsFor, type BrandKit, type GenerationRequest } from './types'
@@ -21,7 +22,7 @@ const BRAND: BrandKit = {
 }
 
 const REQUEST: GenerationRequest = {
-  workspaceId: 'ws-1',
+  workspace: await fixtureAuthority(),
   beat: { ideaTitle: 'Three leash mistakes', label: 'Call to action' },
   prompt: 'A worn tennis ball on wet grass, shallow depth of field',
   brand: BRAND,
@@ -29,6 +30,8 @@ const REQUEST: GenerationRequest = {
   aspectRatio: '9:16',
   seconds: 5,
   resolution: '720p',
+  contentClass: 'preview_only',
+  maxSpendUsd: 1,
 }
 
 describe('chooseAdapter', () => {

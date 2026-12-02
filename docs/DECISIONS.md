@@ -10752,6 +10752,181 @@ label is Vlad's; a storage bucket would need its own RLS review, which
 VIDEO session's bucket to land, per Vlad's rule that no migration comes from
 this session until theirs does.
 
+## D141 — the dev screen, and the three things it found by being run
+
+**25 November 2026.** Step 6 of `docs/plan/AI_GENERATION_V4.md`: one screen at
+`/app/dev/generate` that runs the whole generation path with a person watching.
+No migration. Decisions taken while building it, and — more usefully — what
+running it turned up that no test had.
+
+### 1. A flag, off by default, read in exactly one place
+
+`GENERATION_ENABLED`, in `lib/generation/flag.ts`, accepting `1` and `true` and
+nothing else. Not `Boolean(raw)`, which is true for `'false'`, `'0'` and
+`'off'` — the three things somebody writes when they mean *off*.
+
+The cap and the flag answer different questions. The cap asks "how much" and
+holds; the flag asks "at all", and until a real call has been reconciled
+against the console's own figure and zero data retention is bought, the honest
+answer for every deployment is no. Off by default, because a flag that defaults
+on protects nothing: the deployment that most needs it is the one nobody
+configured.
+
+Three surfaces ask — the page, the action behind its button, and the route that
+serves the bytes — and each checks for itself. A page that stopped offering the
+button is not a reason the button stopped working.
+
+### 2. The order lives in one function, not at each call site
+
+`lib/generation/run.ts` performs `screenPrompt` → `checkGenerationSpend` →
+`adapter.generate` → `recordGenerationOutcome` and nothing else. Each of those
+modules was already correct alone; what could still go wrong was a *caller*
+doing three of them, or doing them in a different order. The dev screen is the
+first caller and the slice-2 worker will be the second.
+
+`run.test.ts` asserts the sequence as a sequence — the fakes push labels into
+one array — and the valuable assertions are the absences: a refused prompt
+produces **no** ledger read and **no** provider call. "The cap was checked" is
+easy to satisfy by accident; "the provider was not called" is the property that
+costs money when it breaks.
+
+### 3. A path is never handed to a browser
+
+`GeneratedAsset.location` is a path on this machine. `lib/generation/asset-file.ts`
+turns it into a **name**, validated against the only shape its two builders
+produce — `prompt_` plus sixteen lowercase hex digits, a beat slug, `.mp4` or
+`.jpg` — and `/api/generation/asset/[file]` rebuilds the path from the
+configured directory. `cutPath()` made this argument first; generation has one
+extra reason, in that its writer is a model's response rather than ffmpeg.
+
+An allow-list rather than a deny-list of dangerous characters, because a
+deny-list has to stay complete against every encoding a browser, a proxy and
+`path.join` disagree about. The cost is named rather than hidden: a beat label
+carrying punctuation slugs to a name this refuses, so the asset renders with no
+preview rather than with a preview of something else.
+
+The directory moved out of `defaultSaveBytes` into that module, because the
+route has to resolve the same one and two expressions computing "where did we
+put it" is a preview that 404s on a file sitting on disk — a failure with no
+error attached.
+
+**The known limit, recorded rather than implied:** a signed-in member of one
+workspace can fetch another's generated scene if they know the name. Slice 1 has
+no bucket and so no RLS over these bytes. It is one of the reasons the flag is
+off by default and this screen is `/app/dev/*`; the answer is the VIDEO
+session's bucket and its RLS review.
+
+### 4. What running it found — the ledger write was failing silently
+
+Every press logged `permission denied for table agent_runs`, swallowed by
+`recordMediaRun`'s deliberate choice not to turn a lost log line into a failed
+clip. The screen looked perfect and the ledger stayed empty.
+
+`agent_runs` revokes insert from `authenticated` on purpose (D96, D115): "a row
+a client could write would be research nobody did or a cost somebody typed". The
+scan's writes have always gone through `createAgentServiceClient`; generation's
+had not, because generation's first caller is a *screen* rather than a worker.
+Fixed in `actions.ts`, and the cap's read moved to the same client — a month
+summed under RLS is a month the policy agreed to show, and a ceiling has to be
+checked against what was actually spent.
+
+The workspace id still comes from the session, through the user's own client,
+before the service role is used. That order is the security property: the
+service role is only ever handed a workspace RLS already agreed this person
+owns, never one from a form.
+
+This is the whole argument for building the screen before the key arrived. Four
+test suites, 162 passing assertions, and the one thing none of them could see
+was that the write never happened.
+
+### 5. What running it found — a controlled `<textarea>` broke hydration
+
+The prompt box was `value={prompt}` with a `useState`. The screen rendered
+correctly and did nothing: the "load a prompt we refuse" button would not change
+the text and the character counter never moved. React said so once the console
+was read — *"A tree hydrated but some attributes of the server rendered HTML
+didn't match the client properties. This won't be patched up"* — with the diff
+pointing at a removed text child of that `<textarea>`.
+
+Server-rendering a controlled textarea writes its value as the element's child
+text; the client render has no child, the subtree is left unhydrated, and no
+handler on it ever runs. `defaultValue` renders the same child on both sides.
+So the value lives in the DOM and the button writes through a ref; the counter
+keeps state, derived from `onChange` rather than owning the text.
+
+Worth writing down because the symptom is *silence*. Nothing throws, nothing is
+red, and the screen looks finished.
+
+### 6. The AI label has to survive having no picture
+
+Non-negotiable 4 is "AI scenes are always labelled, in the UI". The badge sits
+on the media, per DESIGN.md — but a sample scene has no media, and the asset was
+then labelled only by a row in a provenance list, which is a weaker claim than
+the rule asks for. The badge now renders in the empty state too, ringed, because
+`AiLabel` is fixed white-on-ink by design and needs an edge on a light surface.
+
+Screenshots: `progress/d141-dev-generate-sample-1440.png`,
+`progress/d141-dev-generate-refused-1440.png`,
+`progress/d141-dev-generate-390.png`.
+
+## D142 — xAI's error shape, read from a real response rather than from the docs
+
+**25 November 2026.** The first live call this product has ever made. It cost
+nothing, because it was rejected — and it found two defects that twenty-nine
+tests with a fake `fetch` could not, both failing in the same silent direction.
+
+The response, verbatim:
+
+```json
+{ "code": "invalid-argument", "error": "Incorrect API key provided. You can obtain an API key from https://console.x.ai." }
+```
+
+### 1. The code is at the top level, and `error` is a string
+
+`providers/xai.ts` read `body.error.code`, which is the OpenAI-compatible
+envelope the SDKs document. Against the shape above that is `undefined`, so the
+code was always `null`.
+
+### 2. The code is hyphenated
+
+`isRefusalCode` compared against `invalid_argument`; the wire says
+`invalid-argument`. Even with the shape fixed, the comparison would have missed.
+
+Both defects land on the same side: a provider **refusal** reported as
+**`failed`** — and `failed` is the one outcome this product retries. The
+module's own comment, written before any real call, says why that is the
+expensive direction: *"misreading a moderation block as a transient failure
+would retry a prompt the provider has already declined, three times, and bill
+for each."* It was describing a bug it had.
+
+Fixed with `xaiErrorCode` and `xaiErrorMessage`, which read **both** shapes —
+top level first, because that is the one observed — and a normalised comparison
+that accepts either spelling. Both shapes are pinned in `xai.test.ts`, because
+the nested one is still what the documentation shows and may still arrive.
+
+### 3. A rejected key wears a refusal's clothes
+
+xAI answers a bad API key with exactly the code it uses for a moderation block.
+The code alone cannot tell them apart, and they are opposite facts: a rejected
+key reported as a refusal puts *"the generator would not make that scene"* on
+screen and sends somebody to rewrite a prompt that was never the problem, while
+the real fault is one line of configuration.
+
+So `isKeyRejection` matches one phrase — "incorrect api key", case-insensitive —
+and that branch is checked **before** the refusal branch in all three places a
+provider error is read. Matching on a message is fragile, which is why it is
+narrow: one phrase, and a miss costs only the wrong one of two no-cost
+sentences.
+
+### What this does not tell us
+
+The key in `apps/web/.env.local` is **rejected by xAI**, so the three things the
+handoff wanted checked against reality — that `request_id` comes back where the
+docs say, that a finished poll carries `video.duration`, and that the billed
+cost matches the console — remain unchecked. Nothing has been generated and
+nothing has been billed. Screenshot of the honest failure:
+`progress/d142-dev-generate-key-rejected-1440.png`.
+
 ## D161 — the brief's missing seven components are a field problem, and three of them must never be asked for
 
 1 December 2026. SCAN range D161–D169; D160 is the offer ladder on PR #56.
@@ -11733,6 +11908,274 @@ answer whenever the migration rate makes rule 2 uncomfortable.
 only #44 and #79 carry one. Preview probed by status code only:
 `video_assets`/`transcripts`/`renders` **200**,
 `brand_validations`/`brand_reviews` **404**.
+
+## D143 — content class is a type, not a column yet, and the four reliability controls wait for a table rather than pretend in memory
+
+**1 December 2026.** GEN range D140–D149; D141 and D142 were taken on
+25 November, so this is the lowest free number. Taken while reconciling PR #47
+with `main` and completing the authorised fixture packet.
+
+### Content class enters as an input, not as a result
+
+`lib/generation/content-class.ts` holds the three classes master §5 names, and
+`GenerationRequest.contentClass` is **required with no default**. That is the
+whole of "provider jobs never choose content class": the class is fixed before
+the request object exists, so there is no code path by which an adapter or a
+provider reply can set it. Nothing has to remember to check.
+
+Four choices inside it are worth the ink:
+
+1. **Immutable means immutable, not immutable upward.** `checkClassUnchanged`
+   refuses a *narrowing* relabel too. "Immutable" is simpler to reason about
+   than "immutable upward", and a narrowing relabel is how a publishable asset
+   quietly leaves an audit that filters on its class.
+2. **`preview_only` is absorbing in derivation.** One preview-only scene in a
+   cut makes the cut preview-only; there is no share small enough to stop
+   being preview material. Mixing `client_publishable` with
+   `internal_marketing` also falls to `preview_only` — two different rights
+   bases, and guessing which survived is the bug.
+3. **The module exports no way to promote.** No `promoteContentClass`, no
+   setter, no `force`. Promotion is not a guarded operation here; it is an
+   operation that does not exist, and a test asserts the export surface stays
+   that way. This follows `types.ts`'s own argument that *"a field that exists
+   is a field somebody fills in eighteen months from now, in a hurry, for a
+   good reason."*
+4. **The parser fails closed with no safe default.** `parseContentClass`
+   returns `null` for anything unrecognised, and callers must refuse. A parse
+   that silently yields the safest class turns a typo in `client_publishable`
+   into a preview asset nobody can find.
+
+**What this is not.** Enforcement lives in the type layer and these functions.
+There is **no database column** for content class, so the guarantee holds for
+artifacts flowing through `lib/generation` and not for anything written by
+another route. VT-05 is **fixture-passed, not system-enforced**, and the
+evidence log says so.
+
+**What belongs to VIDEO and is deliberately not duplicated:** the 20%
+generated-visual coverage ceiling. Coverage is a property of a finished
+timeline, which GEN cannot see. A fraction computed here would be a second
+answer that disagrees with the real one.
+
+### `maxSpendUsd` asks a different question from the ceilings
+
+The per-request ceiling and the monthly cap ask "can we afford this?". The new
+`GenerationRequest.maxSpendUsd` asks "did whoever ordered this know what it
+costs?". A caller that orders a six-second 720p clip while authorising two
+cents has mis-ordered, and billing it the real price because the system could
+afford it is how a caller's bug becomes our invoice. Checked first; the
+narrowest of the three wins; `NaN`, `Infinity` and negatives are refused as
+"not a spendable figure" rather than read as "no limit".
+
+### The four reliability controls are not built, and that is the decision
+
+Idempotency, atomic budget reservation, unknown-outcome reconciliation and
+cancellation are **not implemented**, and no in-memory stand-in was written.
+
+Each needs durable storage to mean anything:
+
+- two concurrent requests sharing an idempotency key must collide on a
+  **unique constraint**; a process-local map collides only with itself;
+- a reservation must be an atomic insert that later readers see — today's
+  `checkGenerationSpend` reads the month's spend, decides, then submits, so
+  two concurrent runs read the same figure and both pass;
+- a provider request id must **survive the process** that lost the response,
+  or there is nothing to reconcile against;
+- a terminal cancellation state is a row, not a variable.
+
+An in-memory version would pass its own tests and fail in production in
+exactly the cases these controls exist for. Writing one and calling it
+protection is worse than not having it, because the next person reads the test
+names and stops worrying.
+
+**So they wait for a table — and the table waits for its turn.** Vlad's rule of
+1 December: GEN must not introduce a third unmerged migration into the shared
+preview database. VIDEO's PR #44 owns the preview ledger today
+(`20261125183653`); SCAN's #79 is next (D170, D171). GEN is third in that queue
+by sequence, not by importance. Design and tests may proceed; application may
+not, and applying one is a protected operation either way.
+
+Recorded here so the gap is a decision with a reason rather than an omission
+somebody later mistakes for an oversight. `checkGenerationSpend` is described
+in the evidence log as a **pre-flight check**, never as an enforceable cap.
+
+## D144 — the generated-asset route is authorised by a directory the caller cannot name
+
+**1 December 2026.** GEN range D140–D149; D141, D142 and D143 are taken.
+Vlad approved correcting this explicitly, and made it mandatory before #47 is
+eligible for merge.
+
+### The hole
+
+`app/api/generation/asset/[file]/route.ts` authenticated the caller and then
+served any asset whose name they knew. A signed-in member of workspace A could
+fetch workspace B's generated scene. **The route's own header said so** — it
+was written down when the route was built, judged acceptable because the
+feature flag is off, and left.
+
+A flag is not an authorisation. It is one environment variable between a known
+cross-workspace read and production.
+
+### Why the obvious fixes were wrong
+
+- **A workspace id in the request.** Then the request carries the thing being
+  checked, and the check is "does this id match the id you sent".
+- **A workspace id in the file name.** The name is client-visible, therefore
+  client-suppliable. Vlad's directive names this specifically: a workspace in
+  a filename is not sufficient authorisation on its own.
+- **A row recording the owner.** Correct, and unavailable: `agent_runs` stores
+  the run and not the file, and no `generated_assets` table exists in any
+  migration. Adding one is a migration, and GEN is third in the shared-preview
+  queue behind #44 and #79.
+
+### What was done
+
+**A directory per workspace, and the id never travels.** The writer takes it
+from `GenerationRequest.workspaceId`, which the server built. The reader takes
+it from the authenticated session via `getOwnedWorkspace()`. The HTTP request
+carries a file name and nothing else.
+
+So a forged workspace id is not *refused* — it is **unrepresentable**. There is
+no parameter to forge. That is a stronger property than validation, and it is
+the one worth having, because validation is a check somebody can forget to
+call and an absent parameter is not.
+
+Four supporting choices:
+
+1. **`isWorkspaceSegment` accepts a UUID and nothing else.** Rejecting rather
+   than escaping keeps `..`, separators, NUL bytes, absolute paths and the
+   empty string out by construction. These ids come from Postgres; anything
+   else did not come from the database and has no business naming a directory.
+2. **404, never 403.** A 403 confirms the asset exists, which is itself a
+   disclosure. "Not yours" and "not there" are the same answer from outside.
+3. **Unknown ownership fails closed.** A signed-in user whose workspace does
+   not resolve gets the same 404.
+4. **Legacy flat assets became unreachable, deliberately.** Bytes written
+   before the namespace have no provable owner. Keeping them readable to
+   preserve a working preview is precisely the weakening being removed.
+
+**The delivery policy is enforced at the boundary, not only in the helper.**
+The route checks `checkDestination('preview_only', 'studio-preview')` and
+assumes the most restrictive class, because slice 1 stores no class with the
+bytes and an unknown class must not be waved through. When durable provenance
+lands, the stored class replaces the assumption and the call site does not move.
+
+### The distinction this makes, which matters more than the fix
+
+`content-class.test.ts` and `asset-file.test.ts` are **isolated policy tests**:
+they prove the predicates are right. They cannot prove a route calls them, and
+the bug was never a wrong predicate — `isServableAssetName` was always correct.
+It was a boundary that did not ask.
+
+So `route.test.ts` is **integrated enforcement**: real temp directory, real
+bytes, real path resolution, mocked identity only. 19 tests covering Vlad's ten
+required cases. **A passing policy test is not a passing boundary**, and this
+log should not be read as if it were.
+
+### Evidence
+
+Gates on the reconciled branch: lint clean, typecheck 4 packages, **2139 tests
+across 110 files**, build, licence-check 443 packages. Generation and route
+suites: 234 + 19. All **fixture or local**; nothing live.
+
+## D145 — the writer's workspace is a proof the caller cannot fabricate, not a string it hands over
+
+**1 December 2026.** GEN range D140–D149; D141 through D144 are taken. This
+completes the correction D144 began, and it is the limitation D144's own
+checkpoint wrote down rather than a new discovery.
+
+### What was left open, in the words it was recorded in
+
+`docs/PROGRESS.md`, at the GEN checkpoint:
+
+> **The writer's workspace is trusted, not re-authorised.** `defaultSaveBytes`
+> namespaces by `GenerationRequest.workspaceId`. That value is server-built and
+> the dev screen takes it from `getOwnedWorkspace()`, so it is sound **today** —
+> but nothing in the generation layer re-checks it at write time. A future
+> caller constructing a request with someone else's workspace id would write
+> into their directory and no test would fail.
+
+D144 closed the **read** path by removing the parameter: the route takes a file
+name and resolves the workspace from the session, so there is nothing to forge.
+The write path could not use that trick. The writer sits three layers below the
+session — an adapter, called by `runGeneration`, called by an action — and a
+string that has travelled that far is indistinguishable from any other string.
+
+### The decision
+
+`GenerationRequest.workspaceId: string` becomes
+`GenerationRequest.workspace: WorkspaceAuthority`. An authority is obtainable
+only from `authoriseWorkspace`, which runs an injected membership check and
+fails closed; it carries a module-private `Symbol` the module never exports, so
+`{ workspaceId: theirs } as WorkspaceAuthority` is rejected at the boundary
+rather than believed. `workspaceIdOf` is what every boundary that namespaces,
+writes or spends calls, and it throws on anything unminted.
+
+Three boundaries now read it that way: `generationWorkspaceDirectory` (so the
+write lands in an authorised directory or nowhere), `checkGenerationSpend` (so
+the budget charged is the budget the caller may spend from), and `runGeneration`
+at step **zero** — before screening, before the cap, before an adapter is
+chosen, so an unauthorised request reaches neither the provider nor `agent_runs`.
+
+### Why a branded string, or a write-time database read, were both rejected
+
+- **A branded `string`** would have been smaller and is defeated by one `as`
+  cast in a file nobody reads closely. The runtime symbol means the cast throws
+  where it is used rather than succeeding where it is written.
+- **Re-querying membership inside the writer** would be the strongest check and
+  needs a Supabase client in the adapter plus the actor's identity, which the
+  adapter does not have and should not acquire. The authority is the same
+  answer carried instead of fetched twice.
+- **Keeping `workspaceId` beside the authority** was considered and rejected on
+  this codebase's own rule: two expressions for "which workspace" is how a
+  preview starts 404ing on a file sitting on disk. One field, one reader.
+
+### What this is not, stated so nobody reads it as more
+
+1. **It is a provenance proof, not a live subscription.** The check happens
+   once; a membership revoked between the mint and the write is not detected.
+   `verifiedAt` makes that window visible rather than invisible, and it is
+   bounded by one request. There is a test asserting this limit exists, rather
+   than prose hoping somebody notices.
+2. **It is not row-level security.** Ownership is still filesystem layout.
+   There is no per-asset provenance record anywhere — `agent_runs` stores the
+   run, not the file — and anything with filesystem access bypasses the scheme.
+   VIDEO's storage bucket and its RLS review remain the authoritative answer;
+   when it lands, `saveBytes` is the one function that changes and the
+   directory scheme should be **deleted** rather than kept alongside.
+3. **`authoriseWorkspace` will mint for any well-formed id if handed a
+   predicate that always says yes.** That is what the test fixture does. The
+   guarantee is therefore not "nobody can mint" — it is "nothing can mint from
+   a value a client supplied, and the minters are counted". Which is why:
+
+### The minters are asserted, not agreed
+
+`workspace-authority.test.ts` walks `apps/web`, excludes tests, and asserts
+that exactly two non-test files import the minting function —
+`owned-authority.ts`, which derives the id from the session through RLS, and
+`authority-fixtures.ts` — and that **no non-test file imports the fixtures**.
+The discipline is `server-only.test.ts`'s, applied to a second boundary: a
+convention nothing enforces is how `defaultSaveBytes` came to trust a string.
+
+The looser first version of that test matched the bare name and failed on a doc
+comment in `types.ts`. Recorded because a rule that cries wolf is a rule
+somebody widens.
+
+### Evidence
+
+Gates, local, on this branch: `lint` clean · `typecheck` 4 packages ·
+**2,174 tests across 111 files** (from 2,139 across 110) · `build` ·
+`licence-check` 443 packages, GSAP scope clean.
+
+`lib/generation` plus the asset route: **288 tests** (from 253). The new file
+adds 35, covering the six cases Vlad named — authorised creation, unauthorised
+cross-workspace creation, forged identity, missing authorisation, removed
+membership, fail-closed — plus the two minter assertions. The writer cases run
+against a **real temp directory and a real `mkdir`**, through the adapter's
+*default* `saveBytes` rather than the injected seam, because the injected seam
+is precisely the thing that cannot fail this way.
+
+All **fixture or local**. Nothing live, nothing database-tested, nothing
+commercially accepted.
 
 ## D172 — configuring the preview secrets turned an advisory gate into a blocking one, so the stuck migration now freezes every pull request, not just the ones carrying a migration
 

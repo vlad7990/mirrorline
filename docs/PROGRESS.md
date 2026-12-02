@@ -8217,10 +8217,70 @@ else's resize of the render we already paid for — we do that resize ourselves 
 composite time, once, for nothing. The renderer exports 1080×1920, so a
 generated scene is upscaled about 1.5× when it is cut in.
 
+## 25 November 2026, evening · the generation screen runs end to end (D141, D142)
+
+**What a user can now do.** Set `GENERATION_ENABLED=1`, sign in, and open
+**`/app/dev/generate`**. The screen says which adapter this deployment will use
+and why, what the month has cost against its ceiling, and then generates one
+scene on a press — screening the prompt, reading the month and checking the cap,
+calling a provider, and writing the outcome to `agent_runs`, in that order,
+whatever the outcome. It is a developer screen: behind a flag, outside the
+studio's route group, with no sidebar and no link from anywhere a client goes.
+
+**Demoable with no key at all**, which is why it was worth building before one
+arrived. With no `XAI_API_KEY` the sample adapter answers and the result carries
+**"Sample data"** beside the AI badge, the full provenance line — adapter,
+model, billed cost, the request time, "watermark: not stated — we label it
+ourselves" — and no preview, because a sample has no bytes and a placeholder
+would be the lie that travels furthest.
+
+![The dev screen with the sample adapter answering, labelled "Sample data"](progress/d141-dev-generate-sample-1440.png)
+
+**The refusal is the half worth watching.** "Load a prompt we refuse" puts a
+named public figure in the box; the press is turned down by our own filter
+before any money moves, with the rule on screen (`named-person`), **$0.0000 —
+nothing was called**, and the sentence the ledger holds. The row really lands:
+reading `agent_runs` back with the service role after a run shows
+`{agent: media_generator, status: refused, usd: 0, reason: "the scene named a
+real public figure"}`, followed by the `ok` row from the next press.
+
+![A prompt refused by our own filter, with the rule named and nothing spent](progress/d141-dev-generate-refused-1440.png)
+
+At 390px it is a single column with no horizontal overflow (measured, 0px).
+
+![The same screen at 390px](progress/d141-dev-generate-390.png)
+
+**Three things it found by being run**, none of which any test could see:
+
+1. **The ledger write was failing silently.** `agent_runs` revokes insert from
+   `authenticated` (D96, D115), so every press logged `permission denied` into
+   the server console and the ledger stayed empty — swallowed by design, so a
+   lost log line never turns a finished clip into a failed one. Generation now
+   writes with the service-role client, as the scan always has.
+2. **A controlled `<textarea>` broke hydration**, leaving the form's buttons
+   inert while the screen looked finished. Now uncontrolled, with a ref.
+3. **xAI's real error shape is not the documented one** — the code is at the
+   top level, and hyphenated — so every provider refusal was being reported as
+   a retryable failure. Fixed, with both shapes pinned in tests (D142).
+
+**The live path is still unverified, and not for want of trying.** The key now
+in `apps/web/.env.local` is rejected by xAI: `{"code":"invalid-argument",
+"error":"Incorrect API key provided."}`. Nothing has been generated and nothing
+has been billed. The screen reports it honestly — "Generation is not configured
+on this environment", logged as *the provider rejected the API key* — rather
+than blaming the prompt, which is a mapping that had to be added for it.
+
+![The honest failure when the provider rejects the key](progress/d142-dev-generate-key-rejected-1440.png)
+
+`lint`, `typecheck`, **1465 tests** and `build` are green.
+
 ### Needs Vlad
 
-1. **`XAI_API_KEY` in `apps/web/.env.local`** — unblocks steps 4 and 6. Preview
-   only. Nothing else is waiting.
+1. **A working `XAI_API_KEY` in `apps/web/.env.local`.** The one there now is
+   rejected by xAI — see the screenshot above and D142. Preview only. With a
+   working key the three reality checks in the handoff can finally run: that
+   `request_id` comes back where the docs say, that a finished poll carries
+   `video.duration`, and that the billed figure matches the console.
 2. **Buy zero data retention on the xAI account.** Approved in principle; it is
    an Order Form line item rather than a flag, so it needs doing on the
    account. Until it is, xAI holds inputs and outputs for 30 days by default.
@@ -9489,3 +9549,131 @@ Geist Serif display headings, format cards with a fit meter, and an honest
 reason. The one cosmetic nit is the e2e uniqueness suffix leaking into the
 client-facing headline (`independent dog trainers mx4wace6pjpl`, twice) — a
 fixture artefact, in #79's file, deliberately left alone.
+
+# GEN — checkpoint and ownership handoff, 1 December 2026
+
+Written at Vlad's instruction to close this session cleanly. **No reliability
+implementation was begun, no migration executed, no provider call made, no
+merge performed.**
+
+## Who did this work, which you need to know before trusting it
+
+**The SCAN session performed this work in `mirrorline-gen`.** It is not the
+original GEN session. Before anything was written, ownership was checked:
+
+| Check | Result |
+|---|---|
+| Reflog | no activity between 25 Nov 18:19 and this session |
+| Working tree | clean, 0 stashes, no `.git` lock files |
+| Processes with cwd in the worktree | 19, **all MCP servers** (pinecone, context7, claude-mem) started 25 Nov 12:41 with an inherited cwd — read-only, not writers |
+
+So no concurrent session was displaced. **The handoff a future GEN session
+needs is one line: pull `feat/ai-generation-v4-dev-screen` before touching
+it.** Four commits are on the remote that were not there on 25 November.
+
+## State, verified at the time of writing
+
+| | |
+|---|---|
+| Worktree | `/Users/vladb/Developer/mirrorline/mirrorline-gen` |
+| Branch | `feat/ai-generation-v4-dev-screen` |
+| HEAD | **`2a93bb9324e51b08a97f4908f1edaf00cf29c1e9`** |
+| Working tree | **clean** — 0 changes, 0 stashes |
+| Pushed | local **==** `origin/feat/ai-generation-v4-dev-screen` |
+| Against `main` | **4 ahead, 0 behind** |
+| PR #47 | **OPEN**, `MERGEABLE`, `UNSTABLE`, **auto-merge OFF** |
+| Monitors / background operations | **none running** |
+
+**CI is fresh on this exact HEAD**, which matters because the previous greens
+were six days stale:
+
+```
+changes          SUCCESS
+verify           SUCCESS     ← lint, typecheck, tests, build, licence, migration-safety
+pipeline         SUCCESS
+preview-schema   FAILURE     ← PR #44's 20261125183653, not ours
+e2e              SKIPPED     ← needs preview-schema
+```
+
+## What is preserved at `2a93bb9`
+
+- **PR #47 reconciled with `main`** — was 97 behind; one append-at-end conflict
+  in `docs/DECISIONS.md`, no code conflicts. D141/D142 and D161–D171 both kept
+  in ascending order; nothing renumbered or dropped.
+- **D143** — content class as an input rather than a result; `maxSpendUsd`;
+  and the recorded decision *not* to fake the four reliability controls in
+  memory.
+- **D144** — the generated-asset authorisation fix.
+- **E-GEN-001 … E-GEN-006** in `docs/evidence/gen/EVIDENCE_LOG.md`.
+- **Test counts, all fixture or local, nothing live:** **2,139 repository-wide
+  across 110 files**; **234** in `lib/generation`; **19** asset-route security
+  tests.
+
+## Security limitations that survive this checkpoint
+
+Written out rather than implied, because the fix is real and partial.
+
+1. **The writer's workspace is trusted, not re-authorised.**
+   `defaultSaveBytes` namespaces by `GenerationRequest.workspaceId`. That value
+   is server-built and the dev screen takes it from `getOwnedWorkspace()`, so
+   it is sound **today** — but nothing in the generation layer re-checks it at
+   write time. A future caller constructing a request with someone else's
+   workspace id would write into their directory and no test would fail. The
+   read path is authorised; the write path is *trusted by construction*.
+2. **Ownership is filesystem layout, not a row.** Durable and
+   server-controlled, and weaker than RLS: anything with filesystem access
+   bypasses it, and there is still **no per-asset provenance record** anywhere
+   — `agent_runs` stores the run, not the file, and no `generated_assets`
+   table exists in any migration.
+3. **The authoritative answer is VIDEO's storage bucket and its RLS review.**
+   When it lands, `saveBytes` is the one function that changes, the stored
+   content class replaces the route's most-restrictive assumption, and the
+   directory scheme should be **deleted** rather than kept alongside.
+4. **Legacy flat assets are unreachable, deliberately.** Bytes written before
+   the namespace have no provable owner, so any preview recorded before today
+   will 404. That is the correct outcome, not a regression to fix.
+5. **VT-05 is enforced at one boundary.** `content-class.ts` passes its 34
+   policy tests and the asset route enforces them. **No other boundary has
+   been shown to enforce them**, because no other boundary serves these bytes
+   yet. A passing policy test is not a passing boundary.
+6. **`GENERATION_ENABLED` must stay off in production** until the live-provider
+   and safety acceptance work is done. The flag is an extra guard, not the
+   authorisation — both are now enforced, and tested together.
+
+## Owner decisions recorded at this checkpoint
+
+- **The GEN reliability packet is prepared separately from PR #47.** Approved.
+  #47 is a security fix plus content-class work carrying **no migration**;
+  attaching an unapplied migration would couple a mergeable change to a
+  blocked queue position.
+- **Migration sequence, unchanged:** **VIDEO #44 → SCAN #79 → GEN
+  reliability.** D170 and D171 preserved.
+- **Preparing GEN migration source locally is authorised. Applying it to
+  shared preview or to production is not** — not by CI, not by hand.
+- No live xAI call, no paid generation, no client material to a provider, no
+  zero-data-retention purchase. The AUP "reselling Output" question stays with
+  counsel.
+
+## Where the next session picks up
+
+Not started, and deliberately: **workspace-scoped idempotency, atomic budget
+reservation, provider-operation persistence, uncertain-outcome reconciliation,
+durable cancellation, cost settlement, reservation release.**
+
+The assessment that shapes them, so it is not re-derived: **`agent_runs`
+cannot be safely extended for this.** It is an append-only completed-run
+ledger with no uniqueness constraint available for an idempotency key and no
+notion of an open reservation. Overloading it would make *"what did we spend"*
+and *"what might we spend"* the same column. A dedicated minimum additive
+table is the honest answer — with RLS, least privilege, and a
+`security definer` function carrying explicit authorisation checks and a
+pinned `search_path`.
+
+`checkGenerationSpend` remains a **pre-flight check against the cumulative
+monthly ledger** — racy under concurrency, correct for one request at a time,
+and described that way everywhere. It is not a reservation and must not be
+reported as one.
+
+**VT-03 stays blocked.** Re-verified today: no canonical Video Manifest, no
+JSON Schema, and no `ARCHITECTURE_V1_1_RECONCILIATION.md` on `main` or on #44.
+No competing manifest was introduced and no fixture compatibility was claimed.

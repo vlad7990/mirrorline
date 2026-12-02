@@ -48,6 +48,14 @@
  * code rather than in a plan.
  */
 
+import type { ContentClass } from './content-class'
+import type { WorkspaceAuthority } from './workspace-authority'
+
+/** Re-exported so a consumer needs one import for the request and its class. */
+export type { ContentClass } from './content-class'
+/** And for the request and the proof its workspace was authorised. */
+export type { WorkspaceAuthority } from './workspace-authority'
+
 /** A clip to play under a voice-over, or a still. */
 export type GenerationKind = 'clip' | 'image'
 
@@ -140,7 +148,23 @@ export interface BeatRef {
  * blob.
  */
 export interface GenerationRequest {
-  readonly workspaceId: string
+  /**
+   * Whose workspace this is for, as a proof rather than as a string.
+   *
+   * **This field used to be `workspaceId: string`, and the change is the
+   * security fix.** Every boundary that namespaces, writes or spends by
+   * workspace reads it through `workspaceIdOf`, which rejects anything that did
+   * not come from `authoriseWorkspace`. The GEN checkpoint named the hole this
+   * closes: the writer's workspace was *trusted by construction* — sound for
+   * the one caller that existed, and silently wrong for the next one.
+   *
+   * A caller cannot build one of these. It obtains one from
+   * `ownedWorkspaceAuthority()` (the session's own workspace, through RLS) or
+   * from `authoriseWorkspace()` with its own membership check. So a request
+   * naming somebody else's workspace is not refused downstream — it cannot be
+   * constructed upstream.
+   */
+  readonly workspace: WorkspaceAuthority
   readonly beat: BeatRef
   /**
    * The scene, described. Written by the script agent from the client's own
@@ -154,6 +178,33 @@ export interface GenerationRequest {
   /** Clips only. Bounded by `MAX_CLIP_SECONDS`, not by the provider's maximum. */
   readonly seconds?: number
   readonly resolution: Resolution
+  /**
+   * What this scene may ever become. **Required, with no default.**
+   *
+   * Master §5: the classes are "immutable per artifact lineage", and "provider
+   * jobs never choose content class". Both halves are enforced by this being an
+   * input rather than something the adapter or the response decides — there is
+   * no code path by which a provider reply can set it, because it is already
+   * fixed before the request is built.
+   *
+   * Required rather than defaulted to `preview_only`, on the reasoning
+   * `parseContentClass` is documented with: a default is a decision nobody
+   * made, and the one time it is wrong is the time it matters.
+   * `content-class.ts` holds the rule; this field is where it enters.
+   */
+  readonly contentClass: ContentClass
+  /**
+   * The ceiling this one request is authorised to spend, in dollars.
+   *
+   * Distinct from the monthly cap and from `MAX_GENERATION_REQUEST_USD`, and
+   * narrower than both: those are limits the system imposes, this is the
+   * exposure the **caller** authorised. A caller that orders a six-second 720p
+   * clip while authorising two cents is refused rather than billed the real
+   * price, because the gap means the caller is wrong about what it ordered.
+   *
+   * Checked before submission, never after.
+   */
+  readonly maxSpendUsd: number
 }
 
 /**
