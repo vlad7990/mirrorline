@@ -12,6 +12,7 @@ import { AI_NOTE } from '@/lib/report/print-notes'
 import type { ReportSnapshot } from '@/lib/report/snapshot'
 import {
   materialOmissions,
+  reportReference,
   type CoverData,
   type FormatCardData,
   type GuaranteeData,
@@ -189,8 +190,13 @@ function Cover({
         {data.platforms.length === 0 ? null : (
           <CoverRow label="Observed on">{data.platforms.join(' · ')}</CoverRow>
         )}
-        <CoverRow label="Report">
-          <span className="machine">{data.reportId}</span>
+        {/* RQ-02. A 36-character UUID was the most prominent string on the
+            cover after the client's own name. The reference a person quotes
+            back on a call is short; the full id stays below it, small, because
+            support still needs to look the row up. */}
+        <CoverRow label="Report reference">
+          <span className="machine">{reportReference(data.reportId)}</span>
+          <span className="ms-2 text-caption text-text-muted">{data.reportId}</span>
         </CoverRow>
       </dl>
       {isSample ? null : (
@@ -294,8 +300,8 @@ function PrintCover({
         {/* The report id on the cover, because this is the artefact that gets
             forwarded and a support question about it starts with "which one". */}
         <div>
-          <dt>Report</dt>
-          <dd>{data.reportId}</dd>
+          <dt>Report reference</dt>
+          <dd>{reportReference(data.reportId)}</dd>
         </div>
       </dl>
 
@@ -365,6 +371,12 @@ function ScanMetrics({ data }: { readonly data: ScanCountsData }) {
 const BASIS_LABEL: Readonly<Record<string, string>> = {
   posts: 'From posts we observed',
   guidance: 'From published guidance',
+  // RQ-03. The write leg said "posts" and the research leg observed none, so
+  // we cannot stand behind either label. Saying so is the honest option; the
+  // alternatives are relabelling it guidance, which asserts a provenance
+  // nobody established, or dropping the finding, which hides a claim that may
+  // be true. The reasoning is in `view-model.ts`.
+  unverifiable: 'Source could not be verified',
 }
 
 /** The same distinction, inline, where a full badge would be heavier than the line. */
@@ -415,7 +427,7 @@ function KeyFindings({ findings }: { readonly findings: readonly KeyFindingData[
                   published guide changes how much weight it carries, so it sits
                   on the claim rather than in a footnote. */}
               <span className="inline-flex rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
-                {BASIS_LABEL[finding.basis] ?? 'Source not stated'}
+                {BASIS_LABEL[finding.provenance] ?? 'Source not stated'}
               </span>
               {finding.brandRisk === null ? null : (
                 <p className="m-0 text-meta text-text-muted">
@@ -459,6 +471,16 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
                 value={card.fit}
                 valueText={`${card.fit} out of ${FIT_MAX}`}
               />
+              {/* RQ-05. A number out of ten beside a filled bar reads as a
+                  measurement, and this one is not: `fit` is the agent's
+                  judgement of how well the format suits *this* profile
+                  (`12 §1`'s `fit_score`). Saying so costs one line and stops
+                  the reader taking it for observed reach. The reason sits
+                  underneath, which is the part that actually argues it. */}
+              <p className="m-0 text-caption text-text-muted">
+                How well this format suits your business, judged by the agent against your profile.
+                It is not a measure of views, reach or growth.
+              </p>
               {card.fitReason === null ? null : (
                 <p className="m-0 text-meta text-text-muted">{card.fitReason}</p>
               )}

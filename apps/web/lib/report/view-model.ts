@@ -132,6 +132,24 @@ export interface CoverData {
   readonly platforms: readonly string[]
 }
 
+/**
+ * A report id a person can read out over the phone (RQ-02).
+ *
+ * The stored id is a UUID, and it was the most prominent string on the cover
+ * after the client's own name. This is a **presentation of the same id**, not
+ * a second identifier: the first eight hex characters, uppercased and split.
+ * Nothing stores it, nothing looks a report up by it, and the full id stays on
+ * the cover underneath so support can still find the row.
+ *
+ * Collisions are possible in principle and do not matter: this is a label for
+ * a human conversation, and the thing it labels is printed beside it.
+ */
+export function reportReference(reportId: string): string {
+  const hex = reportId.replace(/[^0-9a-f]/gi, '').toUpperCase()
+  if (hex.length < 8) return reportId
+  return `MR-${hex.slice(0, 4)}-${hex.slice(4, 8)}`
+}
+
 /** The honest half of scan metrics: counts of things we really looked at. */
 export interface ScanCountsData {
   readonly postsObserved: number
@@ -142,8 +160,18 @@ export interface ScanCountsData {
 
 export interface KeyFindingData {
   readonly headline: string
-  /** `posts` or `guidance`. Shown, because P1.9 makes it a claim. */
+  /** `posts` or `guidance`, **as the write leg claimed it**. Kept verbatim. */
   readonly basis: Claim['basis']
+  /**
+   * The basis after reconciling it against what the scan actually observed.
+   *
+   * `basis` is written by the write leg; `postsObserved` is counted by the
+   * research leg from `examples`. Nothing used to compare them, so a report
+   * could print "0 public posts observed" at the top and badge a finding
+   * "From posts we observed" below it. `unverifiable` is that contradiction,
+   * named rather than resolved — see `keyFindings`.
+   */
+  readonly provenance: Claim['basis'] | 'unverifiable'
   /** Set when the finding takes a side in the niche. */
   readonly brandRisk: string | null
 }
@@ -214,14 +242,31 @@ export function platformsObserved(findings: NicheReportFindings): readonly strin
  * Fewer than three is returned as fewer than three. Padding to three with
  * topics the scan did not treat as findings would be inventing a finding.
  */
+/**
+ * Reconcile what a claim says it rests on against what the scan actually saw.
+ *
+ * A claim badged `posts` in a report that observed **no** posts is a
+ * contradiction, and there are three things we could do with it. Relabel it
+ * `guidance` — a quiet repair that asserts a provenance nobody established.
+ * Drop the finding — hides a claim that may be perfectly true, to tidy a
+ * badge. Or say we cannot vouch for where it came from, which is the only one
+ * of the three that is honest, and is what `unverifiable` is.
+ */
+function provenanceOf(claim: Claim, postsObserved: number): KeyFindingData['provenance'] {
+  if (claim.basis === 'posts' && postsObserved === 0) return 'unverifiable'
+  return claim.basis
+}
+
 export function keyFindings(findings: NicheReportFindings): readonly KeyFindingData[] {
   const claims: readonly Claim[] = [...findings.topHooks, ...findings.topics]
   const observed = claims.filter((claim) => claim.basis === 'posts')
   const guidance = claims.filter((claim) => claim.basis !== 'posts')
+  const postsObserved = findings.examples.length
 
   return [...observed, ...guidance].slice(0, KEY_FINDINGS_WANTED).map((claim) => ({
     headline: claim.text,
     basis: claim.basis,
+    provenance: provenanceOf(claim, postsObserved),
     brandRisk: claim.brandRisk,
   }))
 }
