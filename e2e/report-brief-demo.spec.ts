@@ -64,6 +64,7 @@ import { restUpdate } from '../apps/web/lib/supabase/rest'
 import { onlyProject } from './helpers/project-gate'
 import {
   createConfirmedUser,
+  findOwnedWorkspaceId,
   newRunId,
   seedNicheReport,
   supabaseConfig,
@@ -82,6 +83,17 @@ const MINIMUM_PDF_BYTES = 30_000
 
 /** No run id: this string is the report's customer-facing title (RQ-01). */
 const DEMO_NICHE = 'independent dog trainers'
+
+/**
+ * The designation, on the data rather than bolted onto the chrome (RQ-18).
+ *
+ * `SampleDataLabel` already exists and renders on `snapshot.isSample`, but the
+ * report route hardcodes `isSample: false` and nothing persists it — that needs
+ * a column, and a migration is not authorised. So the designation goes where
+ * this fixture can legitimately put it: the trading name, which the cover and
+ * the print cover both show in their largest metadata slot.
+ */
+const DEMO_BRAND = 'Maya Torres Coaching — FIXTURE DEMONSTRATION, not a real client'
 
 /**
  * Nine of the eleven §7.1 components. `validation` and `handoff` are minted by
@@ -143,8 +155,8 @@ const DEMO_BRIEFS: readonly DemoBrief[] = [
     formatName: 'The correction',
     hook: 'You are not calling your dog wrong. You are calling them too late.',
     beats: [
+      { label: 'Hook', text: 'You are not calling your dog wrong. You are calling them too late.' },
       { label: 'Setup', text: 'Most owners call once, get ignored, then call louder.' },
-      { label: 'Why it fails', text: 'By the second call the word already means "ignore me".' },
       { label: 'Payoff', text: 'Reward the head turn, not the arrival. The turn is the decision.' },
       { label: 'Call to action', text: 'Try it on one walk this week and watch the turn.' },
     ],
@@ -188,9 +200,9 @@ const DEMO_BRIEFS: readonly DemoBrief[] = [
     formatName: 'The myth',
     hook: 'A prong collar will not teach your dog to come back.',
     beats: [
-      { label: 'The claim', text: 'The collar is sold as a recall fix.' },
-      { label: 'What it does', text: 'Pressure interrupts a behaviour. It does not teach one.' },
-      { label: 'What to do instead', text: 'Pay the recall better than the environment does.' },
+      { label: 'Hook', text: 'A prong collar will not teach your dog to come back.' },
+      { label: 'Setup', text: 'It is sold as a recall fix, and pressure only interrupts a behaviour.' },
+      { label: 'Payoff', text: 'Pay the recall better than the environment does.' },
       { label: 'Call to action', text: 'Ask me what I would use instead for your dog.' },
     ],
     footage: [
@@ -232,9 +244,9 @@ const DEMO_BRIEFS: readonly DemoBrief[] = [
     formatName: 'The walkthrough',
     hook: 'Settle is a skill you pay for, not an order you give.',
     beats: [
-      { label: 'Step one', text: 'Mat down, no cue, pay any weight that drops onto it.' },
-      { label: 'Step two', text: 'Wait for the sigh. That is the nervous system, not obedience.' },
-      { label: 'Step three', text: 'Add the word once the behaviour is already happening.' },
+      { label: 'Hook', text: 'Settle is a skill you pay for, not an order you give.' },
+      { label: 'Setup', text: 'Mat down, no cue, pay any weight that drops onto it.' },
+      { label: 'Payoff', text: 'Add the word once the behaviour is already happening.' },
       { label: 'Call to action', text: 'Save this and film your dog on day one and day seven.' },
     ],
     footage: [
@@ -379,6 +391,15 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     expect(patched.ok, `could not seed the complete brief: ${patched.errorMessage ?? ''}`).toBe(true)
     expect(patched.rows).toHaveLength(1)
 
+    const workspaceId = await findOwnedWorkspaceId(config, userId)
+    expect(workspaceId, 'no workspace for the seeded report').not.toBeNull()
+    const branded = await restUpdate(
+      { url: config.url, apiKey: config.secretKey, accessToken: config.secretKey },
+      `client_profiles?workspace_id=eq.${workspaceId}`,
+      { brand_name: DEMO_BRAND },
+    )
+    expect(branded.ok, `could not designate the fixture: ${branded.errorMessage ?? ''}`).toBe(true)
+
     await page.setViewportSize({ width: 1440, height: 1200 })
     await page.goto(`/app/report/${report.id}`)
 
@@ -390,6 +411,19 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
 
     // Three briefs, on three distinct formats.
     await expect(page.getByRole('heading', { level: 2, name: /Your first 3 videos/ })).toBeVisible()
+
+    // RQ-18: the designation is on the cover, where a reader meets it first.
+    // `.filter({ visible: true })` rather than `.first()`: D169's print-only
+    // cover carries the trading name too, and the first match is the hidden
+    // one. `.first()` would have "passed" by asserting an invisible element.
+    await expect(
+      page.getByText(/FIXTURE DEMONSTRATION, not a real client/).filter({ visible: true }).first(),
+    ).toBeVisible()
+
+    // RQ-02 completeness: the briefs must actually be complete, and the
+    // header's wording must come from the validator rather than the count.
+    await expect(page.getByText(/3 complete briefs/)).toBeVisible()
+    await expect(page.getByText(/Still to be filled in on this brief/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'The myth', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'The walkthrough', exact: true })).toBeVisible()
 
@@ -435,13 +469,13 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
 
     await page.screenshot({
       fullPage: true,
-      path: path.join(SHOTS, 'report-brief-v2--1440--light.png'),
+      path: path.join(SHOTS, 'report-brief-v3--1440--light.png'),
     })
 
     await page.setViewportSize({ width: 390, height: 1400 })
     await page.screenshot({
       fullPage: true,
-      path: path.join(SHOTS, 'report-brief-v2--390--light.png'),
+      path: path.join(SHOTS, 'report-brief-v3--390--light.png'),
     })
 
     // ----------------------------------------------------------------------
@@ -462,10 +496,10 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
 
     await page.screenshot({
       fullPage: true,
-      path: path.join(SHOTS, 'report-brief-v2-print--cover.png'),
+      path: path.join(SHOTS, 'report-brief-v3-print--cover.png'),
     })
 
-    const file = path.join(SHOTS, 'report-brief-v2.pdf')
+    const file = path.join(SHOTS, 'report-brief-v3.pdf')
     const bytes = await page.pdf({ format: 'A4', path: file, printBackground: true })
 
     expect(bytes.byteLength).toBeGreaterThan(MINIMUM_PDF_BYTES)
