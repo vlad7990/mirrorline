@@ -55,6 +55,11 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
 import { hasAnthropicKey } from '../agents/anthropic-client'
+import {
+  measureEvidenceBacking,
+  unresolvedFormatNames,
+  type EvidenceBacking,
+} from '../guarantee/evidence-backing'
 import { missingComponents } from '../guarantee/from-briefs'
 import type { BriefComponent } from '../scripts/brief-contract'
 import { parseVideoIdeas } from '../scripts/video-idea'
@@ -245,7 +250,36 @@ interface Measurement {
   /** The components an idea was asked for and did not carry, named. */
   readonly missing: readonly string[]
   readonly reasons: readonly string[]
+  /**
+   * What the evidence alone says about the guarantee (#87).
+   *
+   * `evidenceRefs` above is one unclassified total, and E-02's scoring asks
+   * per case for a *distinct qualifying format count*. A total cannot answer
+   * that: three kept references are equally three qualifying observations and
+   * three published guides. EV-4 ran into exactly this — two of its three runs
+   * reported `examples=0/0` and nothing said whether their briefs were still
+   * post-backed through the research sources.
+   */
+  readonly backing: EvidenceBacking
+  /**
+   * Brief format names matching no row in the report's own `top_formats`.
+   *
+   * A brief built on a format the report never analysed is one the reader
+   * cannot look up, and a distinct-format count that counts it is counting
+   * something the report does not contain.
+   */
+  readonly unresolvedFormats: readonly string[]
 }
+
+/**
+ * The guarantee inputs this harness cannot supply, and will not pretend to.
+ *
+ * Brand validation and human review are PR #79's, and their tables are not in
+ * preview until its migration lands. The final verdict needs both. Printing
+ * `not-evaluated` is the point: a line omitted reads as a question that never
+ * came up, and `checkGuarantee` remains the only thing allowed to answer it.
+ */
+const UNAVAILABLE_INPUTS = 'brand=not-evaluated · review=not-evaluated · guarantee=not-evaluated'
 
 let serviceRole: RestCredentials
 const created: string[] = []
@@ -291,7 +325,19 @@ afterAll(async () => {
         `${entry.seconds}s  ${entry.searches} search(es)  $${entry.usd.toFixed(3)}  ` +
         `formats=${entry.formats} videos=${entry.videos} withheld=${entry.withheld}\n` +
         `        briefs: ${entry.briefsComplete}/${entry.videos} complete  ` +
-        `${entry.evidenceRefs} evidence ref(s) kept  ${entry.factRefs} fact ref(s) kept` +
+        `${entry.evidenceRefs} evidence ref(s) kept  ${entry.factRefs} fact ref(s) kept\n` +
+        `        evidence: ${entry.backing.postObservations} post-backed  ` +
+        `${entry.backing.guidanceRefs} guidance  ${entry.backing.unavailableRefs} unavailable\n` +
+        `        qualifying: ${entry.backing.postBackedBriefs} brief(s)  ` +
+        `${entry.backing.distinctPostBackedFormats} distinct format(s)  ` +
+        `evidence-dimension=${entry.backing.wouldQualifyOnEvidence ? 'would qualify' : 'would not qualify'}\n` +
+        `        ${UNAVAILABLE_INPUTS}` +
+        (entry.backing.failureCodes.length > 0
+          ? `\n        evidence failures: ${entry.backing.failureCodes.join(', ')}`
+          : '') +
+        (entry.unresolvedFormats.length > 0
+          ? `\n        formats not in this report: ${entry.unresolvedFormats.join(', ')}`
+          : '') +
         (entry.missing.length > 0 ? `\n        missing: ${entry.missing.join(', ')}` : '') +
         (entry.ok ? '' : `\n        why: ${entry.outcome}`) +
         (entry.reasons.length > 0 ? `\n        runs: ${entry.reasons.join(' | ')}` : ''),
@@ -386,6 +432,19 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
   const evidenceRefs = ideas.reduce((sum, idea) => sum + (idea.evidence?.length ?? 0), 0)
   const factRefs = ideas.reduce((sum, idea) => sum + (idea.clientFacts?.factRefs.length ?? 0), 0)
 
+  // The guarantee signals E-02 scores on. `measureEvidenceBacking` runs the
+  // authoritative `checkGuarantee` over the evidence dimension rather than
+  // re-counting `post_observation` here, so there is still exactly one place
+  // that decides what qualifying evidence means.
+  const backing = measureEvidenceBacking(ideas)
+
+  // Does every brief's format exist in the report's own format list? The rule
+  // lives in `evidence-backing.ts` so it is unit-tested; a live spec cannot be.
+  const formatNames = ((report?.top_formats ?? []) as readonly { readonly name?: unknown }[])
+    .map((format) => (typeof format.name === 'string' ? format.name : ''))
+    .filter((name) => name !== '')
+  const unresolvedFormats = unresolvedFormatNames(ideas, formatNames)
+
   return {
     key: entry.key,
     attempt,
@@ -405,6 +464,8 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
     factRefs,
     missing,
     reasons,
+    backing,
+    unresolvedFormats,
   }
 }
 
