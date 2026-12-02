@@ -217,7 +217,25 @@ export default defineConfig({
      * Verifying the live path is a deliberate act with the key put back, not
      * something the default suite should do by accident.
      */
-    env: { ANTHROPIC_API_KEY: '', NEXT_DIST_DIR: E2E_DIST_DIR },
+    /*
+     * `VIDEO_ENABLED=1` is the isolated test environment D154 provides for.
+     *
+     * The flag ships **off**, so without this line `video-panel.spec.ts` would
+     * be asserting against a panel the page correctly declines to render — and
+     * it failed exactly that way on `5ff7f57` before this was added. Enabling
+     * it here keeps every existing video spec testing what it was written to
+     * test.
+     *
+     * **What this does not cover, said plainly:** one web server means one
+     * value of the flag, so this run exercises the *enabled* path only. The
+     * *disabled* path — and the part that actually matters, that no storage
+     * token is minted and no `render-cuts` row is inserted — is proved by the
+     * 57 unit tests in `lib/video/feature-flag.test.ts` and
+     * `app/app/(studio)/upload/video-actions.test.ts`, which call the server
+     * actions directly rather than through a browser. That is the right place
+     * for it: the claim is about a public endpoint, not about a button.
+     */
+    env: { ANTHROPIC_API_KEY: '', NEXT_DIST_DIR: E2E_DIST_DIR, VIDEO_ENABLED: '1' },
     url: BASE_URL,
     // Only the dev loop reuses whatever is already on the port. Reusing a
     // server the suite did not start is how a run silently changes what it is
