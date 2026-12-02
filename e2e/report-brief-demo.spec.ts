@@ -80,6 +80,9 @@ const SHOTS = path.resolve(__dirname, '..', 'docs', 'screens-built')
 /** A PDF smaller than this is a blank page with a logo on it. */
 const MINIMUM_PDF_BYTES = 30_000
 
+/** No run id: this string is the report's customer-facing title (RQ-01). */
+const DEMO_NICHE = 'independent dog trainers'
+
 /**
  * Nine of the eleven §7.1 components. `validation` and `handoff` are minted by
  * the snapshot, so they are absent here by design.
@@ -88,88 +91,226 @@ const MINIMUM_PDF_BYTES = 30_000
  * screenshot and in the PDF. A reviewer who opens the artefact out of context
  * should not have to be told.
  */
-function demoBrief(formatName: string, title: string, hook: string, payoff: string) {
-  return {
-    title: `${title} (fixture demonstration)`,
-    formatName,
-    hook,
+/**
+ * One brief, written out rather than generated from a template.
+ *
+ * RQ-10 and RQ-11: the first version of this fixture built three briefs from
+ * one factory, so all three shared their footage, pacing, captions, tone and
+ * restrictions, and their objectives came out as "Book more the correction
+ * enquiries into a first session." Three concepts that differ only in their
+ * title do not demonstrate a product that claims to produce differentiated
+ * creative — they demonstrate a loop.
+ *
+ * So each of the three below differs in topic, hook, audience problem,
+ * objective, payoff, structure, shot list, edit and the action it asks for.
+ */
+interface DemoBrief {
+  readonly title: string
+  readonly formatName: string
+  readonly hook: string
+  readonly beats: readonly { readonly label: string; readonly text: string }[]
+  readonly footage: readonly string[]
+  readonly fact: string
+  readonly objective: { readonly goal: string; readonly audience: string }
+  readonly evidence: readonly {
+    readonly sourceRef: string
+    readonly relevance: string
+    readonly classification: string
+    readonly limitations: string | null
+  }[]
+  readonly creativeDirection: {
+    readonly targetSeconds: number
+    readonly pacing: string
+    readonly captionStyle: string
+    readonly brandTone: string
+    readonly bRoll: string | null
+  }
+  readonly clientFacts: { readonly factRefs: readonly string[]; readonly cta: string }
+  readonly restrictions: {
+    readonly avoid: readonly string[]
+    readonly consent: string
+    readonly aiDisclosure: string
+  }
+}
+
+/** Shared only where sharing is truthful: the same business, the same policy. */
+const AVOID = ['Prong collars', 'Any correction-based method'] as const
+const AI_DISCLOSURE = 'No AI scenes in this brief. Any added scene is labelled.'
+
+const DEMO_BRIEFS: readonly DemoBrief[] = [
+  {
+    title: 'The recall correction (fixture demonstration)',
+    formatName: 'The correction',
+    hook: 'You are not calling your dog wrong. You are calling them too late.',
     beats: [
-      { label: 'Hook', text: hook },
-      { label: 'Setup', text: 'Most owners repeat the cue, louder.' },
-      { label: 'Payoff', text: payoff },
-      { label: 'Call to action', text: 'Try it on one walk this week.' },
+      { label: 'Setup', text: 'Most owners call once, get ignored, then call louder.' },
+      { label: 'Why it fails', text: 'By the second call the word already means "ignore me".' },
+      { label: 'Payoff', text: 'Reward the head turn, not the arrival. The turn is the decision.' },
+      { label: 'Call to action', text: 'Try it on one walk this week and watch the turn.' },
     ],
     footage: [
-      'Wide at the park, phone on a fence post',
-      'Close on the lead going slack',
-      'Piece to camera, shoulders square',
+      'Wide at the park, phone on a fence post, dog off-lead in frame',
+      'Close on the lead going slack as the dog turns',
+      'Piece to camera, shoulders square, no dog in shot',
     ],
     fact: 'Private reactive-dog sessions, $150 per session',
     objective: {
-      goal: `Book more ${formatName.toLowerCase()} enquiries into a first session.`,
-      audience: 'Owners whose dog ignores them off-lead at the park.',
+      goal: 'Turn recall frustration into a first private session booking.',
+      audience: 'Owners whose dog ignores them off-lead and who blame themselves.',
     },
     evidence: [
       {
-        sourceRef: `https://example.test/guides/${formatName.toLowerCase().replace(/\s+/g, '-')}`,
-        relevance: 'Published advice on the same objection this format opens with.',
+        sourceRef: 'https://example.test/guides/recall-timing',
+        relevance: 'Published advice on marking the turn rather than the arrival.',
         classification: 'industry_guidance',
         limitations: 'Guidance, not an observed post. It does not establish reach.',
       },
-      {
-        sourceRef: 'https://example.test/guides/lead-handling',
-        relevance: 'Covers the lead-handling detail the payoff beat turns on.',
-        classification: 'industry_guidance',
-        limitations: 'Written for trainers rather than owners.',
-      },
     ],
     creativeDirection: {
-      targetSeconds: 35,
-      pacing: 'Two beats before the five-second mark, then one idea per beat.',
+      targetSeconds: 20,
+      pacing: 'Hook on screen before the first second ends, then one idea per beat.',
       captionStyle: 'Burned in, sentence case, two lines maximum.',
       brandTone: 'Calm and specific. Never scolding the owner.',
       bRoll: null,
     },
     clientFacts: {
       factRefs: ['Force-free method', 'Private reactive-dog sessions'],
-      cta: 'Book a first session this week.',
+      cta: 'Book a first private session.',
     },
     restrictions: {
-      avoid: ['Prong collars', 'Any correction-based method'],
-      consent: 'Only the client appears. No client dogs without written consent.',
-      aiDisclosure: 'No AI scenes in this brief. Any added scene must be labelled.',
+      avoid: [...AVOID],
+      consent: 'Only the client and the client\'s own dog appear.',
+      aiDisclosure: AI_DISCLOSURE,
     },
-  }
-}
+  },
+  {
+    title: 'Prong collars and recall (fixture demonstration)',
+    formatName: 'The myth',
+    hook: 'A prong collar will not teach your dog to come back.',
+    beats: [
+      { label: 'The claim', text: 'The collar is sold as a recall fix.' },
+      { label: 'What it does', text: 'Pressure interrupts a behaviour. It does not teach one.' },
+      { label: 'What to do instead', text: 'Pay the recall better than the environment does.' },
+      { label: 'Call to action', text: 'Ask me what I would use instead for your dog.' },
+    ],
+    footage: [
+      'Static table top, collar placed down and pushed out of frame',
+      'Piece to camera, mid-shot, hands visible and still',
+    ],
+    fact: 'Force-free method, no aversive equipment used in any session',
+    objective: {
+      goal: 'Reach owners researching equipment and move them to a method conversation.',
+      audience: 'Owners being advised in forums to buy a correction collar.',
+    },
+    evidence: [
+      {
+        sourceRef: 'https://example.test/guides/aversive-equipment',
+        relevance: 'Published position on correction equipment and recall training.',
+        classification: 'industry_guidance',
+        limitations: 'An industry position, not a measurement of outcomes.',
+      },
+    ],
+    creativeDirection: {
+      targetSeconds: 18,
+      pacing: 'Hard cut after the claim. No music under the correction beat.',
+      captionStyle: 'Burned in, one line, the claim struck through on screen.',
+      brandTone: 'Direct about the method, never about the owner.',
+      bRoll: null,
+    },
+    clientFacts: {
+      factRefs: ['Force-free method'],
+      cta: 'Send a message describing your dog.',
+    },
+    restrictions: {
+      avoid: [...AVOID],
+      consent: 'No other trainer, brand or person is named or shown.',
+      aiDisclosure: AI_DISCLOSURE,
+    },
+  },
+  {
+    title: 'Teaching settle, three steps (fixture demonstration)',
+    formatName: 'The walkthrough',
+    hook: 'Settle is a skill you pay for, not an order you give.',
+    beats: [
+      { label: 'Step one', text: 'Mat down, no cue, pay any weight that drops onto it.' },
+      { label: 'Step two', text: 'Wait for the sigh. That is the nervous system, not obedience.' },
+      { label: 'Step three', text: 'Add the word once the behaviour is already happening.' },
+      { label: 'Call to action', text: 'Save this and film your dog on day one and day seven.' },
+    ],
+    footage: [
+      'Indoors, fixed tripod, mat centre frame, dog entering from the left',
+      'Overhead of the hand placing a treat without the dog rising',
+      'Same angle, later session, dog already down — the before-and-after pair',
+    ],
+    fact: 'Private reactive-dog sessions, $150 per session',
+    objective: {
+      goal: 'Show the method working slowly, so a sceptical owner sees the mechanism.',
+      audience: 'Owners who have tried obedience classes and found them too fast.',
+    },
+    evidence: [
+      {
+        sourceRef: 'https://example.test/guides/settle-protocol',
+        relevance: 'Published protocol for mat settling in three stages.',
+        classification: 'industry_guidance',
+        limitations: 'Describes the protocol. It does not establish how it performs on video.',
+      },
+    ],
+    creativeDirection: {
+      targetSeconds: 45,
+      pacing: 'Slower than the other two on purpose: one step per ten seconds, no hard cuts.',
+      captionStyle: 'Burned in, numbered step labels held for the whole step.',
+      brandTone: 'Patient and procedural. The pace is the message.',
+      bRoll: 'The day-one and day-seven pair, side by side, if both were filmed.',
+    },
+    clientFacts: {
+      factRefs: ['Force-free method', 'Private reactive-dog sessions'],
+      cta: 'Book a session to get the plan for your dog.',
+    },
+    restrictions: {
+      avoid: [...AVOID],
+      consent: 'Only the client\'s own dog. No client dogs without written consent.',
+      aiDisclosure: AI_DISCLOSURE,
+    },
+  },
+]
 
 /**
- * Three briefs on three **distinct** formats.
+ * Three format records, one per brief (RQ-04).
  *
- * Three rather than one for two reasons that are both about what the artefact
- * shows: the format filter only renders above one format (`formats.length > 1`
- * in `report-briefs.tsx`), and three distinct formats is what the guarantee
- * counts — so a one-brief artefact would show neither the filter nor the shape
- * of a report that could qualify.
+ * The seed ships a single format, so three briefs pointed at three format
+ * names of which only one was analysed anywhere in the report. A reader could
+ * not look up "The myth" after reading a brief built on it.
+ *
+ * `lengths` is widened to cover all three briefs (RQ-08): the seed said
+ * 15–22s while a brief asked for 35, with nothing explaining the gap.
  */
-const DEMO_BRIEFS = [
-  demoBrief(
-    'The correction',
-    'The recall correction',
-    'Your dog ignores you at the park.',
-    'Reward the turn, not the arrival.',
-  ),
-  demoBrief(
-    'The myth',
-    'Prong collars do not teach recall',
-    'This collar will not fix your recall.',
-    'Pressure stops a behaviour; it does not teach one.',
-  ),
-  demoBrief(
-    'The walkthrough',
-    'Teaching settle without force',
-    'Settle is a skill, not an order.',
-    'Mark the moment the weight drops.',
-  ),
+const DEMO_FORMATS = [
+  {
+    name: 'The correction',
+    whyItWorks: 'It names the mistake in the first second, before the viewer can scroll.',
+    beats: ['Name the mistake', 'Explain why it fails', 'Show the fix', 'Call to action'],
+    fit: 9,
+    fitReason: 'Force-free, and it matches the method stated in her profile.',
+  },
+  {
+    name: 'The myth',
+    whyItWorks: 'It answers a question owners are already typing into a search box.',
+    beats: ['State the claim', 'Say what it really does', 'Offer the alternative', 'Invite a reply'],
+    fit: 8,
+    fitReason: 'She already declines this equipment, so the position is hers rather than borrowed.',
+  },
+  {
+    name: 'The walkthrough',
+    whyItWorks: 'It shows a method working rather than asserting that it does.',
+    beats: ['Step one', 'Step two', 'Step three', 'What to film next'],
+    fit: 7,
+    fitReason: 'Slower than the niche norm, which suits a method she describes as patient.',
+  },
+]
+
+const DEMO_LENGTHS = [
+  { secondsMin: 15, secondsMax: 22, note: 'Hook-led single point.', basis: 'guidance' },
+  { secondsMin: 40, secondsMax: 60, note: 'Step-by-step demonstrations run longer.', basis: 'guidance' },
 ]
 
 async function signedIn(browser: Browser, config: SupabaseTestConfig) {
@@ -214,7 +355,26 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     const patched = await restUpdate(
       { url: config.url, apiKey: config.secretKey, accessToken: config.secretKey },
       `niche_reports?id=eq.${report.id}`,
-      { first_videos: DEMO_BRIEFS },
+      {
+        // RQ-01. `seedNicheReport` appends the run id to the niche so parallel
+        // runs cannot collide. That is right for isolation and wrong for an
+        // artefact: it put "mx5hpnlk4za9" in the customer-facing title.
+        niche: DEMO_NICHE,
+        first_videos: DEMO_BRIEFS,
+        // RQ-04. Three briefs pointed at three format names, of which the seed
+        // analysed one. A reader could not look up the format a brief was
+        // built on.
+        top_formats: DEMO_FORMATS,
+        // RQ-08. The seed said 15-22s while a brief asked for 35, unexplained.
+        lengths: DEMO_LENGTHS,
+        // Internally consistent evidence (RQ-03, §17): this fixture observes
+        // no posts, so no claim may say it came from one. Changed to guidance
+        // rather than given a fabricated observation.
+        top_hooks: [
+          { text: 'Lead with the mistake, not the method', basis: 'guidance', brandRisk: null },
+        ],
+        topics: [{ text: 'Reward timing', basis: 'guidance', brandRisk: null }],
+      },
     )
     expect(patched.ok, `could not seed the complete brief: ${patched.errorMessage ?? ''}`).toBe(true)
     expect(patched.rows).toHaveLength(1)
@@ -222,7 +382,7 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     await page.setViewportSize({ width: 1440, height: 1200 })
     await page.goto(`/app/report/${report.id}`)
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(report.niche)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(DEMO_NICHE)
 
     // The brief section exists, and the filter chip comes from the data.
     await expect(page.getByRole('button', { name: 'All' })).toBeVisible()
@@ -237,14 +397,14 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     // `.first()` throughout: D169's print-only cover puts some of this copy in
     // the DOM twice, once `hidden print:block`. The screen copy is first.
     await expect(
-      page.getByText('Book more the correction enquiries into a first session.').first(),
+      page.getByText('Turn recall frustration into a first private session booking.').first(),
     ).toBeVisible()
-    await expect(page.getByText('Book a first session this week.').first()).toBeVisible()
+    await expect(page.getByText('Book a first private session.').first()).toBeVisible()
 
     // The expandable region is closed to begin with, so its contents are not on
     // screen. Asserted before opening it, so "it is visible when expanded"
     // cannot pass by the content having been visible all along.
-    const pacing = page.getByText(/Two beats before the five-second mark/).first()
+    const pacing = page.getByText(/Hook on screen before the first second ends/).first()
     await expect(pacing).toBeHidden()
 
     await page.getByText('Filming notes, shot list and evidence').first().click()
@@ -253,8 +413,8 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     // The components inside it: creative direction, restrictions, evidence.
     await expect(page.getByText(/Burned in, sentence case/).first()).toBeVisible()
     await expect(page.getByText(/Prong collars/).first()).toBeVisible()
-    await expect(page.getByText(/Any added scene must be labelled/).first()).toBeVisible()
-    await expect(page.getByText(/Published advice on the same objection/).first()).toBeVisible()
+    await expect(page.getByText(/Any added scene is labelled/).first()).toBeVisible()
+    await expect(page.getByText(/Published advice on marking the turn/).first()).toBeVisible()
 
     // The filter narrows to one format, which is the whole point of it.
     //
@@ -264,10 +424,10 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     // assertion would report that as a filter bug.
     const briefsRegion = page.getByRole('region', { name: /Your first 3 videos/ })
     await page.getByRole('button', { name: 'The myth', exact: true }).click()
-    await expect(briefsRegion.getByText(/Prong collars do not teach recall/)).toBeVisible()
-    await expect(briefsRegion.getByText(/Teaching settle without force/)).toHaveCount(0)
+    await expect(briefsRegion.getByText(/Prong collars and recall/)).toBeVisible()
+    await expect(briefsRegion.getByText(/Teaching settle, three steps/)).toHaveCount(0)
     await page.getByRole('button', { name: 'All' }).click()
-    await expect(briefsRegion.getByText(/Teaching settle without force/)).toBeVisible()
+    await expect(briefsRegion.getByText(/Teaching settle, three steps/)).toBeVisible()
 
     // The guarantee is withheld and must stay withheld: no verdict ran.
     const body = (await page.locator('body').textContent()) ?? ''
@@ -275,13 +435,13 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
 
     await page.screenshot({
       fullPage: true,
-      path: path.join(SHOTS, 'report-brief--1440--light.png'),
+      path: path.join(SHOTS, 'report-brief-v2--1440--light.png'),
     })
 
     await page.setViewportSize({ width: 390, height: 1400 })
     await page.screenshot({
       fullPage: true,
-      path: path.join(SHOTS, 'report-brief--390--light.png'),
+      path: path.join(SHOTS, 'report-brief-v2--390--light.png'),
     })
 
     // ----------------------------------------------------------------------
@@ -302,10 +462,10 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
 
     await page.screenshot({
       fullPage: true,
-      path: path.join(SHOTS, 'report-brief-print--cover.png'),
+      path: path.join(SHOTS, 'report-brief-v2-print--cover.png'),
     })
 
-    const file = path.join(SHOTS, 'report-brief.pdf')
+    const file = path.join(SHOTS, 'report-brief-v2.pdf')
     const bytes = await page.pdf({ format: 'A4', path: file, printBackground: true })
 
     expect(bytes.byteLength).toBeGreaterThan(MINIMUM_PDF_BYTES)
