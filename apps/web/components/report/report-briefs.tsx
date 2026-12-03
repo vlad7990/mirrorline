@@ -1,6 +1,6 @@
 'use client'
 
-import { AiLabel, Card, Eyebrow } from '@mirrorline/ui'
+import { AiLabel, Card, Disclosure, Eyebrow } from '@mirrorline/ui'
 import { useState, type ReactNode } from 'react'
 
 import { depictsCustomerOutcome } from '@/lib/compliance/brand-objective'
@@ -248,14 +248,28 @@ function BriefCard({
         )}
       </dl>
 
-      <details className="rounded-md border border-border bg-surface-subtle p-4">
-        <summary className="cursor-pointer text-meta font-medium text-text">
-          Filming notes, shot list and evidence
-        </summary>
-        <div className="mt-3 space-y-3">
+      {/*
+        The shared `Disclosure`, which is still a native `<details>` — the
+        print rules in `globals.css` are selectors on
+        `[data-print-region] details`, and this brief is inside that region.
+        What changed is the chevron: there was a UA triangle here, inherited
+        rather than chosen, and it is the one disclosure a customer meets in
+        the document we charge for.
+
+        `defaultOpen` is absent, so it renders closed and the browser owns the
+        state from then on. Nothing here re-renders, so there is nothing to
+        control.
+      */}
+      <Disclosure
+        className="rounded-md border-border bg-surface-subtle"
+        summaryClassName="px-4 py-3"
+        title="Filming notes, shot list and evidence"
+        titleClassName="text-meta font-medium text-text"
+      >
+        <div className="space-y-3 px-4 pb-4">
           <FilmingNotes brief={brief} />
         </div>
-      </details>
+      </Disclosure>
     </Card>
   )
 }

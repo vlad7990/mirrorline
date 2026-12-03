@@ -48,5 +48,6 @@ export * from './components/video'
 // component, so a page that only renders static frames never pulls it in.
 export { ReelMedia } from './components/reel-media'
 export type { ReelMediaProps } from './components/reel-media'
+export * from './components/disclosure'
 export * from './components/overlay'
 export * from './components/logo'

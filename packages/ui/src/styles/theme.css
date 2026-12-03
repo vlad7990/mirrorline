@@ -402,6 +402,44 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* ---------------------------------------------------------------------------
+     The shared `Disclosure`.
+
+     Here rather than in the component because none of it is reachable from a
+     utility class: `::-webkit-details-marker` and `::marker` are pseudo-
+     elements, and the rotation keys off the `[open]` attribute on the parent.
+
+     The marker reset is three rules because engines disagree about which
+     pseudo-element draws the triangle — the same reason `globals.css` needs
+     three to hide it on paper. Without all three, the designed chevron sits
+     next to a UA triangle saying the same thing.
+
+     The rotation uses `--duration-dropdown`, which this file collapses to
+     `0.01ms` under `prefers-reduced-motion: reduce`. So reduced motion is
+     inherited from the root and there is no second place to remember it; a
+     reader who asks for stillness gets a chevron that changes state without
+     travelling.
+     --------------------------------------------------------------------------- */
+  .disclosure-summary {
+    list-style: none;
+  }
+
+  .disclosure-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .disclosure-summary::marker {
+    content: '';
+  }
+
+  .disclosure-chevron {
+    transition: transform var(--duration-dropdown) var(--ease-out);
+  }
+
+  details[open] > .disclosure-summary .disclosure-chevron {
+    transform: rotate(180deg);
+  }
+
   /* One visible focus ring everywhere, on both themes. */
   :focus-visible {
     outline: 2px solid var(--color-primary);
