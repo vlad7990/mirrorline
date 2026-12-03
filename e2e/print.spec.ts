@@ -40,12 +40,23 @@ test('the niche report prints without the studio around it', async ({ page }) =>
 
   const printButton = page.getByRole('button', { name: 'Print or save as PDF' })
   const sidebar = page.getByRole('navigation', { name: 'Studio' })
-  const report = page.getByRole('region', { name: /What is working/ })
+  // The region is named by the panel's heading, and that heading is now
+  // evidence-dependent rather than the fixed `What is working in {niche}` it
+  // used to be. The sample this screen renders carries view figures on all
+  // three examples, so its standing is `measured` and the wording is the one
+  // a counted view supports — distribution, not success.
+  const report = page.getByRole('region', { name: /What is getting views/ })
 
   // On screen: all three are there.
   await expect(printButton).toBeVisible()
   await expect(sidebar).toBeVisible()
   await expect(report).toBeVisible()
+
+  // And the claim the correction removed is nowhere on the artefact a
+  // prospect receives — on screen or on paper. D122 calls this "the artefact
+  // we hand to a prospect", which is why it is asserted here rather than
+  // left to the unit test on the heading function.
+  await expect(page.locator('[data-print-region]').getByText('What is working')).toHaveCount(0)
 
   await page.emulateMedia({ media: 'print' })
 
