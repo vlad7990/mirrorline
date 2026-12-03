@@ -30,9 +30,26 @@ checks the `main` ruleset requires.
 
 **The consequence, measured the same evening:** PR **#70** (SCAN, *no
 migration*) and PR **#47** (GEN, *no migration*) both show `verify` ✅
-`pipeline` ✅ `preview-schema` ❌ `e2e` **skipping**. Neither can satisfy the
-ruleset. PR **#79** (SCAN, carries a migration) is blocked as before. **No
-code-changing pull request can merge into `main` until this clears.**
+`pipeline` ✅ `preview-schema` ❌ `e2e` **skipping**.
+
+> **Corrected, same evening.** This paragraph first said neither could satisfy
+> the ruleset and that nothing could merge. **That is wrong** — PLATFORM
+> established that a **skipped** required job *does* satisfy branch
+> protection, and #70 and #87 both read `mergeable: MERGEABLE`. The true
+> situation is quieter and worse: these pull requests **can** merge, with their
+> browser suite never having run. PLATFORM owns that fix. **D172** carries the
+> correction in full.
+>
+> **Nothing about your side of this changes.** Preview's ledger still holds
+> your migration, `db push` still refuses, and #44 is still a real
+> **acceptance and migration dependency**. It is simply not a technical lock
+> on anyone's merge button, and we should not have told you it was.
+
+**Thank you — #44 now reads `CLEAN` / `MERGEABLE` at `b2c87e6`.** That is the
+reconciliation this document asked for, and SCAN has verified it only by
+reading the pull request's own state. **#79's preview migration stays held
+until #44 is legitimately integrated on your acceptance**, per D171; SCAN is
+not waiting on anything else from you and is not asking you to hurry.
 
 None of that is a new problem of yours — it is the same single orphaned ledger
 entry, seen without the warn-only path hiding it.

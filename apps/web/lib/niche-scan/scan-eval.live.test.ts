@@ -55,10 +55,24 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
 import { hasAnthropicKey } from '../agents/anthropic-client'
+import { missingComponents } from '../guarantee/from-briefs'
+import type { BriefComponent } from '../scripts/brief-contract'
+import { parseVideoIdeas } from '../scripts/video-idea'
 import { requireServerSupabaseConfig } from '../supabase/env'
 import { restDelete, restInsert, restSelect, type RestCredentials } from '../supabase/rest'
 
 import { runNicheScan } from './scan'
+
+/**
+ * The two §7.1 components the script agent is never asked for (D161, D162).
+ *
+ * `validation` records a check that has not run when the script is written, and
+ * `handoff` references a report row `writeReport` has not created yet. Both are
+ * minted at delivery time, so a brief missing only these two is complete as far
+ * as the agent is concerned. Any other absence is a component the agent *was*
+ * asked for and did not fill.
+ */
+const MINTED_AT_DELIVERY: ReadonlySet<BriefComponent> = new Set(['validation', 'handoff'])
 
 /**
  * The five cases.
@@ -222,6 +236,14 @@ interface Measurement {
   readonly formats: number
   readonly videos: number
   readonly withheld: number
+  /** Kept ideas whose only absent §7.1 components are the two minted later. */
+  readonly briefsComplete: number
+  /** Evidence references that survived grounding, across every kept idea. */
+  readonly evidenceRefs: number
+  /** Profile facts that survived grounding, across every kept idea. */
+  readonly factRefs: number
+  /** The components an idea was asked for and did not carry, named. */
+  readonly missing: readonly string[]
   readonly reasons: readonly string[]
 }
 
@@ -267,7 +289,10 @@ afterAll(async () => {
       (entry) =>
         `  ${entry.ok ? 'PASS' : 'FAIL'}  ${entry.key}#${entry.attempt}  ` +
         `${entry.seconds}s  ${entry.searches} search(es)  $${entry.usd.toFixed(3)}  ` +
-        `formats=${entry.formats} videos=${entry.videos} withheld=${entry.withheld}` +
+        `formats=${entry.formats} videos=${entry.videos} withheld=${entry.withheld}\n` +
+        `        briefs: ${entry.briefsComplete}/${entry.videos} complete  ` +
+        `${entry.evidenceRefs} evidence ref(s) kept  ${entry.factRefs} fact ref(s) kept` +
+        (entry.missing.length > 0 ? `\n        missing: ${entry.missing.join(', ')}` : '') +
         (entry.ok ? '' : `\n        why: ${entry.outcome}`) +
         (entry.reasons.length > 0 ? `\n        runs: ${entry.reasons.join(' | ')}` : ''),
     )
@@ -347,6 +372,20 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
     (row) => row.status === 'rejected' || row.status === 'blocked',
   ).length
 
+  // What D162 actually changed, read off the row the run wrote rather than off
+  // the model's reply. A scan that completes is not the same thing as an agent
+  // that filled the brief: an idea whose every citation was dropped by
+  // grounding still renders, still counts as a video, and is a brief the
+  // guarantee gate cannot qualify. Nothing above this line would notice.
+  const ideas = parseVideoIdeas(report?.first_videos ?? [])
+  const absences = ideas.map((idea) =>
+    missingComponents(idea).filter((component) => !MINTED_AT_DELIVERY.has(component)),
+  )
+  const briefsComplete = absences.filter((absent) => absent.length === 0).length
+  const missing = [...new Set(absences.flat())].sort()
+  const evidenceRefs = ideas.reduce((sum, idea) => sum + (idea.evidence?.length ?? 0), 0)
+  const factRefs = ideas.reduce((sum, idea) => sum + (idea.clientFacts?.factRefs.length ?? 0), 0)
+
   return {
     key: entry.key,
     attempt,
@@ -361,6 +400,10 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
     formats: report?.top_formats?.length ?? 0,
     videos: report?.first_videos?.length ?? 0,
     withheld,
+    briefsComplete,
+    evidenceRefs,
+    factRefs,
+    missing,
     reasons,
   }
 }
@@ -385,6 +428,24 @@ for (const entry of selected) {
           // and after D133 the fact check no longer refuses the client's own
           // prices, so an empty list here is a real regression.
           expect(measurement.videos).toBeGreaterThan(0)
+
+          // D162's own bar, and the reason this file changed with it. The
+          // three assertions are separate because they fail for different
+          // reasons: a component the agent skipped, a citation set that
+          // grounding emptied, and a claim standing on no profile fact.
+          expect(
+            measurement.missing,
+            `${entry.key}#${attempt}: the agent left §7.1 components empty`,
+          ).toEqual([])
+          expect(
+            measurement.evidenceRefs,
+            `${entry.key}#${attempt}: every evidence reference was discarded by grounding — ` +
+              'either the agent cited nothing it was given, or it invented URLs we could not match',
+          ).toBeGreaterThan(0)
+          expect(
+            measurement.factRefs,
+            `${entry.key}#${attempt}: no profile fact survived grounding, so the claims rest on nothing`,
+          ).toBeGreaterThan(0)
         } else {
           // No facts, so the agent is never called. Zero is correct, and a
           // non-zero count would mean a script stood on a fact nobody gave us.
