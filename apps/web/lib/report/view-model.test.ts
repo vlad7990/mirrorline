@@ -977,22 +977,38 @@ describe('evidence standing and the headings it decides', () => {
     expect(evidenceStanding(findings({ examples: mixed }))).toBe('measured')
   })
 
-  it('claims performance in the title only when it was measured', () => {
-    expect(reportTitle('dog trainers', 'measured')).toBe('What is working in dog trainers')
+  it('names views in the title only when a view figure was counted', () => {
+    expect(reportTitle('dog trainers', 'measured')).toBe('What is getting views in dog trainers')
     expect(reportTitle('dog trainers', 'observed')).toBe('What is being posted in dog trainers')
     expect(reportTitle('dog trainers', 'guidance')).toBe('What we recommend for dog trainers')
   })
 
-  it('claims performance in the formats heading only when it was measured', () => {
-    expect(formatsHeading('measured')).toBe('What is working, decoded')
+  it('names views in the formats heading only when a view figure was counted', () => {
+    expect(formatsHeading('measured')).toBe('What is getting views, decoded')
     expect(formatsHeading('observed')).toBe('What is being posted, decoded')
     expect(formatsHeading('guidance')).toBe('What we recommend, decoded')
   })
 
-  it('never says "working" unless the standing is measured', () => {
-    for (const standing of ['observed', 'guidance'] as const) {
+  it('never claims anything is working, in any state', () => {
+    // The owner's correction: a view count measures distribution, not success.
+    // A post can take 40,000 views and sell nothing. So "working" is not a
+    // claim any of the three states earns — not even `measured`, which was the
+    // one state the first version of this rule let through.
+    for (const standing of ['measured', 'observed', 'guidance'] as const) {
       expect(reportTitle('dog trainers', standing)).not.toContain('working')
       expect(formatsHeading(standing)).not.toContain('working')
+    }
+  })
+
+  it('claims no outcome in any state', () => {
+    // Broader than the "working" check, and the one that would catch a future
+    // heading that reached for a different success word.
+    for (const standing of ['measured', 'observed', 'guidance'] as const) {
+      const both = `${reportTitle('dog trainers', standing)} ${formatsHeading(standing)}`.toLowerCase()
+
+      for (const claim of ['working', 'succeed', 'success', 'wins', 'winning', 'best', 'proven', 'converts']) {
+        expect(both).not.toContain(claim)
+      }
     }
   })
 
@@ -1007,12 +1023,12 @@ describe('evidence standing and the headings it decides', () => {
     )
   })
 
-  it('titles a measured report as working', () => {
+  it('titles a measured report by what was counted, not by an outcome', () => {
     const measured = viewOf({ examples: [measuredExample] })
 
     expect(measured.standing).toBe('measured')
     expect(measured.cover.state === 'rendered' ? measured.cover.data.title : '').toContain(
-      'What is working in',
+      'What is getting views in',
     )
   })
 })

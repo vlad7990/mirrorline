@@ -174,10 +174,27 @@ export interface CoverData {
  * common case, "working" is not earned and the heading must not claim it.
  *
  * - `measured` — posts observed **and** at least one carries a view figure.
- *   The only state in which "what is working" is a true sentence.
+ *   The only state in which a reach figure may be named at all.
  * - `observed` — posts observed, no view figures. We saw what is being made,
  *   not what succeeded.
  * - `guidance` — no posts observed. Published guidance only.
+ *
+ * ============================================================================
+ * `measured` does not mean "working" either
+ * ============================================================================
+ *
+ * The first version of this said `measured` was "the only state in which 'what
+ * is working' is a true sentence". It is not, and the owner caught it: **a view
+ * count measures distribution, not success.** It says a post was shown to N
+ * people. It does not say the format worked, that it worked *for this account*,
+ * or that it produced a single thing the client wanted — a post can take
+ * 40,000 views and sell nothing, and plenty do.
+ *
+ * So all three states now describe **what was seen**, and none of them claims
+ * an outcome. `measured` says views were counted, because that is the whole of
+ * what the figure supports. The three-state distinction is unchanged and still
+ * worth having: it is the difference between a figure, an observation and a
+ * recommendation, which are three different standards of evidence.
  */
 export type EvidenceStanding = 'measured' | 'observed' | 'guidance'
 
@@ -197,14 +214,14 @@ export function evidenceStanding(findings: NicheReportFindings): EvidenceStandin
  * cover and anything else that titles the document cannot drift apart.
  */
 export function reportTitle(niche: string, standing: EvidenceStanding): string {
-  if (standing === 'measured') return `What is working in ${niche}`
+  if (standing === 'measured') return `What is getting views in ${niche}`
   if (standing === 'observed') return `What is being posted in ${niche}`
   return `What we recommend for ${niche}`
 }
 
 /** The format section's heading, under the same rule and the same three states. */
 export function formatsHeading(standing: EvidenceStanding): string {
-  if (standing === 'measured') return 'What is working, decoded'
+  if (standing === 'measured') return 'What is getting views, decoded'
   if (standing === 'observed') return 'What is being posted, decoded'
   return 'What we recommend, decoded'
 }
