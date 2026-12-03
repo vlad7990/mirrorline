@@ -58,7 +58,13 @@
  * is wrong full."*
  */
 
-import type { Claim, FormatFinding, LengthFinding, NicheReportFindings } from '../niche-scan/report'
+import type {
+  Claim,
+  FormatFinding,
+  LengthFinding,
+  NicheReportFindings,
+  ReportSource,
+} from '../niche-scan/report'
 
 import type { ReportSnapshot, SnapshotBrief } from './snapshot'
 
@@ -130,6 +136,103 @@ export interface CoverData {
   readonly scannedAt: string | null
   /** Platforms the examples were actually found on. Observed, not claimed. */
   readonly platforms: readonly string[]
+  /**
+   * What this report's evidence is made of, on the cover.
+   *
+   * The cover previously disclosed the evidence only by **omission**: with no
+   * observed posts the "Observed on" row simply did not render, and a row that
+   * is absent tells a reader nothing. Everything else on the cover — the
+   * client's name, the niche, the date, "Prepared by Mirrorline" — reads as the
+   * frontispiece of a research document, so a reader arrives at page 3
+   * believing posts were counted.
+   *
+   * So the basis is stated, in a sentence, before any of it is relied on. It is
+   * derived from `scanCounts` and nothing else, which is why it cannot drift
+   * from the numbers the metrics section prints.
+   */
+  readonly evidenceBasis: string
+  /** The report's title, already matched to what the evidence can carry. */
+  readonly title: string
+}
+
+/**
+ * What the evidence behind this report actually is, in three states (V31-2).
+ *
+ * The report's two largest claims were unconditional strings: the printed
+ * cover's `What is working in {niche}` and the format section's `What is
+ * working, decoded`. Both assert measured performance. The earlier correction
+ * made the summary prose and the cover's lead sentence evidence-dependent and
+ * left the headings alone — so a report that observed no posts still opened, in
+ * its largest type, with a performance claim it spent the next page
+ * disclaiming. A heading outranks the sentence beneath it.
+ *
+ * Three states rather than two, because **observed posts alone do not
+ * establish that anything performed**. Seeing a post tells you it exists; it
+ * does not tell you it succeeded. The scan does store `views` and
+ * `viewsPerFollower` on an example, so the distinction is real rather than
+ * theoretical — and when every example comes back with both null, which is the
+ * common case, "working" is not earned and the heading must not claim it.
+ *
+ * - `measured` — posts observed **and** at least one carries a view figure.
+ *   The only state in which "what is working" is a true sentence.
+ * - `observed` — posts observed, no view figures. We saw what is being made,
+ *   not what succeeded.
+ * - `guidance` — no posts observed. Published guidance only.
+ */
+export type EvidenceStanding = 'measured' | 'observed' | 'guidance'
+
+export function evidenceStanding(findings: NicheReportFindings): EvidenceStanding {
+  if (findings.examples.length === 0) return 'guidance'
+
+  const measured = findings.examples.some(
+    (example) => example.views !== null || example.viewsPerFollower !== null,
+  )
+  return measured ? 'measured' : 'observed'
+}
+
+/**
+ * The report's title, as a claim the evidence can carry.
+ *
+ * Returned from here rather than templated at the call site, so the printed
+ * cover and anything else that titles the document cannot drift apart.
+ */
+export function reportTitle(niche: string, standing: EvidenceStanding): string {
+  if (standing === 'measured') return `What is working in ${niche}`
+  if (standing === 'observed') return `What is being posted in ${niche}`
+  return `What we recommend for ${niche}`
+}
+
+/** The format section's heading, under the same rule and the same three states. */
+export function formatsHeading(standing: EvidenceStanding): string {
+  if (standing === 'measured') return 'What is working, decoded'
+  if (standing === 'observed') return 'What is being posted, decoded'
+  return 'What we recommend, decoded'
+}
+
+/**
+ * The cover's one-sentence evidence disclosure.
+ *
+ * Exported and pure so the screen cover, the print cover and the tests all read
+ * the same sentence. The zero-posts case is the one that matters and it says so
+ * plainly rather than hedging: a reader who gets no further than the cover
+ * should still know the formats are direction rather than measurement.
+ */
+export function coverEvidenceBasis(
+  // Narrowed to the two fields it reads rather than taking the whole
+  // `ScanCountsData`. It does not consult the source list or the caveat, and a
+  // parameter that demanded them would make every caller and every test supply
+  // data this function ignores.
+  counts: Pick<ScanCountsData, 'postsObserved' | 'sourcesConsulted'>,
+): string {
+  const sources = `${counts.sourcesConsulted} published ${counts.sourcesConsulted === 1 ? 'source' : 'sources'}`
+
+  if (counts.postsObserved === 0 && counts.sourcesConsulted === 0) {
+    return 'This scan recorded no posts and no published sources, so nothing in it is a measurement.'
+  }
+  if (counts.postsObserved === 0) {
+    return `Based on ${sources} and no observed posts. Read the formats as informed direction, not as measured performance.`
+  }
+  return `Based on ${counts.postsObserved} observed ${counts.postsObserved === 1 ? 'post' : 'posts'} and ${sources}.`
 }
 
 /**
@@ -198,8 +301,19 @@ export function opportunitySummary(input: {
 
   const supported: string[] = []
   if (formats.length > 0) {
+    // "are working in this niche" is a claim about observed performance, and
+    // with no observed posts the scan measured no performance at all — so the
+    // summary said the one thing the rest of the report spends its length
+    // disclaiming. The verb follows the evidence: observed posts earn
+    // "working", published guidance earns "recommended", and neither borrows
+    // the other's word. The reasons are a judgement either way, so that clause
+    // is unchanged.
+    const standing =
+      postsObserved === 0
+        ? `${formats.length} content ${formats.length === 1 ? 'format is' : 'formats are'} recommended for this niche, from published guidance rather than from posts this scan observed`
+        : `${formats.length} content ${formats.length === 1 ? 'format is' : 'formats are'} working in this niche`
     supported.push(
-      `${formats.length} content ${formats.length === 1 ? 'format is' : 'formats are'} working in this niche, and ${
+      `${standing}, and ${
         reasoned.length === 0
           ? 'this scan did not record why each one suits you'
           : `${reasoned.length} of them ${reasoned.length === 1 ? 'carries a stated reason' : 'carry stated reasons'} for suiting ${who}`
@@ -242,6 +356,17 @@ export interface ScanCountsData {
   readonly sourcesConsulted: number
   /** Set when the scan itself said the evidence was thin. */
   readonly evidenceCaveat: string | null
+  /**
+   * The sources the count counts, so it can be checked (V31-3).
+   *
+   * `sourcesConsulted` was a bare number: the report said "Sources consulted —
+   * 4" and never named one, so the client could neither audit the figure nor
+   * follow a finding back to where it came from. The list travels **with** the
+   * count, in the same component, which is what makes them impossible to
+   * disagree — both come off `findings.sourcesUsed`, one as `.length` and one
+   * whole.
+   */
+  readonly sources: readonly ReportSource[]
 }
 
 export interface KeyFindingData {
@@ -262,11 +387,55 @@ export interface KeyFindingData {
   readonly brandRisk: string | null
 }
 
+/**
+ * How well a format suits this account, in words.
+ *
+ * The scan's `fit_score` is a 0–10 integer the agent assigns from a profile it
+ * read. A number out of ten is the notation of a measurement, and this one is
+ * a judgement — so the number does not reach the page at all.
+ *
+ * Carrying the digit and captioning it was the first attempt (RQ-05) and it did
+ * not work: the owner read `Fit 9 / 10` beside a filled bar on pages 3–4 and
+ * took it for observed performance, which is exactly what the caption was
+ * written to prevent. A reader believes the chart over the footnote, every
+ * time. The only repair that holds is to stop printing a figure nobody
+ * measured, which is why `fit` is **absent** from `FormatCardData` rather than
+ * present and unused — a field that is not there cannot be rendered again by
+ * accident.
+ */
+export type FitBand = 'strong' | 'good' | 'possible' | 'weak'
+
+/** Band thresholds, inclusive lower bounds on the scan's 0–`FIT_MAX` scale. */
+const FIT_BANDS: readonly { readonly from: number; readonly band: FitBand }[] = [
+  { from: 8, band: 'strong' },
+  { from: 6, band: 'good' },
+  { from: 4, band: 'possible' },
+  { from: 0, band: 'weak' },
+]
+
+export function fitBand(fit: number): FitBand {
+  return FIT_BANDS.find((entry) => fit >= entry.from)?.band ?? 'weak'
+}
+
+/**
+ * The band in client-readable words.
+ *
+ * Each one says *what* it is a judgement about — suiting this business — so the
+ * phrase cannot be read as a ranking of the format or a forecast of its reach.
+ */
+export const FIT_BAND_LABEL: Readonly<Record<FitBand, string>> = {
+  strong: 'Suits this business well',
+  good: 'Suits this business',
+  possible: 'Might suit this business',
+  weak: 'Probably does not suit this business',
+}
+
 export interface FormatCardData {
   readonly name: string
   readonly whyItWorks: string
   readonly beats: readonly string[]
-  readonly fit: number
+  /** A judgement in words. There is deliberately no number here; see `FitBand`. */
+  readonly fitBand: FitBand
   readonly fitReason: string | null
   /** The length ranges the scan found. Shared across cards, as the scan has them. */
   readonly lengths: readonly LengthFinding[]
@@ -314,6 +483,9 @@ function scanCounts(findings: NicheReportFindings): ScanCountsData {
     postsObserved: findings.examples.length,
     sourcesConsulted: findings.sourcesUsed.length,
     evidenceCaveat: findings.evidenceCaveat,
+    // The same array the count is taken from, not a filtered or re-ordered
+    // copy. Anything dropped here would make the number unverifiable again.
+    sources: findings.sourcesUsed,
   }
 }
 
@@ -371,7 +543,7 @@ export function formatCards(findings: NicheReportFindings): readonly FormatCardD
     name: format.name,
     whyItWorks: format.whyItWorks,
     beats: format.beats,
-    fit: format.fit,
+    fitBand: fitBand(format.fit),
     fitReason: format.fitReason,
     lengths: findings.lengths,
   }))
@@ -381,8 +553,15 @@ export function formatCards(findings: NicheReportFindings): readonly FormatCardD
 const OMISSION_NOTES: Readonly<Record<OmissionReason, string>> = {
   'not-measured':
     'This scan does not measure that yet, so there is nothing here rather than an estimate.',
+  // The old wording — "We looked at individual posts rather than ranking
+  // accounts" — asserted an observation. These notes are keyed by reason and
+  // cannot see `postsObserved`, so in a report that observed no posts it stated
+  // a thing that had not happened, in the very section whose job is to say what
+  // we did not do. Rewritten to say only what is true in both states: we do not
+  // rank accounts, so there is no table. What the scan *did* read is counted
+  // honestly a page earlier, by `scanCounts`.
   'account-aggregates-absent':
-    'We looked at individual posts rather than ranking accounts, so there is no per-account table to show.',
+    'This scan does not rank or compare accounts, so there is no per-account table. It reports formats and the evidence behind them rather than a league table of who is winning.',
   'client-baseline-unavailable':
     'Comparing you with the top of your niche needs your own numbers connected first.',
   'nothing-found': 'This scan found nothing solid enough to report here.',
@@ -446,6 +625,15 @@ export interface ReportViewInput {
 }
 
 export interface ReportView {
+  /**
+   * What this report's evidence can carry, decided once (V31-2).
+   *
+   * On the view rather than on a component, because two surfaces word
+   * themselves from it — the cover's title and the formats heading — and a
+   * heading that disagreed with the cover above it would be worse than either
+   * wording alone.
+   */
+  readonly standing: EvidenceStanding
   readonly cover: Component<CoverData>
   readonly scanMetrics: Component<ScanCountsData>
   readonly keyFindings: Component<readonly KeyFindingData[]>
@@ -473,6 +661,12 @@ export const COMPLIANCE_NOTES: readonly string[] = [
   'Formats are remade from structure only — new script, new footage, new voice. Nobody else’s video or audio is used.',
   'Every brief is filmed by you, with people and animals you are authorised to record.',
   'Any AI-generated or AI-assisted scene is labelled, in the studio and on the platform.',
+  // The labelling line above is a disclosure promise, and on its own it reads
+  // as though labelling were the only constraint on a generated scene. It is
+  // not: a generated customer result is invented proof whether or not it is
+  // labelled, and a client reading this list should be told the prohibition as
+  // well as the disclosure. Enforced by `fabricated-outcome-scene`.
+  'Customer results, testimonials and before-and-after outcomes are never generated. They are filmed, or they are not published — a label does not make an invented result publishable.',
   'Nothing is posted without your approval, and nothing is posted outside the official platform APIs.',
   'Every format above is marked with whether it came from posts we observed or from published guidance.',
 ]
@@ -487,6 +681,15 @@ export function reportView(input: ReportViewInput): ReportView {
   const { snapshot } = input
   const { findings } = snapshot
 
+  // Counted before the cover is built, because the cover now discloses what the
+  // evidence consists of and must say the same thing the metrics section does.
+  const counts = scanCounts(findings)
+
+  // One standing, read once, used by the title and the formats heading. Two
+  // call sites deriving it separately is how the cover and the section inside
+  // it end up making different claims about the same evidence.
+  const standing = evidenceStanding(findings)
+
   const cover: Component<CoverData> = render('cover', {
     niche: snapshot.niche,
     reportId: snapshot.reportId,
@@ -494,9 +697,10 @@ export function reportView(input: ReportViewInput): ReportView {
     serviceArea: input.serviceArea,
     scannedAt: input.scannedAt,
     platforms: platformsObserved(findings),
+    evidenceBasis: coverEvidenceBasis(counts),
+    title: reportTitle(snapshot.niche, standing),
   })
 
-  const counts = scanCounts(findings)
   const scanMetrics: Component<ScanCountsData> =
     counts.postsObserved === 0 && counts.sourcesConsulted === 0
       ? omit('scan-metrics', 'nothing-found')
@@ -546,6 +750,7 @@ export function reportView(input: ReportViewInput): ReportView {
       : omit('offer-ladder', 'commercially-held')
 
   const view: Omit<ReportView, 'ordered'> = {
+    standing,
     cover,
     scanMetrics,
     keyFindings: keyFindingsComponent,

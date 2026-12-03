@@ -3,6 +3,7 @@
 import { AiLabel, Card, Eyebrow } from '@mirrorline/ui'
 import { useState, type ReactNode } from 'react'
 
+import { depictsCustomerOutcome } from '@/lib/compliance/brand-objective'
 import type { SnapshotBrief } from '@/lib/report/snapshot'
 import type { FirstVideosData } from '@/lib/report/view-model'
 
@@ -275,7 +276,12 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
       </div>
 
       {idea.creativeDirection === null ? null : (
-        <div>
+        // `break-inside-avoid` so the heading cannot be the last line on a
+        // page. These blocks are short — a label, four fields — and the
+        // printed V3 stranded "HOW TO CUT IT" at a page foot twice with its
+        // `<dl>` overleaf. Keeping each block whole is both the fix and the
+        // cheaper typesetting: nothing here is long enough to need splitting.
+        <div className="break-inside-avoid">
           <Eyebrow>How to cut it</Eyebrow>
           <dl className="m-0 mt-1 space-y-2">
             <Field label="Length">About {idea.creativeDirection.targetSeconds} seconds</Field>
@@ -283,12 +289,7 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
             <Field label="Captions">{idea.creativeDirection.captionStyle}</Field>
             <Field label="Tone">{idea.creativeDirection.brandTone}</Field>
             {idea.creativeDirection.bRoll === null ? null : (
-              <Field label="Optional B-roll">
-                {idea.creativeDirection.bRoll}
-                {/* Non-negotiable 4. A suggestion that could be generated is
-                    labelled where it is suggested, not in a footnote. */}
-                <AiLabel className="ms-2">Label it if generated</AiLabel>
-              </Field>
+              <BRollField bRoll={idea.creativeDirection.bRoll} />
             )}
           </dl>
         </div>
@@ -343,6 +344,64 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
         </p>
       )}
     </>
+  )
+}
+
+/**
+ * The optional B-roll line, and the one instruction that belongs beside it.
+ *
+ * ============================================================================
+ * V31-1: the two instructions could not both be followed
+ * ============================================================================
+ *
+ * This field used to render **both** of these, side by side:
+ *
+ * - `Label it if generated` — non-negotiable 4's disclosure affordance.
+ * - "A result, a testimonial or a before-and-after must be filmed for real.
+ *   These may never be generated, labelled or not."
+ *
+ * The first says *you may generate this provided you label it*. The second says
+ * *you may never generate this*. On a B-roll line proposing a before-and-after
+ * — which is exactly the line the demonstration brief carries — they
+ * contradict, and the permissive one is the one a reader acts on, because it
+ * is the one that offers them something.
+ *
+ * The prohibition was added beside the label rather than instead of it. That
+ * was the defect. The owner's ruling is that a customer outcome is authentic or
+ * omitted, so the generate-and-label option does not exist for one and must not
+ * be offered.
+ *
+ * So exactly one instruction renders, chosen by what the line depicts:
+ *
+ * - **Depicts an outcome** → the prohibition, alone. No AI label, because
+ *   there is no version of this shot we would accept generated, and a label
+ *   beside a prohibition reads as a way to satisfy it.
+ * - **Depicts anything else** → the AI label, alone. An establishing shot or a
+ *   background plate is ordinary work, and disclosure genuinely is the right
+ *   instrument for it.
+ *
+ * `depictsCustomerOutcome` is `brand-objective.ts`'s own predicate rather than
+ * a second regular expression here, so this hint and the
+ * `fabricated-outcome-scene` rule that enforces it cannot disagree about what
+ * an outcome is.
+ */
+function BRollField({ bRoll }: { readonly bRoll: string }) {
+  const isOutcome = depictsCustomerOutcome(bRoll)
+
+  return (
+    <Field label="Optional B-roll">
+      {bRoll}
+      {isOutcome ? (
+        <span className="ms-2 text-caption text-text-muted">
+          Film this for real. A result, a testimonial or a before-and-after may never be generated
+          — a label does not make an invented outcome publishable, so it is authentic or it is cut.
+        </span>
+      ) : (
+        /* Non-negotiable 4. A suggestion that could be generated is labelled
+           where it is suggested, not in a footnote. */
+        <AiLabel className="ms-2">Label it if generated</AiLabel>
+      )}
+    </Field>
   )
 }
 

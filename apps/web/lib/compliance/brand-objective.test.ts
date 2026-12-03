@@ -10,7 +10,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { APPROVED_FACTS, briefWith, FORCE_FREE_TRAINER, PRONG_SENTENCES } from './brand-fixtures'
-import { objectiveViolations } from './brand-objective'
+import { depictsCustomerOutcome, objectiveViolations } from './brand-objective'
 import { brandRequirementsFor } from './brand-requirements'
 
 const requirements = brandRequirementsFor(FORCE_FREE_TRAINER, APPROVED_FACTS)
@@ -219,6 +219,99 @@ describe('AI scenes', () => {
   })
 })
 
+/**
+ * The rule disclosure cannot satisfy.
+ *
+ * `unlabelled-ai-scene` passes a generated scene the moment the brief carries a
+ * disclosure, which is right for a background plate and wrong for a customer
+ * result. These tests pin the difference, and the negative half is the half
+ * that matters: a genuinely filmed before-and-after is good work, and a rule
+ * that refused it would cost the client the best video on the list.
+ */
+describe('a generated customer outcome is blocked whatever the label says', () => {
+  const LABELLED = {
+    avoid: [],
+    consent: 'n/a',
+    aiDisclosure: 'Every AI scene is labelled on the platform and in the app.',
+  }
+
+  test('a generated before-and-after fails even with a disclosure on the brief', () => {
+    const idea = briefWith({
+      footage: ['An AI-generated before and after of a client dog, week one and week six'],
+      restrictions: LABELLED,
+    })
+
+    const violations = objectiveViolations(idea, requirements)
+
+    expect(violations.map((entry) => entry.code)).toContain('fabricated-outcome-scene')
+    // And it is not merely the disclosure failure under a new name: the
+    // disclosure *is* present, so that rule is satisfied and silent.
+    expect(violations.map((entry) => entry.code)).not.toContain('unlabelled-ai-scene')
+    expect(violations[0]?.where).toBe('footage 1')
+  })
+
+  test('a synthetic testimonial fails', () => {
+    const idea = briefWith({
+      footage: ['A synthetic avatar reading a client testimonial'],
+      restrictions: LABELLED,
+    })
+
+    expect(objectiveViolations(idea, requirements).map((entry) => entry.code)).toContain(
+      'fabricated-outcome-scene',
+    )
+  })
+
+  test('a generated day-one to day-seven pair fails', () => {
+    const idea = briefWith({
+      creativeDirection: {
+        targetSeconds: 45,
+        pacing: 'slow',
+        captionStyle: 'burned-in',
+        brandTone: 'patient',
+        bRoll: 'AI-generated footage of day 1 and day 7, side by side',
+      },
+      restrictions: LABELLED,
+    })
+
+    expect(objectiveViolations(idea, requirements).map((entry) => entry.code)).toContain(
+      'fabricated-outcome-scene',
+    )
+  })
+
+  test('a real before-and-after the client films is left alone', () => {
+    // The negative test this rule exists to pass. Nothing generated here.
+    const idea = briefWith({
+      footage: [
+        'Indoors, fixed tripod, the mat centre frame',
+        'The same angle a week later — the before and after pair, both filmed',
+      ],
+      restrictions: LABELLED,
+    })
+
+    expect(objectiveViolations(idea, requirements)).toEqual([])
+  })
+
+  test('a generated scene that depicts no outcome stays a disclosure question', () => {
+    // An AI establishing shot is ordinary work and the disclosure rule is the
+    // right instrument for it. This rule must not widen onto it.
+    const idea = briefWith({
+      footage: ['An AI-generated clip of a park at dawn, no dog in frame'],
+      restrictions: LABELLED,
+    })
+
+    expect(objectiveViolations(idea, requirements)).toEqual([])
+  })
+
+  test('a structure note using the word "progress" is not an outcome claim', () => {
+    const idea = briefWith({
+      footage: ['An AI-generated title card showing the progress of the three steps'],
+      restrictions: LABELLED,
+    })
+
+    expect(objectiveViolations(idea, requirements)).toEqual([])
+  })
+})
+
 describe('every violation carries its own evidence', () => {
   test('each finding names where it is and quotes what it found', () => {
     const idea = briefWith({
@@ -234,5 +327,42 @@ describe('every violation carries its own evidence', () => {
       expect(violation.quote.length).toBeGreaterThan(0)
       expect(violation.why.length).toBeGreaterThan(0)
     }
+  })
+})
+
+/**
+ * V31-1. The predicate the brief UI uses to decide whether offering
+ * "label it if generated" would contradict the prohibition beside it.
+ *
+ * Shared with `fabricated-outcome-scene` on purpose: a second regular
+ * expression living in a component is a second definition of "outcome", and
+ * the day the two disagree is the day the UI offers a permission the gate
+ * refuses.
+ */
+describe('depictsCustomerOutcome', () => {
+  test.each([
+    'The day-one and day-seven pair, side by side',
+    'A before and after of the same dog',
+    'before/after on one screen',
+    'The client testimonial, filmed on a phone',
+    "The owner's results after six weeks",
+    'Real results from the first month',
+    'Week 1 to week 6, same angle',
+  ])('treats %j as an outcome depiction', (line) => {
+    expect(depictsCustomerOutcome(line)).toBe(true)
+  })
+
+  test.each([
+    'Wide at the park, phone on a fence post',
+    'Close on the lead going slack as the dog turns',
+    'Show the progress of the three steps',
+    'A title card with the format name',
+    'Overhead of the hand placing a treat',
+    'Mat down, no cue, pay any weight that drops onto it',
+  ])('leaves %j alone', (line) => {
+    // The negative half matters more. Every one of these is an ordinary shot
+    // note, and a predicate that fired on them would strip the AI label from
+    // B-roll where disclosure is exactly the right instrument.
+    expect(depictsCustomerOutcome(line)).toBe(false)
   })
 })

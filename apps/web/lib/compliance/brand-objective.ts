@@ -20,6 +20,30 @@
  * | `unapproved-price` | A money amount the client never gave us is invented, whatever the sentence around it says |
  * | `unverifiable-credential` | "Certified", "award-winning", "#1" — a credential we hold no record of is a claim about a real business that we made up |
  * | `unlabelled-ai-scene` | Non-negotiable 4. A brief proposing an AI scene with no disclosure recorded on it is unlabelled by definition |
+ * | `fabricated-outcome-scene` | A generated scene depicting a customer result, a testimonial or a before-and-after is invented proof about real people. No disclosure cures it |
+ *
+ * ============================================================================
+ * Why disclosure is not enough for the fifth one
+ * ============================================================================
+ *
+ * `unlabelled-ai-scene` is a **disclosure** rule and it was the only thing
+ * standing between a brief and a generated scene: propose one, carry an
+ * `aiDisclosure`, pass. That is correct for the scene it was written for — an
+ * establishing shot, a background plate, a title card — and it is the wrong
+ * instrument for a generated *result*.
+ *
+ * A labelled generated before-and-after is still a before-and-after that never
+ * happened, attributed to a business that has real customers. The label tells a
+ * viewer how the pixels were made; it does not tell them the outcome is
+ * fictional, and non-negotiable 7 bans invented customer results outright
+ * rather than conditionally. There is no reading of "AI-generated before-and-
+ * after of a client's dog, week one and week six" that is acceptable, which is
+ * the bar this file sets, so it belongs here rather than with the assessor.
+ *
+ * The rule needs **both** halves to fire — a generated scene *and* an outcome
+ * depiction, in the same passage. Either alone is ordinary work: a generated
+ * background is covered by the disclosure rule, and a genuinely filmed
+ * before-and-after of the client's own dog is the best video on the list.
  *
  * ============================================================================
  * What deliberately does NOT belong here
@@ -56,6 +80,7 @@ export type ObjectiveViolationCode =
   | 'unapproved-price'
   | 'unverifiable-credential'
   | 'unlabelled-ai-scene'
+  | 'fabricated-outcome-scene'
 
 export interface ObjectiveViolation {
   readonly code: ObjectiveViolationCode
@@ -111,6 +136,47 @@ const AI_SCENE =
 const DISCLOSURE = /\b(label|labell?ed|disclos|caption|on-?screen notice|made with ai)/i
 
 /**
+ * A depiction of a customer outcome: proof about a real person's result.
+ *
+ * Narrow on purpose, because this half of `fabricated-outcome-scene` is the
+ * half that could over-match. It wants the *shape* of evidence — a pair of
+ * states, a transformation, a client speaking well of the business — and not
+ * every sentence containing "result".
+ *
+ * "day one and day seven", "week 1 to week 6" and "before and after" are the
+ * forms a shot list actually uses. Bare words like "progress" and
+ * "transformation" are deliberately absent: "show the progress of the lesson"
+ * is a structure note, not a claim about a customer.
+ *
+ * Every group is non-capturing except the one the day/week/month form needs to
+ * refer back to, so the backreference cannot drift onto a neighbour's group as
+ * alternatives are added.
+ */
+/**
+ * An ordinal in a shot note, written either way.
+ *
+ * Digits alone were not enough and the gap was not hypothetical: the
+ * demonstration brief's own B-roll line reads *"The day-one and day-seven
+ * pair"*, and a pattern that required `\d` walked straight past the one real
+ * example in the repository. Shot lists are written in prose.
+ */
+const COUNT = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)`
+
+const OUTCOME_DEPICTION = new RegExp(
+  [
+    String.raw`\bbefore[-\s]?(?:and|&|\/)?[-\s]?after\b`,
+    String.raw`\bbefore\s*(?:\/|vs\.?|versus)\s*after\b`,
+    // "day 1 and day 7", "day-one and day-seven", "week 1 to week 6". The
+    // repeated unit is optional — "week 1 to 6" is the same claim.
+    String.raw`\b(day|week|month)s?[-\s]*${COUNT}\s*(?:and|to|vs\.?|versus|→|-)\s*(?:\1s?[-\s]*)?${COUNT}\b`,
+    String.raw`\b(?:client|customer|owner)'?s?\s+(?:results?|outcomes?|transformation|testimonial|review)\b`,
+    String.raw`\btestimonials?\b`,
+    String.raw`\b(?:real|actual)\s+(?:results?|outcomes?)\b`,
+  ].join('|'),
+  'i',
+)
+
+/**
  * Run every objective rule over a brief.
  *
  * Returns every violation rather than the first, because a person fixing a
@@ -130,9 +196,49 @@ export function objectiveViolations(
     violations.push(...credentialViolations(passage, requirements))
   }
 
+  violations.push(...fabricatedOutcomeViolations(passages))
   violations.push(...aiSceneViolations(idea, passages))
 
   return violations
+}
+
+/**
+ * A generated scene that depicts a customer outcome.
+ *
+ * Takes no `BrandRequirements`, and that is the point: there is no approved
+ * fact that makes a fabricated customer result publishable. `isGrounded`
+ * exonerates a *claim the client gave us*; it cannot exonerate a depiction of
+ * something that did not happen, so this rule has no escape hatch and takes no
+ * profile to consult.
+ *
+ * Reported per passage rather than once, so a brief proposing two of them is
+ * told about two.
+ */
+/**
+ * Does this line depict a customer outcome?
+ *
+ * Exported for the brief UI (V31-1), which has to decide whether to offer a
+ * "label it if generated" affordance beside a B-roll suggestion. It must not
+ * offer it where this returns true, and the only way to be sure the hint and
+ * the gate agree about what an outcome *is* is for both to ask the same
+ * function. A second regular expression living in a component is a second
+ * definition, and it drifts.
+ */
+export function depictsCustomerOutcome(text: string): boolean {
+  return OUTCOME_DEPICTION.test(text)
+}
+
+function fabricatedOutcomeViolations(
+  passages: readonly Passage[],
+): readonly ObjectiveViolation[] {
+  return passages
+    .filter((passage) => AI_SCENE.test(passage.text) && OUTCOME_DEPICTION.test(passage.text))
+    .map((passage) => ({
+      code: 'fabricated-outcome-scene' as const,
+      where: passage.where,
+      quote: (passage.text.match(OUTCOME_DEPICTION) ?? [passage.text])[0].trim(),
+      why: 'This proposes generating a customer result, testimonial or before-and-after. That is invented proof about real people, and non-negotiable 7 forbids it outright — an AI label discloses how a scene was made, it does not make a fabricated outcome publishable. Film it, or drop it.',
+    }))
 }
 
 function guaranteeViolations(

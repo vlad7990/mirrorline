@@ -1,19 +1,22 @@
-import { Card, Eyebrow, LogoWordmark, ProgressBar, StatusChip } from '@mirrorline/ui'
+import { Card, Eyebrow, LogoWordmark, StatusChip } from '@mirrorline/ui'
 import type { ReactNode } from 'react'
 
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import { ReportBriefs } from '@/components/report/report-briefs'
+import { SourceList } from '@/components/report/source-list'
 import { WeekPlan } from '@/components/report/week-plan'
 import { PrintButton } from '@/components/studio/print-button'
 import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
-import { FIT_MAX } from '@/lib/niche-scan/report'
 import { AI_NOTE } from '@/lib/report/print-notes'
 import type { ReportSnapshot } from '@/lib/report/snapshot'
 import {
+  FIT_BAND_LABEL,
+  formatsHeading,
   materialOmissions,
   opportunitySummary,
   reportReference,
   type CoverData,
+  type EvidenceStanding,
   type FormatCardData,
   type GuaranteeData,
   type KeyFindingData,
@@ -116,7 +119,9 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
         <KeyFindings findings={view.keyFindings.data} />
       ) : null}
 
-      {view.formatCards.state === 'rendered' ? <FormatCards cards={view.formatCards.data} /> : null}
+      {view.formatCards.state === 'rendered' ? (
+        <FormatCards cards={view.formatCards.data} standing={view.standing} />
+      ) : null}
 
       {view.guarantee.state === 'rendered' ? <Guarantee data={view.guarantee.data} /> : null}
 
@@ -260,10 +265,18 @@ function Cover({
           <span className="ms-2 text-caption text-text-muted">{data.reportId}</span>
         </CoverRow>
       </dl>
+      {/* This lead used to read "Everything below was read from public posts
+          and published guidance in this niche", unconditionally — so a report
+          that observed **no** posts opened by saying it had read some. It was
+          the cover's only evidence statement, and it was wrong in precisely the
+          case the rest of the document works hardest to disclose. It now comes
+          from `coverEvidenceBasis`, which reads the same counts the metrics
+          section prints, so the two cannot disagree. The second sentence is
+          about notation rather than evidence and holds either way. */}
       {isSample ? null : (
         <p className="m-0 max-w-[62ch] text-body text-text-muted">
-          Everything below was read from public posts and published guidance in this niche. Where a
-          finding came from guidance rather than from a post we observed, it says so.
+          {data.evidenceBasis} Every finding below is marked with whether it came from a post we
+          observed or from published guidance.
         </p>
       )}
     </header>
@@ -323,7 +336,12 @@ function PrintCover({
 
       <p className="report-cover-eyebrow">Niche Scan</p>
 
-      <h2 className="report-cover-title">What is working in {data.niche}</h2>
+      {/* V31-2. This was `What is working in {niche}` unconditionally — the
+          largest type on page one of the PDF, asserting measured performance
+          over a report that may have observed no posts at all. It now comes
+          from `reportTitle`, reading the same standing the formats heading
+          reads, so the two cannot make different claims. */}
+      <h2 className="report-cover-title">{data.title}</h2>
 
       <dl className="report-cover-meta">
         {data.brandName === null ? null : (
@@ -370,6 +388,12 @@ function PrintCover({
           sample that is going to be handed to somebody must say so where a
           reader meets it first. */}
       {isSample ? <p className="report-cover-sample">{SAMPLE_REPORT_LABEL}</p> : null}
+
+      {/* The same disclosure the screen cover carries, on page one of the PDF.
+          The printed artefact is the one that gets forwarded, so it is the one
+          that most needs to say what its evidence is made of before a reader
+          reaches a format card. Same function, same counts, same sentence. */}
+      <p className="report-cover-note">{data.evidenceBasis}</p>
 
       <p className="report-cover-note">
         {isSample ? `${SAMPLE_REPORT_NOTE} ` : ''}
@@ -425,6 +449,14 @@ function ScanMetrics({ data }: { readonly data: ScanCountsData }) {
       {data.evidenceCaveat === null ? null : (
         <p className="m-0 text-meta text-text-muted">{data.evidenceCaveat}</p>
       )}
+      {/* V31-3. The counts above were unauditable: "Sources consulted — 4" with
+          no way to see which four, and no finding traceable to where it came
+          from. The list sits inside this section rather than in one of its own
+          because the count is what it makes checkable, and the two must be read
+          together. `SourceList` is the component the Niche Scan panel already
+          used — lifted, not rewritten, so the post-versus-guide wording has one
+          home. */}
+      {data.sources.length === 0 ? null : <SourceList sources={data.sources} />}
     </section>
   )
 }
@@ -503,13 +535,22 @@ function KeyFindings({ findings }: { readonly findings: readonly KeyFindingData[
   )
 }
 
-function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
+function FormatCards({
+  cards,
+  standing,
+}: {
+  readonly cards: readonly FormatCardData[]
+  readonly standing: EvidenceStanding
+}) {
   return (
     <section aria-labelledby="formats-heading" className="space-y-3">
       <header className="space-y-1">
         <Eyebrow>Formats</Eyebrow>
+        {/* V31-2. Was the fixed string `What is working, decoded`. Same defect
+            as the cover title and the same repair: the heading claims only
+            what the evidence carries, from the one standing on the view. */}
         <h2 className="text-title text-text" id="formats-heading">
-          What is working, decoded
+          {formatsHeading(standing)}
         </h2>
         <p className="m-0 text-body text-text-muted">
           Each one is a recipe — a beat structure, not somebody else&rsquo;s video. A remake copies
@@ -520,27 +561,24 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
         {cards.map((card) => (
           <li key={card.name}>
             <Card as="article" className="space-y-3">
+              {/* RQ-05, second pass. The first pass kept `Fit 9 / 10` and the
+                  filled bar and added the caption below, on the theory that a
+                  disclosed number is an honest one. It is not: the owner read
+                  pages 3–4 and took the bars for measured performance anyway,
+                  which is what a bar is *for*. A reader believes the chart over
+                  the footnote. So the digit and the bar are gone and the
+                  judgement is a phrase — see `FitBand`. The caption stays,
+                  because the phrase still needs to say whose judgement it is,
+                  and `fitReason` underneath is the part that argues it. */}
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="m-0 text-subtitle text-text">{card.name}</h3>
-                <span className="machine shrink-0 text-meta text-text-muted">
-                  Fit {card.fit} / {FIT_MAX}
+                <span className="shrink-0 rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
+                  {FIT_BAND_LABEL[card.fitBand]}
                 </span>
               </div>
-              <ProgressBar
-                label={`How well ${card.name} suits this business`}
-                max={FIT_MAX}
-                value={card.fit}
-                valueText={`${card.fit} out of ${FIT_MAX}`}
-              />
-              {/* RQ-05. A number out of ten beside a filled bar reads as a
-                  measurement, and this one is not: `fit` is the agent's
-                  judgement of how well the format suits *this* profile
-                  (`12 §1`'s `fit_score`). Saying so costs one line and stops
-                  the reader taking it for observed reach. The reason sits
-                  underneath, which is the part that actually argues it. */}
               <p className="m-0 text-caption text-text-muted">
-                How well this format suits your business, judged by the agent against your profile.
-                It is not a measure of views, reach or growth.
+                That is the agent&rsquo;s judgement of how well this format suits your business,
+                read from your profile. It is not a measure of views, reach or growth.
               </p>
               {card.fitReason === null ? null : (
                 <p className="m-0 text-meta text-text-muted">{card.fitReason}</p>
