@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import { ReportBriefs } from '@/components/report/report-briefs'
+import { SourceList } from '@/components/report/source-list'
 import { WeekPlan } from '@/components/report/week-plan'
 import { PrintButton } from '@/components/studio/print-button'
 import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
@@ -10,10 +11,12 @@ import { AI_NOTE } from '@/lib/report/print-notes'
 import type { ReportSnapshot } from '@/lib/report/snapshot'
 import {
   FIT_BAND_LABEL,
+  formatsHeading,
   materialOmissions,
   opportunitySummary,
   reportReference,
   type CoverData,
+  type EvidenceStanding,
   type FormatCardData,
   type GuaranteeData,
   type KeyFindingData,
@@ -116,7 +119,9 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
         <KeyFindings findings={view.keyFindings.data} />
       ) : null}
 
-      {view.formatCards.state === 'rendered' ? <FormatCards cards={view.formatCards.data} /> : null}
+      {view.formatCards.state === 'rendered' ? (
+        <FormatCards cards={view.formatCards.data} standing={view.standing} />
+      ) : null}
 
       {view.guarantee.state === 'rendered' ? <Guarantee data={view.guarantee.data} /> : null}
 
@@ -331,7 +336,12 @@ function PrintCover({
 
       <p className="report-cover-eyebrow">Niche Scan</p>
 
-      <h2 className="report-cover-title">What is working in {data.niche}</h2>
+      {/* V31-2. This was `What is working in {niche}` unconditionally — the
+          largest type on page one of the PDF, asserting measured performance
+          over a report that may have observed no posts at all. It now comes
+          from `reportTitle`, reading the same standing the formats heading
+          reads, so the two cannot make different claims. */}
+      <h2 className="report-cover-title">{data.title}</h2>
 
       <dl className="report-cover-meta">
         {data.brandName === null ? null : (
@@ -439,6 +449,14 @@ function ScanMetrics({ data }: { readonly data: ScanCountsData }) {
       {data.evidenceCaveat === null ? null : (
         <p className="m-0 text-meta text-text-muted">{data.evidenceCaveat}</p>
       )}
+      {/* V31-3. The counts above were unauditable: "Sources consulted — 4" with
+          no way to see which four, and no finding traceable to where it came
+          from. The list sits inside this section rather than in one of its own
+          because the count is what it makes checkable, and the two must be read
+          together. `SourceList` is the component the Niche Scan panel already
+          used — lifted, not rewritten, so the post-versus-guide wording has one
+          home. */}
+      {data.sources.length === 0 ? null : <SourceList sources={data.sources} />}
     </section>
   )
 }
@@ -517,13 +535,22 @@ function KeyFindings({ findings }: { readonly findings: readonly KeyFindingData[
   )
 }
 
-function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
+function FormatCards({
+  cards,
+  standing,
+}: {
+  readonly cards: readonly FormatCardData[]
+  readonly standing: EvidenceStanding
+}) {
   return (
     <section aria-labelledby="formats-heading" className="space-y-3">
       <header className="space-y-1">
         <Eyebrow>Formats</Eyebrow>
+        {/* V31-2. Was the fixed string `What is working, decoded`. Same defect
+            as the cover title and the same repair: the heading claims only
+            what the evidence carries, from the one standing on the view. */}
         <h2 className="text-title text-text" id="formats-heading">
-          What is working, decoded
+          {formatsHeading(standing)}
         </h2>
         <p className="m-0 text-body text-text-muted">
           Each one is a recipe — a beat structure, not somebody else&rsquo;s video. A remake copies

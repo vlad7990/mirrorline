@@ -30,6 +30,11 @@ import { ExternalLink } from 'lucide-react'
 // reads the same everywhere and is easy to audit". A second badge for the
 // same rule is how non-negotiable 7 starts being enforced inconsistently.
 import { SampleDataLabel } from '@/components/marketing/primitives'
+// Lifted out of this file to a shared report component (V31-3). The $79 report
+// needs the same list, and a second copy is a second place for the
+// post-versus-guide wording to drift — and that wording is what stops a guide
+// being read as evidence a format performs. Rendering here is unchanged.
+import { SourceList } from '@/components/report/source-list'
 import { PrintButton } from '@/components/studio/print-button'
 import { FirstVideos } from '@/components/trends/first-videos'
 import { storyboardFromBeats } from '@/components/trends/trend-beats'
@@ -42,7 +47,6 @@ import {
   type ClaimBasis,
   type FormatFinding,
   type NicheReportFindings,
-  type ReportSource,
   type TrendExample,
 } from '@/lib/niche-scan/report'
 import { AI_NOTE } from '@/lib/report/print-notes'
@@ -345,45 +349,6 @@ function FormatCard({ format }: { format: FormatFinding }) {
  * §honesty rules`). Printing them as one undifferentiated list quietly
  * promotes the second to the first.
  */
-const SOURCE_KIND_LABELS: Record<ReportSource['kind'], string> = {
-  post: 'post',
-  guide: 'guide',
-}
-
-function SourceList({ sources }: { sources: readonly ReportSource[] }) {
-  return (
-    <Card className="p-5">
-      <Eyebrow>Sources</Eyebrow>
-      <p className="mt-2 max-w-prose text-meta text-text-muted">
-        Every page this scan read. A <strong className="font-medium">post</strong> is a public post
-        we read a format off; a <strong className="font-medium">guide</strong> is an article about
-        the niche — industry guidance, not evidence that a format is working.
-      </p>
-      <ol className="mt-3 space-y-2 text-meta text-text-muted">
-        {sources.map((source, index) => (
-          <li className="flex gap-2" key={source.url}>
-            <span className="machine shrink-0 text-text-muted">{index + 1}.</span>
-            <span className="min-w-0">
-              <a
-                className="font-medium text-primary underline underline-offset-4 dark:text-accent"
-                href={source.url}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {source.title}
-              </a>{' '}
-              <span className="text-text-muted">{source.domain}</span>{' '}
-              <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
-                {SOURCE_KIND_LABELS[source.kind]}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Card>
-  )
-}
-
 /**
  * One example: a link, why it works, and where we looked.
  *

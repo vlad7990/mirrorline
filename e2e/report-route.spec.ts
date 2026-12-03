@@ -144,7 +144,12 @@ test('a stored report renders as a document, and says what it does not claim', a
     // the formats section for the same reason as the cover row above: the
     // summary quotes up to two fit reasons verbatim, so the sentence is on the
     // page twice and both copies are correct.
-    const formats = page.getByRole('region', { name: 'What is working, decoded' })
+    // V31-2. The heading is evidence-dependent now, and this fixture seeds no
+    // examples at all — so "What is working" would be a performance claim over
+    // zero observed posts. `What we recommend, decoded` is the guidance
+    // wording. Named exactly rather than matched loosely: if the standing ever
+    // computes wrong, this fails instead of quietly matching a regex.
+    const formats = page.getByRole('region', { name: 'What we recommend, decoded' })
     await expect(page.getByRole('heading', { name: 'The correction' })).toBeVisible()
     await expect(formats.getByText('Force-free, and matches her stated method.')).toBeVisible()
 

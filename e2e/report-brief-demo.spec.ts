@@ -542,8 +542,44 @@ test('a report carrying a complete brief renders it, expands it, and prints it',
     await expect(metrics.getByText(String(DEMO_SOURCES.length), { exact: true })).toBeVisible()
     await expect(metrics.getByText('0', { exact: true })).toBeVisible()
 
-    // Generated outcomes are prohibited, not merely disclosed.
+    // ----------------------------------------------------------------------
+    // V31-1/2/3 — the owner's delivery-acceptance items, on the artefact.
+    // ----------------------------------------------------------------------
+
+    // V31-1. Generated outcomes are prohibited, and the prohibition is the
+    // *only* instruction beside an outcome-depicting B-roll line. The third
+    // brief's B-roll is "The day-one and day-seven pair" — an outcome — so
+    // "Label it if generated" must not sit next to it: offering a way to
+    // label it contradicts never generating it, and the permissive
+    // instruction is the one a reader acts on.
     expect(body).toContain('may never be generated')
+    const settleBrief = page
+      .getByRole('region', { name: /Your first 3 videos/ })
+      .locator('article')
+      .filter({ hasText: 'Teaching settle, three steps' })
+    await expect(settleBrief.getByText('Label it if generated')).toHaveCount(0)
+
+    // V31-2. This fixture observes no posts, so neither the printed title nor
+    // the formats heading may claim that anything is working.
+    await expect(page.getByRole('heading', { name: 'What we recommend, decoded' })).toBeVisible()
+    expect(body).toContain(`What we recommend for ${DEMO_NICHE}`)
+    // Scoped to `#main` rather than asserted against `body.textContent`. The
+    // route's static `<meta name="description">` — "What is working in your
+    // niche, and the videos to film first" — is embedded in the RSC payload in
+    // a `<script>` at the end of `<body>`, so a whole-body check matches it and
+    // fails on a string that is nowhere on the page. `#main` is the document a
+    // client reads, which is what this assertion is about.
+    await expect(page.locator('#main').getByText('What is working')).toHaveCount(0)
+
+    // V31-3. Every source counted is a source named, so the printed count is
+    // checkable and a finding can be traced back to where it came from.
+    await expect(metrics.getByRole('listitem')).toHaveCount(DEMO_SOURCES.length)
+    for (const source of DEMO_SOURCES) {
+      await expect(metrics.getByRole('link', { name: source.title })).toHaveAttribute(
+        'href',
+        source.url,
+      )
+    }
 
     await page.screenshot({
       fullPage: true,

@@ -152,11 +152,23 @@ const DISCLOSURE = /\b(label|labell?ed|disclos|caption|on-?screen notice|made wi
  * refer back to, so the backreference cannot drift onto a neighbour's group as
  * alternatives are added.
  */
+/**
+ * An ordinal in a shot note, written either way.
+ *
+ * Digits alone were not enough and the gap was not hypothetical: the
+ * demonstration brief's own B-roll line reads *"The day-one and day-seven
+ * pair"*, and a pattern that required `\d` walked straight past the one real
+ * example in the repository. Shot lists are written in prose.
+ */
+const COUNT = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)`
+
 const OUTCOME_DEPICTION = new RegExp(
   [
     String.raw`\bbefore[-\s]?(?:and|&|\/)?[-\s]?after\b`,
     String.raw`\bbefore\s*(?:\/|vs\.?|versus)\s*after\b`,
-    String.raw`\b(day|week|month)s?\s*\d+\s*(?:and|to|vs\.?|versus|→|-)\s*(?:\1s?\s*)?\d+\b`,
+    // "day 1 and day 7", "day-one and day-seven", "week 1 to week 6". The
+    // repeated unit is optional — "week 1 to 6" is the same claim.
+    String.raw`\b(day|week|month)s?[-\s]*${COUNT}\s*(?:and|to|vs\.?|versus|→|-)\s*(?:\1s?[-\s]*)?${COUNT}\b`,
     String.raw`\b(?:client|customer|owner)'?s?\s+(?:results?|outcomes?|transformation|testimonial|review)\b`,
     String.raw`\btestimonials?\b`,
     String.raw`\b(?:real|actual)\s+(?:results?|outcomes?)\b`,
@@ -202,6 +214,20 @@ export function objectiveViolations(
  * Reported per passage rather than once, so a brief proposing two of them is
  * told about two.
  */
+/**
+ * Does this line depict a customer outcome?
+ *
+ * Exported for the brief UI (V31-1), which has to decide whether to offer a
+ * "label it if generated" affordance beside a B-roll suggestion. It must not
+ * offer it where this returns true, and the only way to be sure the hint and
+ * the gate agree about what an outcome *is* is for both to ask the same
+ * function. A second regular expression living in a component is a second
+ * definition, and it drifts.
+ */
+export function depictsCustomerOutcome(text: string): boolean {
+  return OUTCOME_DEPICTION.test(text)
+}
+
 function fabricatedOutcomeViolations(
   passages: readonly Passage[],
 ): readonly ObjectiveViolation[] {
