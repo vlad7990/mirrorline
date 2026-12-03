@@ -1,9 +1,8 @@
 'use client'
 
-import { AiLabel, Card, Eyebrow, StoryboardFrames } from '@mirrorline/ui'
+import { AiLabel, Card, Eyebrow } from '@mirrorline/ui'
 import { useState, type ReactNode } from 'react'
 
-import { storyboardFromBeats } from '@/components/trends/trend-beats'
 import type { SnapshotBrief } from '@/lib/report/snapshot'
 import type { FirstVideosData } from '@/lib/report/view-model'
 
@@ -77,9 +76,26 @@ export function ReportBriefs({ data }: { readonly data: FirstVideosData }) {
           {data.produced === 1 ? 'Your first video' : `Your first ${data.produced} videos`}
         </h2>
         <p className="m-0 text-body text-text-muted">
-          {data.produced} complete {data.produced === 1 ? 'brief' : 'briefs'}, each built from a
-          format this scan found and each resting on a fact from your own profile. The guarantee
-          stands on {data.guaranteeRequires} distinct formats.
+          {/*
+            The word "complete" now comes from the validator rather than from
+            the length of the list. It read "3 complete briefs" while three of
+            them printed "Still to be filled in on this brief: four-beats"
+            underneath, which is the report contradicting itself on the one
+            claim the guarantee rests on.
+          */}
+          {data.complete === data.produced
+            ? `${data.produced} complete ${data.produced === 1 ? 'brief' : 'briefs'}`
+            : `${data.produced} ${data.produced === 1 ? 'brief' : 'briefs'}, ${data.complete} of them complete`}
+          , each built from a format this scan found and each resting on a fact from your own
+          profile.{' '}
+          {/* RQ-15. The old sentence ended "The guarantee stands on 3 distinct
+              formats", beside exactly three briefs — which reads as "and here
+              they are". Counting briefs is not the guarantee check: that needs
+              distinct *evidence-backed* formats, brand validation and a human
+              review, and it is decided at delivery, not here. */}
+          The guarantee needs {data.guaranteeRequires} distinct formats whose evidence we can stand
+          behind, and it is checked when the report is delivered — not by counting the briefs on
+          this page.
         </p>
       </header>
 
@@ -99,8 +115,12 @@ export function ReportBriefs({ data }: { readonly data: FirstVideosData }) {
       ) : null}
 
       <ol className="m-0 list-none space-y-4 p-0">
+        {/* `data-print-flow` on each brief: a brief is about a page tall with
+            its notes expanded, so it must be allowed to break across pages.
+            Without it the brief is an unbreakable block that jumps to a fresh
+            page and strands the foot of the previous one. */}
         {shown.map((brief, index) => (
-          <li key={brief.briefId}>
+          <li data-print-flow key={brief.briefId}>
             <BriefCard brief={brief} position={index + 1} />
           </li>
         ))}
@@ -177,21 +197,34 @@ function BriefCard({
         four filled near-black rectangles per brief, a page of toner spent on
         something the reader already has in words.
       */}
-      <StoryboardFrames
-        beats={storyboardFromBeats(idea.beats.map((beat) => beat.label))}
-        // Capped: each frame is 9:16, so four across a full-width card are
-        // 440px tall and the storyboard becomes the page.
-        className="max-w-md"
-        data-print-hide
-        label={`Beats of ${idea.title}`}
-      />
+      {/*
+        The storyboard frames are removed from the report (not merely
+        print-hidden). They draw one near-black 9:16 rectangle per beat with
+        the beat label on it and no image, because we have no imagery for a
+        brief and are not permitted to fetch or generate any. On screen that is
+        four empty boxes above the words they label; the beats underneath are
+        the actual content. An empty panel is worse than no panel.
+      */}
+      {/*
+        RQ-07. The hook is printed in the header *and* is almost always the
+        first beat verbatim, so a reader met the same sentence twice before
+        reaching anything new. The beat is dropped rather than the header line:
+        the header is where a skimming reader looks, and the beat list reads
+        correctly starting at the setup.
+
+        Compared on trimmed text rather than on the label alone, because a
+        brief whose opening beat genuinely says something different is not a
+        duplicate and must keep it.
+      */}
       <ol className="m-0 list-none space-y-2 p-0">
-        {idea.beats.map((beat, index) => (
-          <li key={`${beat.label}-${index}`}>
-            <span className="text-meta text-text-muted">{beat.label} · </span>
-            <span className="text-body text-text">{beat.text}</span>
-          </li>
-        ))}
+        {idea.beats
+          .filter((beat, index) => !(index === 0 && beat.text.trim() === idea.hook.trim()))
+          .map((beat, index) => (
+            <li key={`${beat.label}-${index}`}>
+              <span className="text-meta text-text-muted">{beat.label} · </span>
+              <span className="text-body text-text">{beat.text}</span>
+            </li>
+          ))}
       </ol>
 
       <dl className="m-0 space-y-3">
@@ -202,8 +235,15 @@ function BriefCard({
           </>
         )}
         <Field label="The fact it rests on">{idea.fact}</Field>
+        {/*
+          RQ-09. Two different things were both called "call to action": the
+          line the presenter says on camera, which is a beat above, and the
+          business action the video exists to produce. Labelling this one
+          "Where it should lead" separates them without inventing a field —
+          the spoken line keeps the beat's own label.
+        */}
         {idea.clientFacts === null ? null : (
-          <Field label="Call to action">{idea.clientFacts.cta}</Field>
+          <Field label="Where it should lead">{idea.clientFacts.cta}</Field>
         )}
       </dl>
 
@@ -235,7 +275,12 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
       </div>
 
       {idea.creativeDirection === null ? null : (
-        <div>
+        // `break-inside-avoid` so the heading cannot be the last line on a
+        // page. These blocks are short — a label, four fields — and the
+        // printed V3 stranded "HOW TO CUT IT" at a page foot twice with its
+        // `<dl>` overleaf. Keeping each block whole is both the fix and the
+        // cheaper typesetting: nothing here is long enough to need splitting.
+        <div className="break-inside-avoid">
           <Eyebrow>How to cut it</Eyebrow>
           <dl className="m-0 mt-1 space-y-2">
             <Field label="Length">About {idea.creativeDirection.targetSeconds} seconds</Field>
@@ -246,8 +291,23 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
               <Field label="Optional B-roll">
                 {idea.creativeDirection.bRoll}
                 {/* Non-negotiable 4. A suggestion that could be generated is
-                    labelled where it is suggested, not in a footnote. */}
+                    labelled where it is suggested, not in a footnote.
+
+                    "Label it if generated" used to be the whole instruction,
+                    and on a B-roll line proposing a before-and-after pair that
+                    is the wrong instruction: a generated depiction of a
+                    customer's result is fabricated evidence, and a label on
+                    fabricated evidence is a labelled fabrication. Disclosure is
+                    the rule for a generated *scene*. It is not a rule that
+                    makes a generated *outcome* publishable. So the line says
+                    both, and the second one is a prohibition rather than a
+                    caveat. Enforced, not merely advised, by
+                    `fabricated-outcome-scene` in `brand-objective.ts`. */}
                 <AiLabel className="ms-2">Label it if generated</AiLabel>
+                <span className="ms-2 text-caption text-text-muted">
+                  A result, a testimonial or a before-and-after must be filmed for real. These may
+                  never be generated, labelled or not.
+                </span>
               </Field>
             )}
           </dl>
@@ -276,7 +336,16 @@ function FilmingNotes({ brief }: { readonly brief: SnapshotBrief }) {
                 <p className="m-0 text-body text-text">{entry.relevance}</p>
                 {/* A link out and nothing else — no thumbnail, no embed. We
                     hold the pointer, never the work (non-negotiable 1, D115). */}
-                <a href={entry.sourceRef} rel="noreferrer noopener" target="_blank">
+                {/* RQ-13. `data-href-shown` tells the print stylesheet not to
+                    append the address: the link text already *is* the address,
+                    and the rule that exists so a printed report keeps its
+                    sources was printing every one of them twice. */}
+                <a
+                  data-href-shown
+                  href={entry.sourceRef}
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
                   {entry.sourceRef}
                 </a>
                 {entry.limitations === null ? null : (

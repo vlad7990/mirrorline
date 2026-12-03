@@ -1,17 +1,18 @@
-import { Card, Eyebrow, LogoWordmark, ProgressBar, StatusChip, StoryboardFrames } from '@mirrorline/ui'
+import { Card, Eyebrow, LogoWordmark, StatusChip } from '@mirrorline/ui'
 import type { ReactNode } from 'react'
 
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import { ReportBriefs } from '@/components/report/report-briefs'
 import { WeekPlan } from '@/components/report/week-plan'
 import { PrintButton } from '@/components/studio/print-button'
-import { storyboardFromBeats } from '@/components/trends/trend-beats'
 import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
-import { FIT_MAX } from '@/lib/niche-scan/report'
 import { AI_NOTE } from '@/lib/report/print-notes'
 import type { ReportSnapshot } from '@/lib/report/snapshot'
 import {
+  FIT_BAND_LABEL,
   materialOmissions,
+  opportunitySummary,
+  reportReference,
   type CoverData,
   type FormatCardData,
   type GuaranteeData,
@@ -93,6 +94,22 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
         <Cover data={view.cover.data} isSample={snapshot.isSample} timeZone={timeZone} />
       ) : null}
 
+      {/* RQ-16, and deliberately *before* the research counts: a business
+          owner opening a $79 report wants to know what it found and what to do
+          before they read how it was researched. Nothing in it is new — see
+          `opportunitySummary`. */}
+      <OpportunitySummary
+        data={opportunitySummary({
+          brandName: view.cover.state === 'rendered' ? view.cover.data.brandName : null,
+          formats: snapshot.findings.topFormats,
+          briefs: snapshot.briefs,
+          postsObserved:
+            view.scanMetrics.state === 'rendered' ? view.scanMetrics.data.postsObserved : 0,
+          sourcesConsulted:
+            view.scanMetrics.state === 'rendered' ? view.scanMetrics.data.sourcesConsulted : 0,
+        })}
+      />
+
       {view.scanMetrics.state === 'rendered' ? <ScanMetrics data={view.scanMetrics.data} /> : null}
 
       {view.keyFindings.state === 'rendered' ? (
@@ -112,6 +129,9 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
             title: brief.idea.title,
           }))}
           cadence={view.plan30.data}
+          postsObserved={
+            view.scanMetrics.state === 'rendered' ? view.scanMetrics.data.postsObserved : 0
+          }
         />
       ) : null}
 
@@ -148,6 +168,48 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
         <PrintButton />
       </footer>
     </div>
+  )
+}
+
+function OpportunitySummary({
+  data,
+}: {
+  readonly data: ReturnType<typeof opportunitySummary>
+}) {
+  if (data === null) return null
+
+  return (
+    <section aria-labelledby="summary-heading" className="space-y-3">
+      <header className="space-y-1">
+        <Eyebrow>In short</Eyebrow>
+        <h2 className="text-title text-text" id="summary-heading">
+          What this found, and what to do with it
+        </h2>
+      </header>
+      <Card className="space-y-4">
+        {data.supported.length === 0 ? null : (
+          <div className="space-y-1">
+            <Eyebrow>What the evidence supports</Eyebrow>
+            <ul className="m-0 list-disc space-y-1 ps-5 text-body text-text">
+              {data.supported.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="space-y-1">
+          <Eyebrow>What to do next</Eyebrow>
+          <ul className="m-0 list-disc space-y-1 ps-5 text-body text-text">
+            {data.nextSteps.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+        {/* Said once, under the summary rather than inside it, so a reader
+            cannot take a recommendation for a measurement. */}
+        <p className="m-0 text-meta text-text-muted">{data.evidenceCharacter}</p>
+      </Card>
+    </section>
   )
 }
 
@@ -189,14 +251,27 @@ function Cover({
         {data.platforms.length === 0 ? null : (
           <CoverRow label="Observed on">{data.platforms.join(' · ')}</CoverRow>
         )}
-        <CoverRow label="Report">
-          <span className="machine">{data.reportId}</span>
+        {/* RQ-02. A 36-character UUID was the most prominent string on the
+            cover after the client's own name. The reference a person quotes
+            back on a call is short; the full id stays below it, small, because
+            support still needs to look the row up. */}
+        <CoverRow label="Report reference">
+          <span className="machine">{reportReference(data.reportId)}</span>
+          <span className="ms-2 text-caption text-text-muted">{data.reportId}</span>
         </CoverRow>
       </dl>
+      {/* This lead used to read "Everything below was read from public posts
+          and published guidance in this niche", unconditionally — so a report
+          that observed **no** posts opened by saying it had read some. It was
+          the cover's only evidence statement, and it was wrong in precisely the
+          case the rest of the document works hardest to disclose. It now comes
+          from `coverEvidenceBasis`, which reads the same counts the metrics
+          section prints, so the two cannot disagree. The second sentence is
+          about notation rather than evidence and holds either way. */}
       {isSample ? null : (
         <p className="m-0 max-w-[62ch] text-body text-text-muted">
-          Everything below was read from public posts and published guidance in this niche. Where a
-          finding came from guidance rather than from a post we observed, it says so.
+          {data.evidenceBasis} Every finding below is marked with whether it came from a post we
+          observed or from published guidance.
         </p>
       )}
     </header>
@@ -294,8 +369,8 @@ function PrintCover({
         {/* The report id on the cover, because this is the artefact that gets
             forwarded and a support question about it starts with "which one". */}
         <div>
-          <dt>Report</dt>
-          <dd>{data.reportId}</dd>
+          <dt>Report reference</dt>
+          <dd>{reportReference(data.reportId)}</dd>
         </div>
       </dl>
 
@@ -303,6 +378,12 @@ function PrintCover({
           sample that is going to be handed to somebody must say so where a
           reader meets it first. */}
       {isSample ? <p className="report-cover-sample">{SAMPLE_REPORT_LABEL}</p> : null}
+
+      {/* The same disclosure the screen cover carries, on page one of the PDF.
+          The printed artefact is the one that gets forwarded, so it is the one
+          that most needs to say what its evidence is made of before a reader
+          reaches a format card. Same function, same counts, same sentence. */}
+      <p className="report-cover-note">{data.evidenceBasis}</p>
 
       <p className="report-cover-note">
         {isSample ? `${SAMPLE_REPORT_NOTE} ` : ''}
@@ -365,6 +446,12 @@ function ScanMetrics({ data }: { readonly data: ScanCountsData }) {
 const BASIS_LABEL: Readonly<Record<string, string>> = {
   posts: 'From posts we observed',
   guidance: 'From published guidance',
+  // RQ-03. The write leg said "posts" and the research leg observed none, so
+  // we cannot stand behind either label. Saying so is the honest option; the
+  // alternatives are relabelling it guidance, which asserts a provenance
+  // nobody established, or dropping the finding, which hides a claim that may
+  // be true. The reasoning is in `view-model.ts`.
+  unverifiable: 'Source could not be verified',
 }
 
 /** The same distinction, inline, where a full badge would be heavier than the line. */
@@ -415,7 +502,7 @@ function KeyFindings({ findings }: { readonly findings: readonly KeyFindingData[
                   published guide changes how much weight it carries, so it sits
                   on the claim rather than in a footnote. */}
               <span className="inline-flex rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
-                {BASIS_LABEL[finding.basis] ?? 'Source not stated'}
+                {BASIS_LABEL[finding.provenance] ?? 'Source not stated'}
               </span>
               {finding.brandRisk === null ? null : (
                 <p className="m-0 text-meta text-text-muted">
@@ -447,18 +534,25 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
         {cards.map((card) => (
           <li key={card.name}>
             <Card as="article" className="space-y-3">
+              {/* RQ-05, second pass. The first pass kept `Fit 9 / 10` and the
+                  filled bar and added the caption below, on the theory that a
+                  disclosed number is an honest one. It is not: the owner read
+                  pages 3–4 and took the bars for measured performance anyway,
+                  which is what a bar is *for*. A reader believes the chart over
+                  the footnote. So the digit and the bar are gone and the
+                  judgement is a phrase — see `FitBand`. The caption stays,
+                  because the phrase still needs to say whose judgement it is,
+                  and `fitReason` underneath is the part that argues it. */}
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="m-0 text-subtitle text-text">{card.name}</h3>
-                <span className="machine shrink-0 text-meta text-text-muted">
-                  Fit {card.fit} / {FIT_MAX}
+                <span className="shrink-0 rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
+                  {FIT_BAND_LABEL[card.fitBand]}
                 </span>
               </div>
-              <ProgressBar
-                label={`How well ${card.name} suits this business`}
-                max={FIT_MAX}
-                value={card.fit}
-                valueText={`${card.fit} out of ${FIT_MAX}`}
-              />
+              <p className="m-0 text-caption text-text-muted">
+                That is the agent&rsquo;s judgement of how well this format suits your business,
+                read from your profile. It is not a measure of views, reach or growth.
+              </p>
               {card.fitReason === null ? null : (
                 <p className="m-0 text-meta text-text-muted">{card.fitReason}</p>
               )}
@@ -468,16 +562,10 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
                   {/* Frames on screen, words on paper — the split
                       `niche-report-panel.tsx` made, for its reason: printed,
                       the frames are four near-black rectangles per format. */}
-                  <StoryboardFrames
-                    beats={storyboardFromBeats(card.beats)}
-                    // Capped. Each frame is 9:16, so across a full-width card
-                    // four of them are 440px tall and the storyboard becomes
-                    // the page. Caught by looking at the 1440 screenshot,
-                    // which is the entire argument for taking one.
-                    className="max-w-md"
-                    data-print-hide
-                    label={`Beats of ${card.name}`}
-                  />
+                  {/* Removed for the same reason as in `report-briefs.tsx`:
+                      with no imagery for a format, these are near-black boxes
+                      carrying the beat labels that are already listed beside
+                      them. */}
                   <ol className="m-0 list-decimal space-y-1 ps-5 text-meta text-text-muted">
                     {card.beats.map((beat, index) => (
                       <li key={`${beat}-${index}`}>{beat}</li>
@@ -485,8 +573,18 @@ function FormatCards({ cards }: { readonly cards: readonly FormatCardData[] }) {
                   </ol>
                 </>
               )}
+              {/* The ranges are a property of the **niche**, not of this
+                  format: `formatCards` hands every card the same
+                  `findings.lengths`. Printed bare inside a card they read as
+                  "this format runs 15-22s", which is a measurement nobody
+                  made — and it was the gap that made a 45s brief look like it
+                  contradicted its own format. Labelled rather than removed:
+                  the ranges are a real finding, just not a per-format one. */}
               {card.lengths.length === 0 ? null : (
                 <ul className="m-0 list-none space-y-1 p-0 text-meta text-text-muted">
+                  <li className="font-medium text-text">
+                    Lengths seen across this niche, not measured for this format
+                  </li>
                   {card.lengths.map((length) => (
                     <li key={`${length.secondsMin}-${length.secondsMax}-${length.note}`}>
                       {length.secondsMin}–{length.secondsMax}s · {length.note}

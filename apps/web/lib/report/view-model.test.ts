@@ -26,9 +26,13 @@ import {
   FORMAT_CARDS_WANTED,
   KEY_FINDINGS_WANTED,
   REPORT_COMPONENTS,
+  coverEvidenceBasis,
+  fitBand,
   formatCards,
   keyFindings,
   materialOmissions,
+  opportunitySummary,
+  reportReference,
   omittedComponents,
   platformsObserved,
   renderedIds,
@@ -269,6 +273,106 @@ describe('scan metrics are counts, not estimates', () => {
   })
 })
 
+describe('the report reference a person can read aloud (RQ-02)', () => {
+  it('shortens a UUID to a quotable reference', () => {
+    expect(reportReference('3b803aa7-602c-4881-86fd-6e3786ba46e3')).toBe('MR-3B80-3AA7')
+  })
+
+  it('ignores the dashes rather than counting them as characters', () => {
+    // A naive slice of the raw string would stop mid-group on some ids and
+    // produce a reference whose length depended on where the dashes fell.
+    expect(reportReference('3b-80-3a-a7-602c-4881-86fd-6e3786ba46e3')).toBe('MR-3B80-3AA7')
+  })
+
+  it('returns the id untouched when there is not enough to shorten', () => {
+    // Better a long reference than a misleadingly short one built from
+    // nothing. This is a label, and a label nobody can match is worse than none.
+    expect(reportReference('abc')).toBe('abc')
+  })
+
+  it('is derived, so it never replaces the id it describes', () => {
+    const id = '3b803aa7-602c-4881-86fd-6e3786ba46e3'
+    expect(reportReference(id)).not.toBe(id)
+    expect(id.toUpperCase()).toContain(reportReference(id).replace('MR-', '').replace('-', ''))
+  })
+})
+
+describe('a brief is only counted complete if the validator says so', () => {
+  // The header read "3 complete briefs" from `snapshot.briefs.length` while
+  // three of those briefs printed "Still to be filled in on this brief:
+  // four-beats" underneath. A count is not a verdict, and `SnapshotBrief`
+  // already carries the verdict.
+
+  /** A brief with no `Hook` beat, so `beatArc` reports `four-beats` absent. */
+  function hooklessIdea(formatName: string): VideoIdea {
+    return {
+      ...idea(formatName),
+      beats: [
+        { label: 'Setup', text: 'Most owners repeat the cue, louder.' },
+        { label: 'Why it fails', text: 'The word already means ignore me.' },
+        { label: 'Payoff', text: 'Reward the turn, not the arrival.' },
+        { label: 'Call to action', text: 'Try it on one walk this week.' },
+      ],
+    }
+  }
+
+  function viewWith(ideas: readonly VideoIdea[]) {
+    return reportView({
+      snapshot: buildReportSnapshot({
+        reportId: 'report-1',
+        niche: 'independent dog trainers',
+        findings: findings(),
+        firstVideos: ideas,
+        approvedFacts: ['We train force-free in Austin'],
+        isSample: false,
+      }),
+      brandName: null,
+      serviceArea: null,
+      scannedAt: null,
+      guaranteeText: GUARANTEE_TEXT,
+      guaranteePolicyVersion: GUARANTEE_POLICY_VERSION,
+    })
+  }
+
+  it('counts an incomplete brief in produced but not in complete', () => {
+    // Arrange — four beats, canonical-looking, but no hook.
+    const first = viewWith([hooklessIdea('The correction')]).firstVideos
+
+    // Assert
+    expect(first.state).toBe('rendered')
+    if (first.state !== 'rendered') return
+    expect(first.data.produced).toBe(1)
+    expect(first.data.complete).toBe(0)
+  })
+
+  it('counts a brief carrying the full arc as complete', () => {
+    const first = viewWith([idea('The correction')]).firstVideos
+
+    expect(first.state).toBe('rendered')
+    if (first.state !== 'rendered') return
+    expect(first.data.complete).toBe(1)
+  })
+
+  it('never reports more complete than produced', () => {
+    const mixed = viewWith([idea('The correction'), hooklessIdea('The myth')]).firstVideos
+
+    expect(mixed.state).toBe('rendered')
+    if (mixed.state !== 'rendered') return
+    expect(mixed.data.produced).toBe(2)
+    expect(mixed.data.complete).toBe(1)
+    expect(mixed.data.complete).toBeLessThanOrEqual(mixed.data.produced)
+  })
+
+  it('agrees with the per-brief verdict it is summarising', () => {
+    // The count must be the validator's, not a second opinion about it.
+    const first = viewWith([idea('The correction'), hooklessIdea('The myth')]).firstVideos
+
+    if (first.state !== 'rendered') return
+    const fromBriefs = first.data.briefs.filter((brief) => brief.isComplete).length
+    expect(first.data.complete).toBe(fromBriefs)
+  })
+})
+
 describe('key findings', () => {
   it('puts observed claims before guidance', () => {
     const found = keyFindings(
@@ -303,6 +407,61 @@ describe('key findings', () => {
 
   it('carries the basis, because it is a claim about evidence', () => {
     expect(keyFindings(findings())[0]?.basis).toBe('posts')
+    expect(keyFindings(findings())[0]?.provenance).toBe('posts')
+  })
+
+  describe('a claim cannot rest on posts the scan never observed (RQ-03)', () => {
+    // The two halves arrive from different legs: the counts come from the
+    // research leg's `examples`, and `basis` is written by the write leg. So a
+    // report can say "0 public posts observed" at the top and badge a finding
+    // "From posts we observed" below it, and nothing reconciled the two.
+
+    it('reports the provenance as unverifiable when no post was observed', () => {
+      // Arrange
+      const contradictory = findings({
+        examples: [],
+        topHooks: [{ text: 'Stop doing X', basis: 'posts', brandRisk: null }],
+        topics: [],
+      })
+
+      // Act
+      const found = keyFindings(contradictory)
+
+      // Assert
+      expect(found[0]?.basis).toBe('posts')
+      expect(found[0]?.provenance).toBe('unverifiable')
+    })
+
+    it('keeps the finding rather than deleting it', () => {
+      // The claim may well be true. What we cannot do is vouch for where it
+      // came from, and dropping the row would hide a finding to tidy a badge.
+      const found = keyFindings(
+        findings({
+          examples: [],
+          topHooks: [{ text: 'Stop doing X', basis: 'posts', brandRisk: null }],
+          topics: [],
+        }),
+      )
+
+      expect(found).toHaveLength(1)
+      expect(found[0]?.headline).toBe('Stop doing X')
+    })
+
+    it('leaves a guidance claim alone, because no post was ever claimed', () => {
+      const found = keyFindings(
+        findings({
+          examples: [],
+          topHooks: [{ text: 'From a guide', basis: 'guidance', brandRisk: null }],
+          topics: [],
+        }),
+      )
+
+      expect(found[0]?.provenance).toBe('guidance')
+    })
+
+    it('leaves a posts claim alone when posts really were observed', () => {
+      expect(keyFindings(findings())[0]?.provenance).toBe('posts')
+    })
   })
 
   it('carries a brand risk when the topic splits the niche', () => {
@@ -322,11 +481,44 @@ describe('key findings', () => {
 })
 
 describe('format cards', () => {
-  it('carries the fit and the reason behind it', () => {
+  it('carries the fit as a band and the reason behind it', () => {
     const cards = formatCards(findings())
 
-    expect(cards[0]?.fit).toBe(9)
+    expect(cards[0]?.fitBand).toBe('strong')
     expect(cards[0]?.fitReason).toContain('Fit 9')
+  })
+
+  it('carries no number for fit at all', () => {
+    // RQ-05, second pass. A caption beside a scored bar did not stop the number
+    // being read as a measurement, so the number does not reach the card. The
+    // field is absent rather than unused, and this is the test that keeps it
+    // absent — a later change that re-adds `fit` fails here rather than in a
+    // screenshot review.
+    const cards = formatCards(findings())
+
+    expect(cards[0]).not.toHaveProperty('fit')
+    expect(JSON.stringify(cards)).not.toContain('"fit"')
+  })
+
+  it.each([
+    [10, 'strong'],
+    [8, 'strong'],
+    [7, 'good'],
+    [6, 'good'],
+    [5, 'possible'],
+    [4, 'possible'],
+    [3, 'weak'],
+    [0, 'weak'],
+  ])('bands fit %i as %s', (fit, band) => {
+    expect(fitBand(fit)).toBe(band)
+  })
+
+  it('bands a fit outside the scale rather than returning nothing', () => {
+    // `normaliseFit` clamps to 0–10 upstream, so these should not arrive. If
+    // one does, a band is still returned: a card with no label would render an
+    // empty chip, which reads worse than an honest "weak".
+    expect(fitBand(-1)).toBe('weak')
+    expect(fitBand(99)).toBe('strong')
   })
 
   it('keeps at most four', () => {
@@ -613,6 +805,137 @@ describe('what the client is told about an absence', () => {
       // The reason code is for us. Leaking it onto the page is the
       // "developer-oriented omission diagnostic" this is written to avoid.
       expect(omission.note).not.toContain(omission.reason)
+    }
+  })
+})
+
+describe('the executive opportunity summary (RQ-16)', () => {
+  const snap = snapshotOf()
+
+  function summaryOf(overrides: Partial<Parameters<typeof opportunitySummary>[0]> = {}) {
+    return opportunitySummary({
+      brandName: 'Oakline Dog Training',
+      formats: findings().topFormats,
+      briefs: snap.briefs,
+      postsObserved: 1,
+      sourcesConsulted: 1,
+      ...overrides,
+    })
+  }
+
+  it('returns null rather than an empty block when there is nothing to summarise', () => {
+    expect(summaryOf({ formats: [], briefs: [] })).toBeNull()
+  })
+
+  it('names the client rather than the niche', () => {
+    expect(summaryOf()?.supported.join(' ')).toContain('Oakline Dog Training')
+  })
+
+  it('falls back to a neutral subject when there is no trading name', () => {
+    const text = summaryOf({ brandName: null })?.supported.join(' ') ?? ''
+
+    expect(text).toContain('this account')
+    expect(text).not.toContain('null')
+  })
+
+  it('says the evidence is direction rather than performance when no post was observed', () => {
+    const summary = summaryOf({ postsObserved: 0 })
+
+    expect(summary?.evidenceCharacter).toContain('no observed posts')
+    expect(summary?.evidenceCharacter).toContain('rather than as measured performance')
+  })
+
+  it('promises no outcome anywhere in it', () => {
+    // The one assertion that matters commercially. Non-negotiable 7 forbids
+    // guarantees of views, followers or growth, and a summary is exactly where
+    // that language arrives.
+    const summary = summaryOf()
+    const all = [
+      ...(summary?.supported ?? []),
+      ...(summary?.nextSteps ?? []),
+      summary?.evidenceCharacter ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    for (const banned of ['will grow', 'guarantee', 'more followers', 'more views', 'increase']) {
+      expect(all).not.toContain(banned)
+    }
+  })
+
+  it('only quotes fit reasons the scan actually wrote', () => {
+    const withoutReasons = summaryOf({
+      formats: [{ name: 'The correction', whyItWorks: 'x', beats: [], fit: 9, fitReason: null }],
+    })
+
+    expect(withoutReasons?.supported.join(' ')).toContain('did not record why')
+  })
+
+  it('counts only briefs the validator calls complete', () => {
+    const none = summaryOf({ briefs: [] })
+
+    expect(none?.supported.join(' ')).not.toContain('ready-to-film')
+  })
+
+  it('says formats are "working" only when a post was actually observed', () => {
+    const observed = summaryOf({ postsObserved: 3 })?.supported.join(' ') ?? ''
+
+    expect(observed).toContain('working in this niche')
+  })
+
+  it('says "recommended", not "working", when no post was observed', () => {
+    // The defect the owner found on the artefact: the summary asserted that
+    // three formats *are working* in a report whose own metrics section printed
+    // zero observed posts. The verb follows the evidence.
+    const text = summaryOf({ postsObserved: 0 })?.supported.join(' ') ?? ''
+
+    expect(text).toContain('recommended for this niche')
+    expect(text).toContain('rather than from posts this scan observed')
+    expect(text).not.toContain('working in this niche')
+  })
+})
+
+describe("the cover's evidence disclosure", () => {
+  it('says what was observed and what was consulted', () => {
+    expect(coverEvidenceBasis({ postsObserved: 12, sourcesConsulted: 4, evidenceCaveat: null })).toBe(
+      'Based on 12 observed posts and 4 published sources.',
+    )
+  })
+
+  it('singularises one of each', () => {
+    const text = coverEvidenceBasis({ postsObserved: 1, sourcesConsulted: 1, evidenceCaveat: null })
+
+    expect(text).toBe('Based on 1 observed post and 1 published source.')
+  })
+
+  it('states the absence of observed posts rather than omitting the fact', () => {
+    // The cover used to disclose this by *not rendering a row*, and an absent
+    // row tells a reader nothing. With zero posts the sentence has to say so,
+    // because a cover is where a forwarded PDF is read.
+    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 4, evidenceCaveat: null })
+
+    expect(text).toContain('no observed posts')
+    expect(text).toContain('informed direction, not as measured performance')
+  })
+
+  it('says nothing is a measurement when neither was found', () => {
+    const text = coverEvidenceBasis({ postsObserved: 0, sourcesConsulted: 0, evidenceCaveat: null })
+
+    expect(text).toContain('nothing in it is a measurement')
+  })
+
+  it('never states a post count when none were observed', () => {
+    for (const sources of [0, 1, 9]) {
+      const text = coverEvidenceBasis({
+        postsObserved: 0,
+        sourcesConsulted: sources,
+        evidenceCaveat: null,
+      })
+
+      // No "N observed posts" for any non-zero N, and none of the old
+      // unconditional wording that asserted posts had been read.
+      expect(text).not.toMatch(/\b[1-9]\d* observed post/)
+      expect(text).not.toContain('read from public posts')
     }
   })
 })

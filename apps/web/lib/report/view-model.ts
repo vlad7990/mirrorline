@@ -130,6 +130,156 @@ export interface CoverData {
   readonly scannedAt: string | null
   /** Platforms the examples were actually found on. Observed, not claimed. */
   readonly platforms: readonly string[]
+  /**
+   * What this report's evidence is made of, on the cover.
+   *
+   * The cover previously disclosed the evidence only by **omission**: with no
+   * observed posts the "Observed on" row simply did not render, and a row that
+   * is absent tells a reader nothing. Everything else on the cover — the
+   * client's name, the niche, the date, "Prepared by Mirrorline" — reads as the
+   * frontispiece of a research document, so a reader arrives at page 3
+   * believing posts were counted.
+   *
+   * So the basis is stated, in a sentence, before any of it is relied on. It is
+   * derived from `scanCounts` and nothing else, which is why it cannot drift
+   * from the numbers the metrics section prints.
+   */
+  readonly evidenceBasis: string
+}
+
+/**
+ * The cover's one-sentence evidence disclosure.
+ *
+ * Exported and pure so the screen cover, the print cover and the tests all read
+ * the same sentence. The zero-posts case is the one that matters and it says so
+ * plainly rather than hedging: a reader who gets no further than the cover
+ * should still know the formats are direction rather than measurement.
+ */
+export function coverEvidenceBasis(counts: ScanCountsData): string {
+  const sources = `${counts.sourcesConsulted} published ${counts.sourcesConsulted === 1 ? 'source' : 'sources'}`
+
+  if (counts.postsObserved === 0 && counts.sourcesConsulted === 0) {
+    return 'This scan recorded no posts and no published sources, so nothing in it is a measurement.'
+  }
+  if (counts.postsObserved === 0) {
+    return `Based on ${sources} and no observed posts. Read the formats as informed direction, not as measured performance.`
+  }
+  return `Based on ${counts.postsObserved} observed ${counts.postsObserved === 1 ? 'post' : 'posts'} and ${sources}.`
+}
+
+/**
+ * A report id a person can read out over the phone (RQ-02).
+ *
+ * The stored id is a UUID, and it was the most prominent string on the cover
+ * after the client's own name. This is a **presentation of the same id**, not
+ * a second identifier: the first eight hex characters, uppercased and split.
+ * Nothing stores it, nothing looks a report up by it, and the full id stays on
+ * the cover underneath so support can still find the row.
+ *
+ * Collisions are possible in principle and do not matter: this is a label for
+ * a human conversation, and the thing it labels is printed beside it.
+ */
+export function reportReference(reportId: string): string {
+  const hex = reportId.replace(/[^0-9a-f]/gi, '').toUpperCase()
+  if (hex.length < 8) return reportId
+  return `MR-${hex.slice(0, 4)}-${hex.slice(4, 8)}`
+}
+
+/**
+ * The executive summary a business owner reads first (RQ-16).
+ *
+ * Every line is assembled from something already in the report — the formats
+ * the scan found and why each was judged to fit, what the evidence actually
+ * consists of, and the objectives the briefs were written against. **Nothing
+ * here is new information**, which is the point: a summary that introduced a
+ * finding would be a finding nobody had grounded.
+ *
+ * Three rules it follows:
+ *
+ * - **No performance claim.** It says what the evidence supports and what to
+ *   do next. It never says what will happen, because nothing measured that.
+ * - **Business-specific and general are separated**, because a reader cannot
+ *   otherwise tell "we found this about your niche" from "this is how short
+ *   video works".
+ * - **Returns `null` rather than padding.** With no formats and no briefs
+ *   there is no opportunity to summarise, and an empty summary block is the
+ *   faux-analytics §8.1 forbids.
+ */
+export interface OpportunitySummaryData {
+  /** What the available evidence supports, in this niche, for this account. */
+  readonly supported: readonly string[]
+  /** What the client should do next. Practical, and none of it a promise. */
+  readonly nextSteps: readonly string[]
+  /** What the evidence is made of, stated before any of it is relied on. */
+  readonly evidenceCharacter: string
+}
+
+export function opportunitySummary(input: {
+  readonly brandName: string | null
+  readonly formats: readonly FormatFinding[]
+  readonly briefs: readonly SnapshotBrief[]
+  readonly postsObserved: number
+  readonly sourcesConsulted: number
+}): OpportunitySummaryData | null {
+  const { brandName, formats, briefs, postsObserved, sourcesConsulted } = input
+  if (formats.length === 0 && briefs.length === 0) return null
+
+  const who = brandName ?? 'this account'
+  const complete = briefs.filter((brief) => brief.isComplete).length
+
+  // The fit reasons are the one genuinely account-specific thing the scan
+  // writes, so they lead. Formats without one are counted, never invented for.
+  const reasoned = formats.filter((format) => format.fitReason !== null)
+
+  const supported: string[] = []
+  if (formats.length > 0) {
+    // "are working in this niche" is a claim about observed performance, and
+    // with no observed posts the scan measured no performance at all — so the
+    // summary said the one thing the rest of the report spends its length
+    // disclaiming. The verb follows the evidence: observed posts earn
+    // "working", published guidance earns "recommended", and neither borrows
+    // the other's word. The reasons are a judgement either way, so that clause
+    // is unchanged.
+    const standing =
+      postsObserved === 0
+        ? `${formats.length} content ${formats.length === 1 ? 'format is' : 'formats are'} recommended for this niche, from published guidance rather than from posts this scan observed`
+        : `${formats.length} content ${formats.length === 1 ? 'format is' : 'formats are'} working in this niche`
+    supported.push(
+      `${standing}, and ${
+        reasoned.length === 0
+          ? 'this scan did not record why each one suits you'
+          : `${reasoned.length} of them ${reasoned.length === 1 ? 'carries a stated reason' : 'carry stated reasons'} for suiting ${who}`
+      }.`,
+    )
+  }
+  if (complete > 0) {
+    supported.push(
+      `${complete} ready-to-film ${complete === 1 ? 'brief rests' : 'briefs rest'} on a fact from your own profile, so nothing in ${
+        complete === 1 ? 'it' : 'them'
+      } claims anything you have not already told us.`,
+    )
+  }
+  for (const format of reasoned.slice(0, 2)) {
+    supported.push(`${format.name} — ${format.fitReason ?? ''}`)
+  }
+
+  const evidenceCharacter =
+    postsObserved === 0
+      ? `This report rests on ${sourcesConsulted} published ${sourcesConsulted === 1 ? 'source' : 'sources'} and no observed posts, so read the formats as informed direction rather than as measured performance.`
+      : `This report rests on ${postsObserved} observed ${postsObserved === 1 ? 'post' : 'posts'} and ${sourcesConsulted} published ${sourcesConsulted === 1 ? 'source' : 'sources'}.`
+
+  const nextSteps: string[] = []
+  if (complete > 0) {
+    nextSteps.push(
+      `Film the ${complete === 1 ? 'brief' : 'briefs'} below as written — each one names its shots, its length and what it must not say.`,
+    )
+    nextSteps.push('Post them across a week rather than together, so each gets its own audience.')
+  }
+  nextSteps.push(
+    'Bring the results back and we will tell you which format to repeat, from your own numbers rather than from this research.',
+  )
+
+  return { supported, nextSteps, evidenceCharacter }
 }
 
 /** The honest half of scan metrics: counts of things we really looked at. */
@@ -142,17 +292,71 @@ export interface ScanCountsData {
 
 export interface KeyFindingData {
   readonly headline: string
-  /** `posts` or `guidance`. Shown, because P1.9 makes it a claim. */
+  /** `posts` or `guidance`, **as the write leg claimed it**. Kept verbatim. */
   readonly basis: Claim['basis']
+  /**
+   * The basis after reconciling it against what the scan actually observed.
+   *
+   * `basis` is written by the write leg; `postsObserved` is counted by the
+   * research leg from `examples`. Nothing used to compare them, so a report
+   * could print "0 public posts observed" at the top and badge a finding
+   * "From posts we observed" below it. `unverifiable` is that contradiction,
+   * named rather than resolved — see `keyFindings`.
+   */
+  readonly provenance: Claim['basis'] | 'unverifiable'
   /** Set when the finding takes a side in the niche. */
   readonly brandRisk: string | null
+}
+
+/**
+ * How well a format suits this account, in words.
+ *
+ * The scan's `fit_score` is a 0–10 integer the agent assigns from a profile it
+ * read. A number out of ten is the notation of a measurement, and this one is
+ * a judgement — so the number does not reach the page at all.
+ *
+ * Carrying the digit and captioning it was the first attempt (RQ-05) and it did
+ * not work: the owner read `Fit 9 / 10` beside a filled bar on pages 3–4 and
+ * took it for observed performance, which is exactly what the caption was
+ * written to prevent. A reader believes the chart over the footnote, every
+ * time. The only repair that holds is to stop printing a figure nobody
+ * measured, which is why `fit` is **absent** from `FormatCardData` rather than
+ * present and unused — a field that is not there cannot be rendered again by
+ * accident.
+ */
+export type FitBand = 'strong' | 'good' | 'possible' | 'weak'
+
+/** Band thresholds, inclusive lower bounds on the scan's 0–`FIT_MAX` scale. */
+const FIT_BANDS: readonly { readonly from: number; readonly band: FitBand }[] = [
+  { from: 8, band: 'strong' },
+  { from: 6, band: 'good' },
+  { from: 4, band: 'possible' },
+  { from: 0, band: 'weak' },
+]
+
+export function fitBand(fit: number): FitBand {
+  return FIT_BANDS.find((entry) => fit >= entry.from)?.band ?? 'weak'
+}
+
+/**
+ * The band in client-readable words.
+ *
+ * Each one says *what* it is a judgement about — suiting this business — so the
+ * phrase cannot be read as a ranking of the format or a forecast of its reach.
+ */
+export const FIT_BAND_LABEL: Readonly<Record<FitBand, string>> = {
+  strong: 'Suits this business well',
+  good: 'Suits this business',
+  possible: 'Might suit this business',
+  weak: 'Probably does not suit this business',
 }
 
 export interface FormatCardData {
   readonly name: string
   readonly whyItWorks: string
   readonly beats: readonly string[]
-  readonly fit: number
+  /** A judgement in words. There is deliberately no number here; see `FitBand`. */
+  readonly fitBand: FitBand
   readonly fitReason: string | null
   /** The length ranges the scan found. Shared across cards, as the scan has them. */
   readonly lengths: readonly LengthFinding[]
@@ -173,6 +377,15 @@ export interface FirstVideosData {
   readonly briefs: readonly SnapshotBrief[]
   /** What we produce, stated rather than compared to the sample's ten. */
   readonly produced: number
+  /**
+   * How many of those carry every component the contract asks for.
+   *
+   * Separate from `produced`, and read off `SnapshotBrief.isComplete` rather
+   * than recomputed: the header said "3 complete briefs" from a raw count
+   * while three of them printed "Still to be filled in on this brief:
+   * four-beats" underneath. A count is not a verdict.
+   */
+  readonly complete: number
   readonly guaranteeRequires: number
 }
 
@@ -214,14 +427,31 @@ export function platformsObserved(findings: NicheReportFindings): readonly strin
  * Fewer than three is returned as fewer than three. Padding to three with
  * topics the scan did not treat as findings would be inventing a finding.
  */
+/**
+ * Reconcile what a claim says it rests on against what the scan actually saw.
+ *
+ * A claim badged `posts` in a report that observed **no** posts is a
+ * contradiction, and there are three things we could do with it. Relabel it
+ * `guidance` — a quiet repair that asserts a provenance nobody established.
+ * Drop the finding — hides a claim that may be perfectly true, to tidy a
+ * badge. Or say we cannot vouch for where it came from, which is the only one
+ * of the three that is honest, and is what `unverifiable` is.
+ */
+function provenanceOf(claim: Claim, postsObserved: number): KeyFindingData['provenance'] {
+  if (claim.basis === 'posts' && postsObserved === 0) return 'unverifiable'
+  return claim.basis
+}
+
 export function keyFindings(findings: NicheReportFindings): readonly KeyFindingData[] {
   const claims: readonly Claim[] = [...findings.topHooks, ...findings.topics]
   const observed = claims.filter((claim) => claim.basis === 'posts')
   const guidance = claims.filter((claim) => claim.basis !== 'posts')
+  const postsObserved = findings.examples.length
 
   return [...observed, ...guidance].slice(0, KEY_FINDINGS_WANTED).map((claim) => ({
     headline: claim.text,
     basis: claim.basis,
+    provenance: provenanceOf(claim, postsObserved),
     brandRisk: claim.brandRisk,
   }))
 }
@@ -231,7 +461,7 @@ export function formatCards(findings: NicheReportFindings): readonly FormatCardD
     name: format.name,
     whyItWorks: format.whyItWorks,
     beats: format.beats,
-    fit: format.fit,
+    fitBand: fitBand(format.fit),
     fitReason: format.fitReason,
     lengths: findings.lengths,
   }))
@@ -241,8 +471,15 @@ export function formatCards(findings: NicheReportFindings): readonly FormatCardD
 const OMISSION_NOTES: Readonly<Record<OmissionReason, string>> = {
   'not-measured':
     'This scan does not measure that yet, so there is nothing here rather than an estimate.',
+  // The old wording — "We looked at individual posts rather than ranking
+  // accounts" — asserted an observation. These notes are keyed by reason and
+  // cannot see `postsObserved`, so in a report that observed no posts it stated
+  // a thing that had not happened, in the very section whose job is to say what
+  // we did not do. Rewritten to say only what is true in both states: we do not
+  // rank accounts, so there is no table. What the scan *did* read is counted
+  // honestly a page earlier, by `scanCounts`.
   'account-aggregates-absent':
-    'We looked at individual posts rather than ranking accounts, so there is no per-account table to show.',
+    'This scan does not rank or compare accounts, so there is no per-account table. It reports formats and the evidence behind them rather than a league table of who is winning.',
   'client-baseline-unavailable':
     'Comparing you with the top of your niche needs your own numbers connected first.',
   'nothing-found': 'This scan found nothing solid enough to report here.',
@@ -333,6 +570,12 @@ export const COMPLIANCE_NOTES: readonly string[] = [
   'Formats are remade from structure only — new script, new footage, new voice. Nobody else’s video or audio is used.',
   'Every brief is filmed by you, with people and animals you are authorised to record.',
   'Any AI-generated or AI-assisted scene is labelled, in the studio and on the platform.',
+  // The labelling line above is a disclosure promise, and on its own it reads
+  // as though labelling were the only constraint on a generated scene. It is
+  // not: a generated customer result is invented proof whether or not it is
+  // labelled, and a client reading this list should be told the prohibition as
+  // well as the disclosure. Enforced by `fabricated-outcome-scene`.
+  'Customer results, testimonials and before-and-after outcomes are never generated. They are filmed, or they are not published — a label does not make an invented result publishable.',
   'Nothing is posted without your approval, and nothing is posted outside the official platform APIs.',
   'Every format above is marked with whether it came from posts we observed or from published guidance.',
 ]
@@ -347,6 +590,10 @@ export function reportView(input: ReportViewInput): ReportView {
   const { snapshot } = input
   const { findings } = snapshot
 
+  // Counted before the cover is built, because the cover now discloses what the
+  // evidence consists of and must say the same thing the metrics section does.
+  const counts = scanCounts(findings)
+
   const cover: Component<CoverData> = render('cover', {
     niche: snapshot.niche,
     reportId: snapshot.reportId,
@@ -354,9 +601,9 @@ export function reportView(input: ReportViewInput): ReportView {
     serviceArea: input.serviceArea,
     scannedAt: input.scannedAt,
     platforms: platformsObserved(findings),
+    evidenceBasis: coverEvidenceBasis(counts),
   })
 
-  const counts = scanCounts(findings)
   const scanMetrics: Component<ScanCountsData> =
     counts.postsObserved === 0 && counts.sourcesConsulted === 0
       ? omit('scan-metrics', 'nothing-found')
@@ -392,6 +639,7 @@ export function reportView(input: ReportViewInput): ReportView {
       : render('first-videos', {
           briefs: snapshot.briefs,
           produced: snapshot.briefs.length,
+          complete: snapshot.briefs.filter((brief) => brief.isComplete).length,
           guaranteeRequires: GUARANTEE_FORMATS_REQUIRED,
         })
 

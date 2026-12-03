@@ -123,18 +123,30 @@ test('a stored report renders as a document, and says what it does not claim', a
     // said: the client reads their trading name on the cover. `.first()` would
     // have "fixed" it by asserting the *hidden* element, which is the version
     // that passes and proves nothing.
+    // Narrowed again, to the cover's own definition list rather than to all of
+    // `#main`. The executive summary (RQ-16) addresses the client by name —
+    // "…carries a stated reason for suiting Maya Torres Coaching" — so an
+    // `#main`-wide locator matches the summary item as well and trips strict
+    // mode. That is the summary working as designed, not a duplicate cover, so
+    // the assertion narrows to the row it was always about. `visible: true`
+    // still earns its place: D169's print-only cover repeats the name hidden.
     const document = page.locator('#main')
+    const coverMeta = document.locator('dl[data-print-hide]')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(report.niche)
     await expect(
-      document.getByText('Maya Torres Coaching').filter({ visible: true }),
+      coverMeta.getByText('Maya Torres Coaching').filter({ visible: true }),
     ).toBeVisible()
 
     // The research counts, with their definitions beside them.
     await expect(page.getByRole('heading', { name: 'The research behind this' })).toBeVisible()
 
-    // The format card and its fit sentence, from the seeded findings.
+    // The format card and its fit sentence, from the seeded findings. Scoped to
+    // the formats section for the same reason as the cover row above: the
+    // summary quotes up to two fit reasons verbatim, so the sentence is on the
+    // page twice and both copies are correct.
+    const formats = page.getByRole('region', { name: 'What is working, decoded' })
     await expect(page.getByRole('heading', { name: 'The correction' })).toBeVisible()
-    await expect(page.getByText('Force-free, and matches her stated method.')).toBeVisible()
+    await expect(formats.getByText('Force-free, and matches her stated method.')).toBeVisible()
 
     // The cadence is a finding; the week under it is a suggestion that says so
     // rather than impersonating the Calendar.
