@@ -50,6 +50,10 @@ import {
   type TrendExample,
 } from '@/lib/niche-scan/report'
 import { AI_NOTE } from '@/lib/report/print-notes'
+// The report's own evidence classification, imported rather than reimplemented.
+// A second one living in this component would be a second answer to what this
+// document may claim, and the two would drift.
+import { evidenceStanding, reportTitle } from '@/lib/report/view-model'
 import { formatReportDate } from '@/lib/workspace/timezone'
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -104,12 +108,22 @@ interface NicheReportPanelProps {
  * page four.
  */
 function ReportCover({
+  title,
   niche,
   clientName,
   scannedAt,
   timeZone,
   isSample,
 }: {
+  /**
+   * Already matched to what the evidence carries, by the panel.
+   *
+   * Passed in rather than built here. This cover and the screen heading
+   * below it used to template the same unconditional string independently —
+   * two copies of one claim is two chances to disagree, and both were wrong
+   * in the same way.
+   */
+  title: string
   niche?: string
   clientName?: string | null
   scannedAt?: string | null
@@ -131,9 +145,7 @@ function ReportCover({
 
       <p className="report-cover-eyebrow">Niche Scan</p>
 
-      <h2 className="report-cover-title">
-        {niche ? `What is working in ${niche}` : 'What is working in this niche'}
-      </h2>
+      <h2 className="report-cover-title">{title}</h2>
 
       <dl className="report-cover-meta">
         {clientName ? (
@@ -441,6 +453,27 @@ export function NicheReportPanel({
   // which day the scan ran (D131).
   const scannedOn = scannedAt ? formatReportDate(scannedAt, timeZone) : null
 
+  /**
+   * One title, matched to what the evidence carries, for both surfaces.
+   *
+   * This panel printed `What is working in {niche}` **unconditionally**, in two
+   * places — the screen heading and the print cover — with no evidence test at
+   * all. The $79 report had the same defect and it was fixed there; this
+   * surface was missed, and it is the one D122 calls "the artefact we hand to a
+   * prospect", so it is the worse place to leave it.
+   *
+   * `evidenceStanding` and `reportTitle` are **the report's own functions**,
+   * imported rather than reimplemented. A second classification living here
+   * would be a second answer to "what may this document claim", and the two
+   * would drift the first time either moved. In particular `measured` does not
+   * mean "working": a view count measures distribution, not success.
+   *
+   * The niche-less fallback is kept — the sample report legitimately has no
+   * niche — by naming the subject "this niche" and letting `reportTitle` word
+   * the claim, rather than by branching on the standing a second time.
+   */
+  const title = reportTitle(niche ?? 'this niche', evidenceStanding(findings))
+
   return (
     <section
       aria-labelledby="niche-report-heading"
@@ -465,6 +498,7 @@ export function NicheReportPanel({
         niche={niche}
         scannedAt={scannedAt}
         timeZone={timeZone}
+        title={title}
       />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -472,7 +506,7 @@ export function NicheReportPanel({
           className="font-heading text-title text-text"
           id="niche-report-heading"
         >
-          {niche ? `What is working in ${niche}` : 'What is working in this niche'}
+          {title}
         </h2>
         {isSample ? <SampleDataLabel /> : null}
         {/*
