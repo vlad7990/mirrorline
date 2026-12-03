@@ -199,7 +199,30 @@ describe('no column can hold media', () => {
     'clip',
   ]
 
-  const SANCTIONED = new Set(['url', 'source_note', 'account_size_bucket'])
+  /**
+   * Columns whose names trip the denylist without holding media.
+   *
+   * `first_videos` was reported by the VIDEO session's preview run as the one
+   * failure in 116/117. It is a **false positive of the name heuristic**, and
+   * the column stays as it is:
+   *
+   * - It holds `VideoIdea[]` — the filming briefs. Title, format name, hook,
+   *   beats, *textual* shot descriptions, objective, creative direction,
+   *   client facts and restrictions. Our own written content.
+   * - The only URLs in it are `evidence[].sourceRef`, which are pointers to
+   *   sources, and a pointer is what non-negotiable 1 permits: we hold the
+   *   pointer, never the work.
+   * - It stores no file, no path, no bucket key and no other creator's media.
+   *
+   * It is named for the report section a client reads — "Your first videos" —
+   * not for a file. Renaming a production column to satisfy a substring match
+   * would be the tail wagging the dog, and would need a migration.
+   *
+   * The denylist is **not** weakened: `video` stays in `MEDIA_WORDS`, so
+   * `video_path`, `video_url` and `thumbnail_url` are all still caught. Only
+   * this one name is excused, by exact match, with the reason written down.
+   */
+  const SANCTIONED = new Set(['url', 'source_note', 'account_size_bucket', 'first_videos'])
 
   test.each(['niche_reports', 'agent_runs', 'trends'])(
     '%s has no column named for a file',

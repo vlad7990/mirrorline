@@ -95,8 +95,47 @@ describe('the printed report keeps what makes it evidence', () => {
     // D115 and non-negotiable 1: we hold the pointer, never the work. A printed
     // copy that dropped the addresses would keep every claim and lose all of
     // the evidence behind them.
-    expect(PRINT).toMatch(/a\[href\^='http'\]::after/)
+    //
+    // Anchored on the *document* rule rather than on `a[href^='http']::after`
+    // alone. That looser pattern also matches the `.report-cover` override
+    // further down, so it passed whether or not this rule existed at all —
+    // which is how it stayed green while the selector changed underneath it.
+    expect(PRINT).toMatch(
+      /\[data-print-region\] a\[href\^='http'\]:not\(\[data-href-shown\]\)::after/,
+    )
     expect(PRINT).toContain('attr(href)')
+  })
+
+  test('a link whose text is already its address does not print it twice (RQ-13)', () => {
+    // The evidence rows render `<a href={url}>{url}</a>`. Without the
+    // exclusion every source printed its address twice under the claim.
+    expect(PRINT).toContain(':not([data-href-shown])')
+  })
+
+  test('long sections flow across pages instead of being pushed whole (RQ-06, RQ-12)', () => {
+    // `break-inside: avoid` on `section` is what produced the near-empty
+    // pages: the briefs section is pages tall, could never fit in the space
+    // left, and moved as one block every time. Atomic rows still hold.
+    expect(PRINT).toMatch(/\[data-print-region\] section,[\s\S]*?break-inside:\s*auto/)
+    // Atomic rows hold, *except* anything marked as flowing. A filming brief
+    // is an `<li>` and is about a page tall, so an unqualified `li` rule made
+    // every brief unbreakable — which is what produced the near-empty pages in
+    // the second PDF, after the `section` rule had already been fixed.
+    expect(PRINT).toMatch(
+      /\[data-print-region\] li:not\(\[data-print-flow\]\),[\s\S]*?break-inside:\s*avoid/,
+    )
+    expect(PRINT).toMatch(/\[data-print-region\] li\[data-print-flow\][\s\S]*?break-inside:\s*auto/)
+    // A heading group travels with its content, or "Scope" strands alone.
+    expect(PRINT).toMatch(/\[data-print-region\] header[\s\S]*?break-after:\s*avoid/)
+    expect(PRINT).toMatch(/orphans:\s*2/)
+    expect(PRINT).toMatch(/widows:\s*2/)
+  })
+
+  test('form controls are not printed, and their value is (RQ-14)', () => {
+    // The week plan's day `<select>` printed as a bevelled dropdown with a
+    // disclosure arrow — a screenshot of software, not a document.
+    expect(PRINT).toMatch(/\[data-print-region\] select,[\s\S]*?display:\s*none\s*!important/)
+    expect(PRINT).toMatch(/\[data-print-only\][\s\S]*?display:\s*inline\s*!important/)
   })
 
   test('the cover prints its background, which nothing else does', () => {
