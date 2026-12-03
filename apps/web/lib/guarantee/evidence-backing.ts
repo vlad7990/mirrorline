@@ -107,6 +107,31 @@ export interface EvidenceBacking {
   readonly failureCodes: readonly GateFailureCode[]
 }
 
+/**
+ * Brief format names that match no format the report actually analysed.
+ *
+ * A brief says "The myth" and the report's `top_formats` holds only "The
+ * correction": the reader meets a brief built on a format they cannot look
+ * up, and any distinct-format count that counts it is counting something the
+ * document does not contain. Neither list is wrong on its own, which is why
+ * nothing caught it — they are produced by different legs of the scan.
+ *
+ * Sorted and deduplicated so a run summary is comparable between runs. Empty
+ * is the healthy answer.
+ */
+export function unresolvedFormatNames(
+  ideas: readonly VideoIdea[],
+  formatNames: readonly string[],
+): readonly string[] {
+  const known = new Set(formatNames.map((name) => name.trim()).filter((name) => name !== ''))
+
+  return [
+    ...new Set(
+      ideas.map((idea) => idea.formatName.trim()).filter((name) => name !== '' && !known.has(name)),
+    ),
+  ].sort()
+}
+
 /** Give each reference the `evidenceId` the gate needs, changing nothing else. */
 function gateEvidence(idea: VideoIdea, index: number): readonly BriefEvidence[] {
   return (idea.evidence ?? []).map((entry, position) => ({

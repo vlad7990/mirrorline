@@ -14,7 +14,7 @@ import type { OriginalityVerdict } from '../originality/gate'
 import { UNWRITTEN_BRIEF_COMPONENTS } from '../scripts/brief-fields'
 import type { VideoIdea } from '../scripts/video-idea'
 
-import { measureEvidenceBacking } from './evidence-backing'
+import { measureEvidenceBacking, unresolvedFormatNames } from './evidence-backing'
 import type { EvidenceClass } from './gate'
 
 function verdict(): OriginalityVerdict {
@@ -230,5 +230,47 @@ describe('measureEvidenceBacking', () => {
 
     // Assert
     expect(JSON.stringify(ideas)).toBe(before)
+  })
+})
+
+describe('unresolvedFormatNames', () => {
+  test('a brief built on a format the report never analysed is named', () => {
+    // Arrange — the shape EV-4's fixture had: three briefs, one analysed format.
+    const ideas = [
+      brief('The correction', [ref('post_observation')]),
+      brief('The myth', [ref('post_observation')]),
+      brief('The walkthrough', [ref('post_observation')]),
+    ]
+
+    // Act
+    const unresolved = unresolvedFormatNames(ideas, ['The correction'])
+
+    // Assert
+    expect(unresolved).toEqual(['The myth', 'The walkthrough'])
+  })
+
+  test('every format resolving is the empty answer, not a null one', () => {
+    const ideas = [brief('The correction', []), brief('The myth', [])]
+
+    expect(unresolvedFormatNames(ideas, ['The correction', 'The myth'])).toEqual([])
+  })
+
+  test('a report with no formats at all leaves every brief unresolved', () => {
+    expect(unresolvedFormatNames([brief('The correction', [])], [])).toEqual(['The correction'])
+  })
+
+  test('surrounding whitespace is not a different format', () => {
+    // Two legs writing the same name should not disagree over a trailing space.
+    expect(unresolvedFormatNames([brief('The correction', [])], ['  The correction  '])).toEqual([])
+  })
+
+  test('the same unresolved format is reported once', () => {
+    const ideas = [brief('The myth', []), brief('The myth', [])]
+
+    expect(unresolvedFormatNames(ideas, ['The correction'])).toEqual(['The myth'])
+  })
+
+  test('no briefs resolves to nothing rather than throwing', () => {
+    expect(unresolvedFormatNames([], ['The correction'])).toEqual([])
   })
 })
