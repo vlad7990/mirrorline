@@ -417,9 +417,12 @@ jobs:
     # superseded run now pays about one runner-minute here, not the nineteen
     # D124 removed. The concurrency group above is untouched.
     #
-    # Decision number deliberately not taken: PLATFORM has no allocated range
-    # in CLAUDE.md, and a borrowed number is the collision the ranges exist to
-    # prevent. Vlad allocates one when this is approved.
+    # Proven on every path rather than asserted, in run **47126796058**: a
+    # throwaway harness reproduced this topology with no Supabase, no secrets
+    # and no preview database, and a dependency that concluded `failure`,
+    # `cancelled` or `skipped` — and a classifier that failed — each produced
+    # `failure` here. A documentation-only change with a *failed* dependency
+    # still produced `success`, so D124 does not regress. **D190.**
     if: ${{ always() }}
     # The keyed suite is 422 browser tests and has taken 12m38s and 15m31s on
     # this runner, so 20 left under five minutes of head-room — and `retries: 1`
