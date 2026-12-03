@@ -1,7 +1,9 @@
 /**
  * The proxy: refresh the session on every request, and keep `/app/*` behind it.
  *
- * Three jobs, and the first is why this file has to exist at all.
+ * Four jobs, and the first listed is why this file has to exist at all. The
+ * fourth — refusing `/admin/*` — runs *first* in the code, above even the
+ * credentials check, and §4 below says why.
  *
  * ============================================================================
  * 1. Refreshing the session
@@ -35,12 +37,23 @@
  * and are unit-tested there (37 tests). This file carries them out, because a
  * request, a client and a response are awkward to assert against and the rules
  * are not.
+ *
+ * ============================================================================
+ * 4. Refusing `/admin/*` outright
+ * ============================================================================
+ *
+ * `/app` is behind a session. `/admin` is behind a platform administrator, and
+ * until Packet 2 of the multi-tenant work there is no such identity — so the
+ * namespace is closed to everybody, including signed-in customers. The refusal
+ * is a 404 and it is the first thing this function does; the reasoning for both
+ * choices is at the call site, where it cannot drift away from the code.
  */
 
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import {
+  isAdminPath,
   isAuthPath,
   isProtectedPath,
   NEXT_PARAM,
@@ -55,6 +68,26 @@ const CACHE_HEADERS = ['cache-control', 'expires', 'pragma'] as const
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request })
+
+  /*
+   * The administrative namespace, refused before anything else happens.
+   *
+   * **Above the credentials check on purpose.** A preview with no Supabase keys
+   * takes the `config === null` branch below, which lets every non-protected
+   * path through — and `/admin` is not a protected path, it is a closed one. If
+   * this sat lower, the one environment least likely to be watched would be the
+   * one serving the administrative surface.
+   *
+   * 404 rather than a redirect to `/sign-in`: an ordinary customer must not
+   * acquire administrative access by signing in, and sending them to a sign-in
+   * page says that a session is the missing piece. It is not. Until Packet 2
+   * there is no identity that may pass, so the honest answer is that the path
+   * is not there. `lib/auth/platform-admin.ts` says the same thing a second
+   * time at the page itself.
+   */
+  if (isAdminPath(request.nextUrl.pathname)) {
+    return new NextResponse(null, { status: 404 })
+  }
 
   const config = anonSupabaseConfig()
 

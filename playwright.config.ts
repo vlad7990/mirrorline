@@ -86,6 +86,18 @@ const SESSION_DEPENDENT_SPECS = [
   '**/workspace-delete.spec.ts',
 ];
 
+/*
+ * `admin-closed.spec.ts` is deliberately **not** on that list.
+ *
+ * Three of its four tests need no session — they assert that `/admin/*` answers
+ * 404 to an anonymous caller and does not redirect to `/sign-in` — and an
+ * authorization refusal is exactly the thing that should still be proven on a
+ * keyless run. Its one session-dependent test skips itself in the file, on the
+ * same `HAS_STUDIO_SESSION` this config uses. Please do not "fix" it by adding
+ * it here: that would silence the P0 regression guard in the job least likely
+ * to have keys.
+ */
+
 /**
  * Whether this run can reach the studio, decided the same way
  * `helpers/routes.ts` decides it: by whether the Supabase keys resolve.
