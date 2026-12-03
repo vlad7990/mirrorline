@@ -12512,3 +12512,112 @@ commercial acceptance and must not be cited as any.
 
 The flag stays **off in production** until those are satisfied. Turning it on
 is a separate decision, on a separate day, with separate evidence.
+
+## D190 — a skipped required check reports Success, so `e2e` fails instead
+
+**3 December 2026.** PLATFORM, on Vlad's authorisation, correcting D172.
+
+### The number
+
+**D190**, and the gap below D189 is deliberate. PLATFORM has no range in
+`CLAUDE.md`; the three that exist are SCAN **D170–D189**, AI-GENERATION
+**D140–D149** and VIDEO **D150–D159**. D190 sits immediately above SCAN's
+ceiling, so SCAN can fill D173–D189 without ever meeting this. Verified unused
+before it was written: **zero** of the remote branches carry a `## D190`, and
+none of the seven local worktrees do either. The highest number in use
+anywhere is D172. This is the collision D137 caused, not repeated.
+
+### What was wrong
+
+`e2e` declares `needs: [changes, preview-schema]`. When `preview-schema` did
+not succeed, `e2e` **skipped** — and GitHub treats a skipped required check as
+satisfied. Its own documentation says so twice:
+
+> A job depends on a failed job → The dependent job is skipped and **may not
+> block merging**. Use `always()` with `needs` for required checks that depend
+> on other jobs.
+
+> A job that is skipped will report its status as "Success". It will not
+> prevent a pull request from merging, even if it is a required check.
+
+Measured, not inferred. #47 at `a3377a4` and #70 at `6879a12` both concluded
+`preview-schema=failure`, `e2e=skipped`, and GitHub reported them
+**MERGEABLE/UNSTABLE** — not BLOCKED. The control is #86 at `f21168`, reported
+MERGEABLE/**BLOCKED** while `verify` was only `in_progress`. So the three
+checks the `main` ruleset requires were satisfied while all 422 browser tests
+had never run, D114 permitted the author to merge it, and D125 makes a merge to
+`main` a production worker redeploy.
+
+**D172 said "a skipped required check is not a satisfied one." That sentence is
+false for this cause, and its table's "Can merge? no" rows for #70 and #47
+were wrong in the direction that costs something.** D170 and D171 are
+untouched; only D172's interpretation is corrected.
+
+### The fix, and why `always()` rather than `!cancelled()`
+
+Two edits to the `e2e` job: `if: ${{ always() }}`, and a first step that exits
+non-zero when `needs.preview-schema.result != 'success'` and the change is not
+documentation-only.
+
+The first draft used `!cancelled()` to avoid paying for a superseded run. **#70
+showed the case that breaks it.** In run `46928514516`, `supabase/setup-cli@v3`
+hung from 16:46:58Z to 16:57:14Z, `preview-schema` hit its own
+`timeout-minutes: 10`, and GitHub recorded the job **`cancelled`** rather than
+`failure`. `e2e` skipped and #70 went UNSTABLE exactly as if the dependency had
+failed. Four outcomes have to be caught — `failure`, `cancelled`, `timed_out`,
+`skipped` — and only `always()` catches all four.
+
+The cost objection did not survive contact: the guard is the *first* step and
+exits, so nothing after it runs. A superseded run pays about one runner-minute,
+not the nineteen D124 removed. The concurrency group is untouched.
+
+### Proven on every path, because a happy path proves nothing
+
+The failure paths cannot be exercised in `ci.yml` without making
+`preview-schema` fail, and the only way to do that is to put preview's ledger
+out of step with the tree — the drift D170–D172 exist to prevent. So the
+topology was reproduced in a **throwaway harness** on a scratch branch, scoped
+by `on.push.branches`, with no Supabase, no secrets, no network and no preview
+database, carrying a byte-identical copy of the condition and the guard.
+
+**Run `47126796058`**, six scenarios, all as required:
+
+| Prerequisite | `result` | `code` | Consumer | Required |
+|---|---|---|---|---|
+| Succeeded | `success` | `true` | **success** (guard stood down) | success |
+| Failed | `failure` | `true` | **failure** | failure |
+| Timed out | **`cancelled`** | `true` | **failure** | failure |
+| Skipped | `skipped` | `true` | **failure** | failure |
+| Classifier failed | gate **`skipped`** | `true` | **failure** | failure |
+| Documentation-only, gate **failed** | `failure` | `false` | **success** | success |
+
+Three distinct firings in the log: `GUARD FIRED (gate=cancelled)`,
+`(gate=failure)`, `(gate=skipped)`. Two findings documentation alone could not
+give: `cancelled` is confirmed as the real `needs.*.result` for a timed-out
+job, and a failed classifier **still propagates its outputs**
+(`classify_broken.outputs.code = 'true'`), so protection in that case comes
+from the gate skipping transitively rather than from the second clause.
+
+The harness branch was deleted; the run and its logs are the evidence.
+
+**No false positive, on the real workflow.** #93's own run `47126424389`
+against the live preview database: the guard step **skipped**, "End-to-end
+tests" **succeeded**, 432 passed and 453 skipped.
+
+### What this does not do
+
+No gate is relaxed — it only stops an absent verdict counting as a passing one.
+`verify`, `pipeline`, `preview-schema`, the concurrency group and D124's
+documentation skip are untouched. No migration, no credential, no deployment
+configuration.
+
+**The same shape still exists on `verify` and `pipeline`**, which also
+`needs: changes`. `changes` is written so nothing in it can exit non-zero,
+which is why it is a smaller risk, and extending the fix there is deliberately
+**out of scope** of this change rather than overlooked.
+
+**The `migrate-production` label path was never exposed.**
+`migrate-on-label.yml`'s guard requires `conclusion = "success"` literally for
+each of `verify`, `pipeline` and `e2e`, so it refuses a `skipped` check by
+name. The exposure was confined to non-migration pull requests merged by
+auto-merge or `gh pr merge`.
