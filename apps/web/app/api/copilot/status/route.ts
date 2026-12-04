@@ -37,8 +37,21 @@ import {
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Matches the ids the two route handlers use. */
-const WORKSPACES = ['public-site', 'demo'] as const
+/**
+ * The one surface still metered in this process: the public site.
+ *
+ * `'demo'` used to be here beside it, because `/api/copilot/studio` attributed
+ * every tenant's spend to that constant. **Packet 5A removed it.** The studio
+ * is metered per workspace in `agent_runs`, so a figure reported here for
+ * `'demo'` would now always be zero — and a zero that looks like a measurement
+ * is worse than an absent one, because it reads as a studio nobody is using.
+ *
+ * Per-workspace studio spend is deliberately **not** served from this endpoint.
+ * It is tenant data, this endpoint is unauthenticated, and the Agents screen
+ * already reads `agent_runs` as the signed-in member with row-level security
+ * applied. Adding it here would be a cross-tenant read on a public route.
+ */
+const WORKSPACES = ['public-site'] as const
 
 export async function GET(): Promise<NextResponse> {
   const mode = copilotMode()
