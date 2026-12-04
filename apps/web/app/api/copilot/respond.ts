@@ -37,6 +37,7 @@ import { NextResponse } from 'next/server'
 
 import { askCopilot, type CopilotEvent } from '@/lib/copilot/adapter'
 import type { CopilotSurface } from '@/lib/copilot/canned'
+import type { SpendGate } from '@/lib/copilot/spend-gate'
 
 /** Long enough for a real question, short enough that nobody pastes a book. */
 export const MAX_QUESTION_CHARS = 1_000
@@ -135,13 +136,14 @@ export function streamAnswer(
   question: string,
   workspaceId: string,
   posts: readonly ScheduledPost[] = [],
+  spend?: SpendGate,
 ): Response {
   const encoder = new TextEncoder()
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const event of askCopilot({ surface, question, workspaceId, posts })) {
+        for await (const event of askCopilot({ surface, question, workspaceId, posts, spend })) {
           controller.enqueue(encoder.encode(line(event)))
         }
       } catch (error: unknown) {
@@ -178,12 +180,18 @@ export function streamAnswer(
  * `posts` is the studio surface's week, when the caller has read one (B2.2).
  * The site surface passes nothing and wants nothing: it has no calendar, and
  * the one proposal kind that needs a post is a studio feature.
+ *
+ * `spend` is the studio surface's `agent_runs`-backed gate. Omitted — which is
+ * the public site — the adapter falls back to the process-local ledger, which
+ * is right for a surface that has no tenant to meter. `workspaceId` is always
+ * resolved by the caller from the session and is never read from `request`.
  */
 export async function respond(
   request: Request,
   surface: CopilotSurface,
   workspaceId: string,
   posts: readonly ScheduledPost[] = [],
+  spend?: SpendGate,
 ): Promise<Response> {
   const rate = checkRate(request)
   if (!rate.allowed) {
@@ -212,5 +220,5 @@ export async function respond(
     return NextResponse.json({ ok: false, error: validation.error }, { status: 400 })
   }
 
-  return streamAnswer(surface, validation.question, workspaceId, posts)
+  return streamAnswer(surface, validation.question, workspaceId, posts, spend)
 }

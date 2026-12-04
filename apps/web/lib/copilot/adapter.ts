@@ -94,7 +94,8 @@ import {
   type CorpusMeasurement,
 } from './grounding'
 import type { CopilotEvent } from './events'
-import { NO_USAGE, checkSpend, recordUsage, type EnvLike, type Usage } from './spend'
+import { NO_USAGE, type EnvLike, type Usage } from './spend'
+import { processLocalSpendGate, type SpendGate } from './spend-gate'
 
 export const SITE_MODEL = 'claude-haiku-4-5'
 export const STUDIO_MODEL = 'claude-sonnet-5'
@@ -292,6 +293,16 @@ export interface AskOptions {
   readonly posts?: readonly ScheduledPost[]
   readonly now?: Date
   readonly env?: EnvLike
+  /**
+   * Where the spend decision comes from.
+   *
+   * Omitted means the process-local ledger in `./spend` — the public site's
+   * gate, and the behaviour this file has always had. The **studio** passes
+   * `databaseSpendGate`, so an authenticated customer is metered against their
+   * own `agent_runs` rows instead of a shared in-memory `Map`. See
+   * `./spend-gate.ts` for why this is a parameter rather than an edit.
+   */
+  readonly spend?: SpendGate
 }
 
 /** How many characters of canned text to emit at a time, so a stream streams. */
@@ -472,6 +483,7 @@ async function* callModel(
   shape: RequestShape,
   now: Date,
   env: EnvLike,
+  gate: SpendGate,
 ): AsyncGenerator<CopilotEvent> {
   const stream = anthropic(env).messages.stream({
     model: shape.model,
@@ -490,7 +502,7 @@ async function* callModel(
 
   const final = await stream.finalMessage()
   const usage = usageFrom(final.usage)
-  const ledger = recordUsage(options.workspaceId, shape.model, usage, now)
+  const monthUsd = await gate.record(shape.model, usage, now)
 
   // `stop_reason` before `content`, because a refusal is an HTTP 200 with
   // nothing to read (§7). Reading content first would mean indexing an empty
@@ -535,7 +547,10 @@ async function* callModel(
     type: 'done',
     answer,
     usage,
-    spendSummary: `spend this month $${ledger.usd.toFixed(2)}`,
+    // `null` when the month could not be read. Not `$0.00`, which would read
+    // as a call that cost nothing — see `spend-gate.ts` on why the two are
+    // opposite facts rather than a missing default.
+    spendSummary: monthUsd === null ? null : `spend this month $${monthUsd.toFixed(2)}`,
   }
 }
 
@@ -545,6 +560,7 @@ async function* liveStream(
 ): AsyncGenerator<CopilotEvent> {
   const now = options.now ?? new Date()
   const shape = requestShapeFor(options.surface, options.question)
+  const gate = options.spend ?? processLocalSpendGate(options.workspaceId, env)
 
   // Logged for its own sake: a corpus under the minimum is a silent bill.
   void corpusCacheVerdict(env)
@@ -563,16 +579,26 @@ async function* liveStream(
   }
 
   // Before the call, never after it. Non-negotiable 11.
-  const decision = checkSpend(
-    options.workspaceId,
-    shape.model,
-    promptTokens,
-    shape.maxTokens,
-    now,
-    env,
-  )
+  //
+  // Which ledger answers is the caller's choice; the *order* is not. The
+  // studio's gate reads `agent_runs` and fails closed when it cannot, so a
+  // workspace whose spending history is unverifiable is refused here rather
+  // than billed and reconciled later.
+  const decision = await gate.check(shape.model, promptTokens, shape.maxTokens, now)
+
   if (!decision.allowed) {
     console.warn(`[copilot] refused before calling: ${decision.reason}`)
+
+    // Recorded where there is somewhere to record it. A refusal that leaves no
+    // row makes a working cap look like a feature nobody used.
+    try {
+      await gate.noteRefusal?.(shape.model, decision.reason, now)
+    } catch (error: unknown) {
+      // Losing the log line must not turn a refusal into a 500: the client
+      // still needs to be told why, and the money was never spent.
+      console.error('[copilot] could not record the refusal', error)
+    }
+
     yield {
       type: 'error',
       kind: decision.message.includes('cap') ? 'cap-reached' : 'request-too-large',
@@ -582,7 +608,7 @@ async function* liveStream(
   }
 
   try {
-    yield* callModel(options, shape, now, env)
+    yield* callModel(options, shape, now, env, gate)
   } catch (error: unknown) {
     yield failure(error)
   }
