@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { STUDIO_HOME } from '@/lib/routes'
 
 import {
+  isAdminPath,
   isAuthPath,
   isProtectedPath,
   isSafeNextPath,
@@ -31,6 +32,52 @@ describe('isProtectedPath', () => {
     // it behind a session.
     expect(isProtectedPath('/applications')).toBe(false)
     expect(isProtectedPath('/app-store')).toBe(false)
+  })
+})
+
+describe('isAdminPath — the namespace P0 closed', () => {
+  test.each([
+    '/admin',
+    '/admin/funnel',
+    '/admin/customers',
+    '/admin/workspaces/some-uuid',
+    '/api/admin',
+    '/api/admin/customers',
+  ])('%s is administrative', (pathname) => {
+    expect(isAdminPath(pathname)).toBe(true)
+  })
+
+  test.each([
+    '/',
+    '/app',
+    '/app/home',
+    '/pricing',
+    '/sign-in',
+    '/api/health/supabase',
+    '/api/export',
+  ])('%s is not', (pathname) => {
+    expect(isAdminPath(pathname)).toBe(false)
+  })
+
+  test('a path that merely starts with the same letters is not administrative', () => {
+    // Arrange / Act / Assert — the same bug class `isProtectedPath` guards
+    // against for `/applications`. A bare `startsWith('/admin')` would have
+    // 404'd these, and they are marketing paths as far as this function knows.
+    expect(isAdminPath('/administrators')).toBe(false)
+    expect(isAdminPath('/admin-guide')).toBe(false)
+    expect(isAdminPath('/api/administrators')).toBe(false)
+  })
+
+  /**
+   * The regression that matters most, stated as its own test.
+   *
+   * `/admin` must never become "protected" in the `/app` sense. If it did,
+   * every signed-in customer would reach the administrative namespace — which
+   * is the one outcome P0 exists to prevent, and it is a one-word edit away.
+   */
+  test('administrative is not the same category as protected', () => {
+    expect(isProtectedPath('/admin/funnel')).toBe(false)
+    expect(isAdminPath('/app/home')).toBe(false)
   })
 })
 

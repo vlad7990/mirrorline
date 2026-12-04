@@ -29,6 +29,39 @@ export function isAuthPath(pathname: string): boolean {
 }
 
 /**
+ * The platform-administration namespace, and the API namespace beside it.
+ *
+ * `/api/admin` is named now although no route lives there yet. The alternative
+ * is remembering to widen this the day one is added, and a namespace that is
+ * protected only once somebody remembers is the shape of the hole this closes.
+ */
+export const ADMIN_PREFIX = '/admin'
+export const ADMIN_API_PREFIX = '/api/admin'
+
+/**
+ * Is this an administrative path?
+ *
+ * **Deliberately not `isProtectedPath`'s sibling in behaviour.** Protected
+ * means "needs a session"; administrative means "needs a platform
+ * administrator", and until one can exist (Packet 2) it means **nobody**. The
+ * proxy answers these with a 404 rather than sending anyone to `/sign-in`,
+ * because an ordinary customer signing in must not acquire administrative
+ * access and a redirect would imply that signing in is what is missing.
+ *
+ * Exact-or-slash matching, the same shape `isProtectedPath` uses and for the
+ * same reason: a bare `startsWith('/admin')` would also catch `/administrators`
+ * and `/admin-guide`, which are marketing paths as far as this function knows.
+ */
+export function isAdminPath(pathname: string): boolean {
+  return (
+    pathname === ADMIN_PREFIX ||
+    pathname.startsWith(`${ADMIN_PREFIX}/`) ||
+    pathname === ADMIN_API_PREFIX ||
+    pathname.startsWith(`${ADMIN_API_PREFIX}/`)
+  )
+}
+
+/**
  * Is this a path we are willing to send somebody to after signing in?
  *
  * **This is an open-redirect guard, and it is why this module exists.** "Back

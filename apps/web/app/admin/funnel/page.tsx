@@ -12,6 +12,24 @@
  *
  * `noindex`, because a page that reads like an internal dashboard has no
  * business in a search result.
+ *
+ * ============================================================================
+ * Closed, as of P0 — and `noindex` was never the control
+ * ============================================================================
+ *
+ * This page was reachable by anyone who knew the URL: `isProtectedPath` covers
+ * `/app` and nothing else, so nothing stood in front of `/admin`. Nothing
+ * leaked — every number below is a hardcoded constant labelled "Sample data" —
+ * but the namespace the Super Admin console will occupy was public, and the
+ * first real page placed here would have been exposed by default.
+ *
+ * `requirePlatformAdmin()` now refuses on the server before any of this
+ * renders, and `isPlatformAdmin()` is `false` for everybody until Packet 2
+ * builds a trusted administrator identity. **This page is therefore
+ * unreachable, deliberately**: P0 closes the door and does not reopen it for
+ * the sample dashboard. The component below is left intact rather than deleted
+ * because the funnel spec (14 §4) still wants it and Packet 4 is where it
+ * returns, behind a real identity and reading real counts.
  */
 
 import { Card } from '@mirrorline/ui'
@@ -20,11 +38,24 @@ import * as React from 'react'
 
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import type { FUNNEL_EVENTS } from '@/lib/analytics/events'
+import { requirePlatformAdmin } from '@/lib/auth/platform-admin'
 
 export const metadata: Metadata = {
   title: 'Funnel (internal)',
   robots: { index: false, follow: false },
 }
+
+/**
+ * Authorization is decided per request, never at build time.
+ *
+ * Without this the page prerenders — `isPlatformAdmin()` is a constant today,
+ * so `next build` resolves the refusal once and ships a static 404. That is the
+ * right answer by luck rather than by design, and it becomes the **wrong** one
+ * the moment Packet 2 makes the predicate depend on a session: a cached
+ * decision is not an authorization check. Forcing dynamic now means the seam
+ * cannot be replaced into a page that answers from the build.
+ */
+export const dynamic = 'force-dynamic'
 
 interface Step {
   readonly event: (typeof FUNNEL_EVENTS)[number]
@@ -56,7 +87,11 @@ const STEPS: readonly Step[] = [
 /** Below this a bar would vanish and read as zero. */
 const MIN_BAR_PERCENT = 0.6
 
-export default function AdminFunnelPage() {
+export default async function AdminFunnelPage() {
+  // Before anything is read or rendered. `async` for this call alone — the page
+  // has no other I/O and did not need to be.
+  await requirePlatformAdmin()
+
   const first = STEPS[0]?.count ?? 1
 
   return (
