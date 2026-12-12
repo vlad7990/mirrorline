@@ -12621,3 +12621,118 @@ which is why it is a smaller risk, and extending the fix there is deliberately
 each of `verify`, `pipeline` and `e2e`, so it refuses a `skipped` check by
 name. The exposure was confined to non-migration pull requests merged by
 auto-merge or `gh pr merge`.
+
+---
+
+## D155 — the dead-air cutter is ported English-only, and the rule it has to obey is checked rather than promised
+
+**12 December 2026.** VIDEO range D150–D159; D150, D151, D153 and D154 are
+spent, so this is D155. Vlad approved adopting Uplika's dead-air script on
+12 December. Source: `github.com/uplika/uplika-plugin` at **`0f5475e`**, MIT,
+cloned read-only to `~/Developer/lab/uplika-plugin`. **The plugin is not
+installed and its MCP server is not connected** — the files were read with
+`git show` and rewritten. Upstream credits
+`Jakeschincariol/youtube-agent-skill` (MIT) for the original English
+behaviour; both are named in
+`services/pipeline/THIRD_PARTY_LICENSES/uplika-plugin.MIT`.
+
+### 1. The port is a rewrite, because our input is not theirs
+
+Upstream reads SRT, VTT or Whisper **segments** — a "cue" arrives already
+formed. **`cli_transcribe.py` emits words and no segments at all**
+(`{engine, language, durationS, wordCount, words:[{text,start,end}]}`), so the
+first job is `cues_from_words`, which has no upstream counterpart. A cue breaks
+where the silence between two words reaches `CUE_GAP_S`; everything closer is
+one breath.
+
+That grouping is not a detail, it is **the thing that decides where a cut may
+legally fall**, which is why it is a named function with its own tests rather
+than a comprehension inside the finder.
+
+`CUE_GAP_S` and `DEAD_AIR_FLOOR_S` are deliberately the same number. If the
+cue gap were larger than the floor, a gap could be big enough to cut while
+still sitting *inside* one cue — and the cut would land in speech.
+
+### 2. "Never cut inside meaningful speech" is a function, not a promise
+
+The rule Vlad set is the module's only safety property, so it is executable:
+`validate_cuts` raises `UnsafeCut` unless every cut is either a **whole cue**
+removed at its own boundaries (`FILLER`, `REPEAT`) or lies **strictly between**
+two cues (`DEAD`). `edit_decision_list` calls it before returning, so an unsafe
+cut cannot leave the module even if the finder is wrong.
+
+A `DEAD` cut additionally keeps `floor / 2` of silence at each end, so it never
+abuts a word. Abutting a boundary exactly is allowed; overlapping an interior
+is not — both are tested, including a hand-made bad cut proving the validator
+bites rather than merely existing.
+
+**Nothing here touches media.** It returns a list; the Multiplier applies it,
+and the source asset is kept.
+
+### 3. Korean is not ported, deliberately
+
+Upstream carries a Korean path and says in its own header that it is
+"heuristic, NOT calibrated". We have no Korean fixture, no Korean reviewer and
+no way to tell a good Korean cut from a bad one. **An uncalibrated heuristic
+that silently removes a client's speech is worse than an absent feature**, and
+the one thing this module must never do is cut speech. `cues_from_words` and
+`cuts_for` take their thresholds as arguments, so a language is a parameter and
+a fixture later rather than a rewrite.
+
+This is a narrowing of the source material and is recorded as one rather than
+left for someone to discover by grepping for 다시.
+
+### 4. Evidence, and what it is not
+
+Run on the only real faster-whisper transcript we hold — the 1 December
+rehearsal (D153 §7):
+
+| | |
+|---|---|
+| Source | 20.400 s, 4 cues, 60 words |
+| Found | **3 × `DEAD`**, 0.45 s + 0.63 s + 0.45 s |
+| Removed | **1.530 s** |
+| Predicted out | 18.870 s |
+| **Rendered out** | **19.013 s**, decodes clean |
+
+**The result is checkable against ground truth**, which is why this clip is
+worth more than a longer one: the narration was generated with exactly three
+`[[slnc 900]]` pauses, and the module found exactly three gaps and reported
+them as 0.90 s, 1.08 s and 0.90 s. Four cues, four beats.
+
+The 143 ms between predicted and rendered is re-encoding four segment
+boundaries, not a fault in the EDL. It is stated rather than rounded away.
+
+**This is not the UPS Truck Test.** That test is named in the instruction and
+in an earlier directive but is **defined nowhere** — not in this repository,
+not in the launch pack — and no such footage exists. The clip used is
+synthesised narration over a test pattern, so it exercises dead air and nothing
+about framing, a real room or a real speaker. The gap is in §6 below rather
+than papered over.
+
+### 5. `retention.py`, the optional half
+
+Ported as a tested module rather than a CLI:
+`parse_retention_csv` + `analyse_retention`, standard library only. **No API
+call, and none is planned** — the client exports the CSV from their own Studio
+and hands it over, which keeps it clear of non-negotiable 3 without a token, a
+scope or a consent record.
+
+Two things changed from upstream on purpose. The parser takes the first two
+numeric cells of each row rather than named columns, because Studio's headings
+are localised and have changed. And the hook verdict carries
+`hookVerdictBasis: "rule of thumb, not an industry benchmark"`, because
+non-negotiable 7 forbids presenting an unsourced threshold as a standard — the
+number is upstream's and the hedge is ours.
+
+### 6. What this does not do, stated so it is not assumed
+
+- **The cuts do not yet appear in a manifest revision**, because the canonical
+  Video Manifest still does not exist (D153 §6). The EDL's shape is the data
+  that belongs in one, and the wiring waits on the manifest packet.
+- **It is not wired into the Multiplier.** It is a module with tests, which is
+  what was asked for; applying an EDL is a separate change.
+- **No QA report consumes it yet**, for the same reason.
+- The four pre-existing `test_cli.py` failures (D153 §4) are unchanged and
+  unrelated: 196 passed, 4 failed locally with the transcribe extra installed;
+  CI has no faster-whisper and sees 147 passed.
