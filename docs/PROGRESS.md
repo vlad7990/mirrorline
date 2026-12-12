@@ -1,5 +1,75 @@
 # Progress — morning handoff
 
+## 12 December 2026 — SCAN handoff: two PRs green and waiting, one paid eval unauthorised
+
+**Read this first if you are resuming SCAN.** Nothing here is in flight; every
+branch is pushed and every gate is green. What is missing is one owner
+decision and one paid run.
+
+### Branches and heads
+
+| Branch | PR | Head | State |
+|---|---|---|---|
+| `fix/evidence-yield` | **#103** | `779fd26` | **Blocked on a paid eval.** Do not merge |
+| `feat/uplika-editorial-checks` | **#104** | pushed | CI **7/7 green** |
+| `feat/shared-disclosure` | **#98** | pushed | CI 7/7 green. **Vlad's to merge**, after PLATFORM's #99 |
+| `feat/profile-context-and-disclosure` | none | `4299dc1` | **Packet A. Not pushed, by instruction** |
+
+`main` was `bdc4e8f` when all three were cut. #103 and #104 are independent of
+each other and of Packet A.
+
+### The one thing that needs Vlad
+
+**`pnpm eval:scan:yield` has not been run.** Five scans on preview
+`qypakxvxnjmsvxmxiynf`, **$3.00 cap**. Success is **both** halves: every run
+has all three briefs post-backed **and** zero untraceable URLs. The pre-fix
+baseline is 1/3 qualifying on the same case.
+
+Do not run it without his word, and do not rerun on a failure — stop and
+diagnose, which is what happened to the last eval and was the right outcome.
+
+### What #103 actually fixes, in one paragraph
+
+Post-backed evidence can only come from `examples[].url` or
+`formats[].whereSeen[]`. Live logs show `examples=0` **even on a run that
+scored four post-backed references**, so the guarantee rests on `whereSeen`
+alone — a field the schema lists `required` while still permitting `[]`, and
+the cheapest thing in a reply to drop under rule 11's length pressure. One
+run in three therefore ships a report that fails the guarantee pre-send and
+becomes a refund. The fix does not touch the gate; it makes one narrow extra
+call for post URLs when fewer than three formats have one, and **accepts only
+URLs that run's own searches returned**.
+
+### Open gaps, named rather than left to be rediscovered
+
+- **Leg one's `whereSeen` URLs are still unverified.** #103 checks provenance
+  for the top-up only. The research leg has never checked its own URLs against
+  its own search results. Same defect, one layer up, and a separate decision.
+- **Packet A's complete-context acceptance is unproven.** Its one live run
+  stalled provider-side (`D138` shape) and produced no report, so there is no
+  A/B comparison and `outcomeEchoed` was never exercised. Needs one more scan,
+  not yet requested.
+- **Run 3's cost is unrecoverable.** Vitest suppressed console output for a
+  passing file and `afterAll` had already deleted the workspace, cascading its
+  `agent_runs` rows. Fixed forward — the eval now writes to `SCAN_EVAL_OUT` —
+  but that run's figure is gone and is estimated, not known.
+- **D170–D172 are taken** by other work despite being inside SCAN's allocated
+  D170–D189. This session used **D173** (evidence yield) and **D174**
+  (Uplika). D175 is the next free number. The collision is recorded, not
+  cleaned up.
+
+### Holds, untouched
+
+#79, #56, #60 all open and unlabelled. No migration applied anywhere, no
+dependency added, no auto-merge armed on anything, no production mutation.
+
+### Spend this session
+
+Five paid scans, about **$2.15–2.25** of the $2.49 authorised: `$1.62` for
+dog-trainers ×3, `$0.076` for the complete-context run that stalled, and run
+3 unrecorded. Evidence in `docs/evidence/scan/PACKET_A_EVALUATION_RUN1.md`
+and the three retained logs beside it.
+
 ## 1 December 2026, late — the report quality pass, and where to pick it up
 
 Four SCAN branches are pushed and **none has an open pull request**, by
