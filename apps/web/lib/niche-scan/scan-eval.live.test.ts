@@ -52,6 +52,8 @@
  * three independent runs rather than one run measured three times.
  */
 
+import { writeFileSync } from 'node:fs'
+
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
 import { hasAnthropicKey } from '../agents/anthropic-client'
@@ -344,10 +346,40 @@ afterAll(async () => {
     )
     .join('\n')
 
-  console.log(
+  /*
+   * The guarantee's own number, said out loud.
+   *
+   * The success rate above counts reports produced; this counts reports that
+   * could be *delivered* under the guarantee, which is a different and
+   * stricter question — `MIN_QUALIFYING_FORMATS` distinct post-backed formats.
+   * They were the same number until a run produced a perfectly good report
+   * with no post-backed evidence in it, which under the guarantee is a refund.
+   */
+  const qualifying = measurements.filter((entry) => entry.backing.wouldQualifyOnEvidence)
+  const qualifyingRate = measurements.length === 0 ? 0 : qualifying.length / measurements.length
+
+  const summary =
     `\n[scan-eval] ${passed.length}/${measurements.length} succeeded ` +
-      `(${(rate * 100).toFixed(0)}%) · ${totalSeconds}s total · $${totalUsd.toFixed(2)} total\n${rows}\n`,
-  )
+    `(${(rate * 100).toFixed(0)}%) · ${totalSeconds}s total · $${totalUsd.toFixed(2)} total\n` +
+    `[scan-eval] ${qualifying.length}/${measurements.length} would qualify on evidence ` +
+    `(${(qualifyingRate * 100).toFixed(0)}%)\n${rows}\n`
+
+  console.log(summary)
+
+  /*
+   * Written to a file as well, and that is not belt-and-braces.
+   *
+   * A passing run of this suite printed nothing at all once — vitest kept the
+   * console output of a file whose tests all passed — and the evidence for
+   * that run was simply gone, because `afterAll` had already deleted the
+   * workspaces and the `agent_runs` rows cascaded with them. An evaluation
+   * whose results survive only in a terminal scrollback is not evidence.
+   */
+  const out = process.env.SCAN_EVAL_OUT
+  if (out) {
+    writeFileSync(out, summary, 'utf8')
+    console.log(`[scan-eval] summary written to ${out}`)
+  }
 })
 
 async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {

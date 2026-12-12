@@ -22,7 +22,21 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { profileBrief, type ClientProfile } from '../workspace/client-profile'
 
 import { NO_USAGE } from '../copilot/spend'
+import { MIN_QUALIFYING_FORMATS } from '../guarantee/gate'
 
+import {
+  formatsLackingPosts,
+  mergeSupplement,
+  needsEvidencePass,
+  parseSupplement,
+  postBackedFormatCount,
+  SUPPLEMENT_MAX_SEARCHES,
+  SUPPLEMENT_MAX_TOKENS,
+  SUPPLEMENT_SCHEMA,
+  SUPPLEMENT_SYSTEM,
+  SUPPLEMENT_TIME_BUDGET_MS,
+  supplementTurn,
+} from './evidence-pass'
 import { NOTES_SCHEMA, parseNotes, notesAreUsable, type ResearchNotes } from './notes'
 import { parsePartialJson } from './partial-json'
 import { addUsage, jsonFrom, streamLeg, type BudgetStop, type LegOutcome } from './stream-leg'
@@ -476,6 +490,69 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
     )
   }
 
+  /*
+   * The supplementary evidence pass, when the guarantee's evidence is short.
+   *
+   * Here rather than in `scan.ts` because everything it needs is already in
+   * this scope — the searches spent, the leg's own deadline, the client — and
+   * because the thing it tops up is this leg's output. The orchestrator keeps
+   * one less moving part and the write leg's clock stays untouched: the
+   * deadline below is the *minimum* of this pass's own budget and whatever
+   * leg one left behind, so a slow research leg yields no pass rather than a
+   * late one.
+   */
+  let notes = read.notes
+  const supplementDeadlineAt = Math.min(
+    request.deadlineAt,
+    Date.now() + SUPPLEMENT_TIME_BUDGET_MS,
+  )
+
+  if (needsEvidencePass(notes) && supplementDeadlineAt > Date.now() + 5_000) {
+    const asked = formatsLackingPosts(notes)
+    console.info(
+      `[niche-scan research] ${postBackedFormatCount(notes)} of ${notes.formats.length} format(s) ` +
+        `carry a post link, below the ${MIN_QUALIFYING_FORMATS} the guarantee needs — ` +
+        `looking for links to ${asked.length} more`,
+    )
+
+    const topUp = await streamLeg({
+      client: request.client,
+      label: 'niche-scan evidence pass',
+      model: RESEARCH_MODEL,
+      maxTokens: SUPPLEMENT_MAX_TOKENS,
+      effort: RESEARCH_EFFORT,
+      system: SUPPLEMENT_SYSTEM,
+      schema: SUPPLEMENT_SCHEMA,
+      messages: [supplementTurn(request.niche, asked)],
+      tools: researchTools(),
+      // Both bounds apply. The global ceiling is what stops the run outspending
+      // its admitted projection; the smaller one stops a top-up becoming a
+      // second research leg.
+      searchCeiling: Math.min(RESEARCH_SEARCH_CEILING, searches + SUPPLEMENT_MAX_SEARCHES),
+      searchesSoFar: searches,
+      deadlineAt: supplementDeadlineAt,
+      requestTimeoutMs: RESEARCH_REQUEST_TIMEOUT_MS,
+      maxContinuations: RESEARCH_MAX_CONTINUATIONS,
+      maxRetries: RESEARCH_MAX_RETRIES,
+      stallMs: RESEARCH_STALL_MS,
+    })
+
+    usage = addUsage(usage, topUp.usage)
+    searches = topUp.searches
+    legs += topUp.legs
+
+    const found = topUp.response === null ? [] : parseSupplement(jsonFrom(topUp.response.content))
+    const merged = mergeSupplement(notes, found)
+    const gained = postBackedFormatCount(merged) - postBackedFormatCount(notes)
+    notes = merged
+
+    console.info(
+      `[niche-scan research] evidence pass: ${found.length} format(s) answered · ` +
+        `+${gained} post-backed format(s) · ${searches} of ${RESEARCH_SEARCH_CEILING} search(es) spent` +
+        (topUp.stoppedBy === null ? '' : ` · stopped by ${topUp.stoppedBy}`),
+    )
+  }
+
   return {
     ...outcome,
     // The totals, not the last attempt's — a stall retry is one leg to everybody
@@ -486,7 +563,10 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
     attempts,
     seconds: Math.round((Date.now() - beganAt) / 1000),
     stopReason: response?.stop_reason ?? null,
-    notes: read.notes,
+    // `notes` rather than `read.notes`: the supplementary pass above returns
+    // the same object when it found nothing, so this is the merged notes when
+    // there was something to merge and the originals otherwise.
+    notes,
     truncated: read.truncated,
   }
 }

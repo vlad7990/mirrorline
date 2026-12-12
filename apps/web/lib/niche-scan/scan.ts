@@ -70,6 +70,7 @@ import type { RejectedIdea, VideoIdea } from '../scripts/video-idea'
 import type { ClientProfile } from '../workspace/client-profile'
 
 import { SAMPLE_REPORT } from './canned'
+import { SUPPLEMENT_MAX_TOKENS } from './evidence-pass'
 import { notesAreUsable, notesCountLine } from './notes'
 import { rankExamples, type NicheReportFindings } from './report'
 import {
@@ -147,6 +148,17 @@ export const SCAN_MAX_REQUEST_USD = 2
  * cheap one.
  */
 export const WRITE_PROMPT_PROJECTION_TOKENS = 8_000
+
+/**
+ * What the supplementary evidence pass's prompt is assumed to cost.
+ *
+ * Its input is a short system block and at most six format names, so this is
+ * generous by a wide margin. Named and added to the projection rather than
+ * waved away as small: the per-request ceiling is only a ceiling if every call
+ * the run may make is inside it, and "too small to matter" is how a projection
+ * stops matching the bill.
+ */
+export const SUPPLEMENT_PROMPT_PROJECTION_TOKENS = 2_000
 
 export interface ScanRequest {
   readonly workspaceId: string
@@ -377,11 +389,17 @@ export async function runNicheScan(request: ScanRequest): Promise<ScanOutcome> {
     SCAN_MODEL,
     // Leg one's real count, plus a projection for each write attempt. The write
     // prompt does not exist yet and the decision has to come first.
-    promptTokens + WRITE_PROMPT_PROJECTION_TOKENS * WRITE_MAX_ATTEMPTS,
+    // Leg one's real count, the write attempts' projection, and the
+    // supplementary evidence pass's. The top-up is small — a short system
+    // block and a list of format names — but it is a call we may make, and a
+    // projection that leaves out a call we may make is not a ceiling.
+    promptTokens +
+      WRITE_PROMPT_PROJECTION_TOKENS * WRITE_MAX_ATTEMPTS +
+      SUPPLEMENT_PROMPT_PROJECTION_TOKENS,
     // Research is projected at `RESEARCH_OUTPUT_PROJECTION`, not at its
     // per-request ceiling: a paused turn is resumed, so one leg's `max_tokens`
     // is not what a research leg can emit (D137).
-    RESEARCH_OUTPUT_PROJECTION + WRITE_MAX_TOKENS * WRITE_MAX_ATTEMPTS,
+    RESEARCH_OUTPUT_PROJECTION + WRITE_MAX_TOKENS * WRITE_MAX_ATTEMPTS + SUPPLEMENT_MAX_TOKENS,
     now,
     env,
     { maxSearches: SCAN_SEARCH_PROJECTION, maxRequestUsd: SCAN_MAX_REQUEST_USD },
