@@ -58,6 +58,8 @@ const NOT_A_POSTING_CLAIM: Readonly<Record<string, string>> = {
     'Holds the platform label map — "youtube" to "YouTube Shorts" — and builds the calendar grid from it. It names the platform in a lookup table and promises nothing: the caveat belongs to copy that claims a post will go out, not to the row header a post sits in.',
   'workspace/week-schedule.test.ts': 'Tests that label map, and has to quote it to do so.',
   'copy/youtube-claims.test.ts': 'This file, which names the claim in order to search for it.',
+  'niche-scan/evidence-pass.ts':
+    'The supplementary pass searches for public posts — on Instagram, TikTok and YouTube — to cite as evidence for a format the research already found. Every use of "post" here is a thing we read and link to; the module cannot publish anything and never touches a client account. Same direction as `niche-scan/scan.ts` above, and the reason is the same one: a source we research is the opposite of a destination we publish to.',
   'niche-scan/report.test.ts':
     'Quotes "YouTube Data API search" because that is one of the Niche Scan\'s allowed sources (12 §1), and uses the word "post" because the thing it validates is a link to one. A source we read a format *from* is the opposite direction to a destination we publish *to*.',
   'copy/platform-limits.test.ts': 'Tests the caveat, so it quotes both halves on purpose.',

@@ -22,9 +22,26 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { profileBrief, type ClientProfile } from '../workspace/client-profile'
 
 import { NO_USAGE } from '../copilot/spend'
+import { MIN_QUALIFYING_FORMATS } from '../guarantee/gate'
 
+import {
+  formatsLackingPosts,
+  mergeSupplement,
+  needsEvidencePass,
+  parseSupplement,
+  postBackedFormatCount,
+  recordEvidencePass,
+  traceSupplement,
+  SUPPLEMENT_MAX_SEARCHES,
+  SUPPLEMENT_MAX_TOKENS,
+  SUPPLEMENT_SCHEMA,
+  SUPPLEMENT_SYSTEM,
+  SUPPLEMENT_TIME_BUDGET_MS,
+  supplementTurn,
+} from './evidence-pass'
 import { NOTES_SCHEMA, parseNotes, notesAreUsable, type ResearchNotes } from './notes'
 import { parsePartialJson } from './partial-json'
+import { recordResearchTrace, traceNotes } from './trace-notes'
 import { addUsage, jsonFrom, streamLeg, type BudgetStop, type LegOutcome } from './stream-leg'
 
 /** `18 §0`: the studio tier, and the only one `MODEL_RATES` prices. */
@@ -408,8 +425,22 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
   let legs = 0
   let attempts = 0
   let outcome: LegOutcome | null = null
+  /**
+   * The **final** attempt's own searches, not the running total.
+   *
+   * The notes come from the last attempt alone, and so does `searchedUrls` —
+   * each `streamLeg` call starts a fresh conversation and a fresh set. Handing
+   * the cross-attempt total to the provenance check would misread the one case
+   * that matters: a last attempt that searched nothing and wrote urls anyway
+   * would look like "we cannot check" (because the total is non-zero and the
+   * set is empty) instead of "nothing backs these", and its inventions would
+   * be kept.
+   */
+  let lastAttemptSearches = 0
 
   for (let attempt = 1; attempt <= RESEARCH_MAX_ATTEMPTS; attempt += 1) {
+    const searchesBefore = searches
+
     outcome = await streamLeg({
       client: request.client,
       label: `niche-scan research ${attempt}/${RESEARCH_MAX_ATTEMPTS}`,
@@ -434,6 +465,7 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
     usage = addUsage(usage, outcome.usage)
     // Already global: `searchesSoFar` went in, so the count comes back total.
     searches = outcome.searches
+    lastAttemptSearches = outcome.searches - searchesBefore
     legs += outcome.legs
 
     const msLeft = request.deadlineAt - Date.now()
@@ -476,6 +508,156 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
     )
   }
 
+  /*
+   * The supplementary evidence pass, when the guarantee's evidence is short.
+   *
+   * Here rather than in `scan.ts` because everything it needs is already in
+   * this scope — the searches spent, the leg's own deadline, the client — and
+   * because the thing it tops up is this leg's output. The orchestrator keeps
+   * one less moving part and the write leg's clock stays untouched: the
+   * deadline below is the *minimum* of this pass's own budget and whatever
+   * leg one left behind, so a slow research leg yields no pass rather than a
+   * late one.
+   */
+  /*
+   * Leg one's own urls, checked against leg one's own searches (D173 amended).
+   *
+   * **Before the top-up, not after.** Dropping a url changes how much
+   * post-backed evidence the run has, and the supplementary pass fires on
+   * exactly that number — so tracing afterwards would let a run whose
+   * `whereSeen` urls were all invented look adequately backed, skip the pass
+   * that would have found real links, and fail the guarantee with budget left
+   * unspent. See `trace-notes.ts`.
+   */
+  const traceOfNotes = traceNotes(read.notes, outcome.searchedUrls, lastAttemptSearches)
+  const lostToTracing =
+    postBackedFormatCount(read.notes) - postBackedFormatCount(traceOfNotes.notes)
+
+  recordResearchTrace({
+    considered: traceOfNotes.considered,
+    lost: lostToTracing,
+    checkable: traceOfNotes.unchecked.length === 0,
+  })
+
+  console.info(
+    `[niche-scan research] provenance: ${traceOfNotes.considered.length} post url(s) written · ` +
+      `${traceOfNotes.untraceable.length} untraceable and dropped · ` +
+      `${traceOfNotes.unchecked.length} unchecked · ` +
+      `-${lostToTracing} post-backed format(s) · ` +
+      `${outcome.searchedUrls.size} url(s) returned by ${lastAttemptSearches} search(es)`,
+  )
+
+  if (traceOfNotes.untraceable.length > 0) {
+    // Loud, and named. A model inventing links is a thing we want to see in the
+    // log of the run it happened on, not infer later from a count.
+    console.warn(
+      `[niche-scan research] dropped ${traceOfNotes.untraceable.length} note url(s) that no ` +
+        `search result backs: ${traceOfNotes.untraceable.map((entry) => entry.url).join(', ')}`,
+    )
+  }
+
+  if (traceOfNotes.unchecked.length > 0) {
+    // Our failure, not the model's — and the urls are **kept**, because the
+    // alternative is deleting a run's whole evidence base over a parser bug.
+    console.error(
+      `[niche-scan research] could not read the search results of a reply that made ` +
+        `${lastAttemptSearches} search(es), so ${traceOfNotes.unchecked.length} note url(s) were ` +
+        `kept unverified — searchResultUrls has probably stopped matching the provider's shape`,
+    )
+  }
+
+  let notes = traceOfNotes.notes
+  const supplementDeadlineAt = Math.min(
+    request.deadlineAt,
+    Date.now() + SUPPLEMENT_TIME_BUDGET_MS,
+  )
+
+  if (needsEvidencePass(notes) && supplementDeadlineAt > Date.now() + 5_000) {
+    const asked = formatsLackingPosts(notes)
+    console.info(
+      `[niche-scan research] ${postBackedFormatCount(notes)} of ${notes.formats.length} format(s) ` +
+        `carry a post link, below the ${MIN_QUALIFYING_FORMATS} the guarantee needs — ` +
+        `looking for links to ${asked.length} more`,
+    )
+
+    const searchesBeforeTopUp = searches
+
+    const topUp = await streamLeg({
+      client: request.client,
+      label: 'niche-scan evidence pass',
+      model: RESEARCH_MODEL,
+      maxTokens: SUPPLEMENT_MAX_TOKENS,
+      effort: RESEARCH_EFFORT,
+      system: SUPPLEMENT_SYSTEM,
+      schema: SUPPLEMENT_SCHEMA,
+      messages: [supplementTurn(request.niche, asked)],
+      tools: researchTools(),
+      // Both bounds apply. The global ceiling is what stops the run outspending
+      // its admitted projection; the smaller one stops a top-up becoming a
+      // second research leg.
+      searchCeiling: Math.min(RESEARCH_SEARCH_CEILING, searches + SUPPLEMENT_MAX_SEARCHES),
+      searchesSoFar: searches,
+      deadlineAt: supplementDeadlineAt,
+      requestTimeoutMs: RESEARCH_REQUEST_TIMEOUT_MS,
+      maxContinuations: RESEARCH_MAX_CONTINUATIONS,
+      maxRetries: RESEARCH_MAX_RETRIES,
+      stallMs: RESEARCH_STALL_MS,
+    })
+
+    usage = addUsage(usage, topUp.usage)
+    searches = topUp.searches
+    legs += topUp.legs
+
+    const found = topUp.response === null ? [] : parseSupplement(jsonFrom(topUp.response.content))
+
+    /*
+     * Only URLs this run's own searches returned.
+     *
+     * A URL the model wrote and no search result backs is an invention,
+     * however plausible — and a plausible invention is the worst kind,
+     * because it is a citation a reader can click and find is not what we
+     * said it was. The script agent's grounding rule already says this in the
+     * other direction; this is the same rule applied to the one place that
+     * was still taking the model's word for a link.
+     */
+    const traced = traceSupplement(
+      found,
+      // `searchedUrls` rather than the response's own blocks: it accumulates
+      // across continuations and includes an aborted snapshot's results, so a
+      // resumed top-up can no longer have its earlier searches forgotten and
+      // its legitimate links refused as inventions.
+      topUp.searchedUrls,
+      topUp.searches - searchesBeforeTopUp,
+    )
+    const merged = mergeSupplement(notes, traced.accepted)
+    const gained = postBackedFormatCount(merged) - postBackedFormatCount(notes)
+    notes = merged
+
+    recordEvidencePass({
+      asked,
+      considered: traced.considered,
+      gained,
+      searches,
+    })
+
+    console.info(
+      `[niche-scan research] evidence pass: ${found.length} format(s) answered · ` +
+        `${traced.considered.length} url(s), ${traced.untraceable.length} untraceable and dropped, ` +
+        `${traced.unchecked.length} unchecked · ` +
+        `+${gained} post-backed format(s) · ${searches} of ${RESEARCH_SEARCH_CEILING} search(es) spent` +
+        (topUp.stoppedBy === null ? '' : ` · stopped by ${topUp.stoppedBy}`),
+    )
+
+    if (traced.untraceable.length > 0) {
+      // Loud, and named. A model inventing links is a thing we want to see in
+      // the log of the run it happened on, not infer later from a count.
+      console.warn(
+        `[niche-scan research] evidence pass dropped ${traced.untraceable.length} url(s) that no ` +
+          `search result backs: ${traced.untraceable.map((entry) => entry.url).join(', ')}`,
+      )
+    }
+  }
+
   return {
     ...outcome,
     // The totals, not the last attempt's — a stall retry is one leg to everybody
@@ -486,7 +668,10 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
     attempts,
     seconds: Math.round((Date.now() - beganAt) / 1000),
     stopReason: response?.stop_reason ?? null,
-    notes: read.notes,
+    // `notes` rather than `read.notes`: the supplementary pass above returns
+    // the same object when it found nothing, so this is the merged notes when
+    // there was something to merge and the originals otherwise.
+    notes,
     truncated: read.truncated,
   }
 }

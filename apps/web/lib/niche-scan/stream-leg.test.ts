@@ -174,6 +174,95 @@ describe('the stall watchdog', () => {
   })
 })
 
+/**
+ * The searched-url set, which exists so provenance checking cannot misfire.
+ *
+ * A `pause_turn` resumption returns only the **final** leg's message, so a
+ * caller reading `response.content` sees the last leg's searches and none of
+ * the ones before. Tracing a url against that subset would call a legitimately
+ * searched page an invention and drop it — which is why this is accumulated
+ * inside `streamLeg` rather than computed by the caller.
+ */
+describe('the urls a leg searched, across everything it did', () => {
+  /** A stream that finishes, unlike `stubStream` — these tests do not abort. */
+  function finishingStream(response: Anthropic.Message) {
+    return {
+      on() {
+        return this
+      },
+      abort() {},
+      finalMessage() {
+        return Promise.resolve(response)
+      },
+    }
+  }
+
+  const searchResult = (url: string) => ({
+    type: 'web_search_tool_result',
+    content: [{ type: 'web_search_result', url }],
+  })
+
+  function message(stopReason: string, url: string): Anthropic.Message {
+    return {
+      content: [{ type: 'server_tool_use' }, searchResult(url)],
+      stop_reason: stopReason,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    } as unknown as Anthropic.Message
+  }
+
+  test('keeps the pages an earlier continuation read', async () => {
+    // Arrange — a paused turn, then a finished one, each having searched a
+    // different page.
+    const streams = [
+      finishingStream(message('pause_turn', 'https://www.instagram.com/p/first/')),
+      finishingStream(message('end_turn', 'https://www.tiktok.com/@x/video/7310000000000000000')),
+    ]
+    const client = {
+      messages: { stream: () => streams.shift() },
+    } as unknown as Anthropic
+
+    // Act
+    const outcome = await streamLeg({
+      ...BASE,
+      client,
+      deadlineAt: Date.now() + 600_000,
+      tools: SEARCH_TOOLS,
+      maxContinuations: 1,
+    })
+
+    // Assert — both legs' results, not just the one that came back.
+    expect(outcome.legs).toBe(2)
+    expect([...outcome.searchedUrls].sort()).toEqual([
+      'instagram.com/p/first',
+      'tiktok.com/@x/video/7310000000000000000',
+    ])
+  })
+
+  test('keeps the pages an aborted leg had already read', async () => {
+    // A budget stop does not make a search result less real, and the snapshot
+    // is where the aborted leg's research lives.
+    const stream = stubStream()
+    const pending = streamLeg({
+      ...BASE,
+      client: clientFor(stream),
+      deadlineAt: Date.now() + 600_000,
+      tools: SEARCH_TOOLS,
+      searchCeiling: 1,
+    })
+
+    stream.emit('streamEvent', {}, {
+      content: [searchResult('https://www.instagram.com/p/seen/')],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    })
+    stream.emit('contentBlock', { type: 'server_tool_use' })
+    await vi.advanceTimersByTimeAsync(0)
+    const outcome = await pending
+
+    expect(outcome.stoppedBy).toBe('searches')
+    expect([...outcome.searchedUrls]).toEqual(['instagram.com/p/seen'])
+  })
+})
+
 describe('the search ceiling is global across attempts', () => {
   test('searches already spent count against it', async () => {
     // Arrange — a ceiling of three with two already spent by a stalled first
