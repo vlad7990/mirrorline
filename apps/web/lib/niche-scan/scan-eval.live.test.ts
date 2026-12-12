@@ -69,6 +69,7 @@ import { requireServerSupabaseConfig } from '../supabase/env'
 import { restDelete, restInsert, restSelect, type RestCredentials } from '../supabase/rest'
 
 import { takeEvidencePassReport, type TracedUrl } from './evidence-pass'
+import { takeResearchTraceReport } from './trace-notes'
 import { runNicheScan } from './scan'
 
 /**
@@ -280,6 +281,35 @@ interface Measurement {
    */
   readonly passUrls: readonly TracedUrl[]
   readonly evidencePassRan: boolean
+  /**
+   * Every post url **leg one** wrote, with its verdict.
+   *
+   * The stage that matters most, and the one that went unchecked longest: the
+   * supplementary pass adds a link or two, while `whereSeen` is where nearly
+   * all post-backed evidence comes from. A run can only be called clean when
+   * both stages are.
+   */
+  readonly researchUrls: readonly TracedUrl[]
+  /**
+   * False when the run's search results could not be read at all.
+   *
+   * Reported, and fatal to the success criterion. Those urls were **kept** in
+   * production — deleting a run's whole evidence base over our own parser bug
+   * is the worse failure — so the eval is the thing that must refuse to call
+   * such a run verified.
+   */
+  readonly researchCheckable: boolean
+}
+
+/** Shouted when a url is not backed, because that is what must catch the eye. */
+function verdictMark(verdict: TracedUrl['verdict']): string {
+  if (verdict === 'traceable') return 'traceable'
+  return verdict === 'unchecked' ? 'UNCHECKED' : 'UNTRACEABLE'
+}
+
+/** One url line in the report, with its verdict spelled out. */
+function urlLine(entry: TracedUrl): string {
+  return `[${verdictMark(entry.verdict)}] ${entry.formatName} — ${entry.url}`
 }
 
 /**
@@ -360,18 +390,24 @@ afterAll(async () => {
          * guarantee needs, and the second means it did not and we could not
          * find more. A single "0 urls" line would hide which happened.
          */
+        /*
+         * Leg one's own urls first, because that is where the evidence is.
+         */
+        (entry.researchUrls.length === 0
+          ? '\n        research urls: none written'
+          : `\n        research urls: ${entry.researchUrls.length} written, ` +
+            `${entry.researchUrls.filter((u) => u.verdict === 'untraceable').length} untraceable, ` +
+            `${entry.researchUrls.filter((u) => u.verdict === 'unchecked').length} unchecked` +
+            (entry.researchCheckable ? '' : ' (SEARCH RESULTS UNREADABLE)') +
+            '\n' +
+            entry.researchUrls.map((u) => `          ${urlLine(u)}`).join('\n')) +
         (!entry.evidencePassRan
           ? '\n        evidence pass: did not run (research already had enough)'
           : entry.passUrls.length === 0
             ? '\n        evidence pass: ran, returned no urls'
             : `\n        evidence pass: ${entry.passUrls.length} url(s), ` +
-              `${entry.passUrls.filter((u) => !u.traceable).length} untraceable\n` +
-              entry.passUrls
-                .map(
-                  (u) =>
-                    `          [${u.traceable ? 'traceable' : 'UNTRACEABLE'}] ${u.formatName} — ${u.url}`,
-                )
-                .join('\n')),
+              `${entry.passUrls.filter((u) => u.verdict === 'untraceable').length} untraceable\n` +
+              entry.passUrls.map((u) => `          ${urlLine(u)}`).join('\n')),
     )
     .join('\n')
 
@@ -397,27 +433,38 @@ afterAll(async () => {
    * taken across runs rather than from the first, which would over-sample
    * whichever run happened to produce the most.
    */
-  const everyUrl = measurements.flatMap((entry) =>
-    entry.passUrls.map((url) => ({ ...url, run: `${entry.key}#${entry.attempt}` })),
-  )
-  const spread = measurements
-    .flatMap((entry) =>
-      entry.passUrls.map((url, index) => ({ ...url, index, run: `${entry.key}#${entry.attempt}` })),
-    )
-    .sort((a, b) => a.index - b.index)
+  const everyUrl = measurements.flatMap((entry) => [
+    ...entry.researchUrls.map((url, index) => ({
+      ...url,
+      index,
+      stage: 'research' as const,
+      run: `${entry.key}#${entry.attempt}`,
+    })),
+    ...entry.passUrls.map((url, index) => ({
+      ...url,
+      index,
+      stage: 'pass' as const,
+      run: `${entry.key}#${entry.attempt}`,
+    })),
+  ])
+
+  // Interleaved by position within each run, so five links are spread across
+  // runs rather than taken from whichever run produced the most.
+  const spread = [...everyUrl].sort((a, b) => a.index - b.index)
   const spotCheck = spread.slice(0, 5)
-  const untraceableTotal = everyUrl.filter((url) => !url.traceable).length
+  const untraceableTotal = everyUrl.filter((url) => url.verdict === 'untraceable').length
+  const uncheckedTotal = everyUrl.filter((url) => url.verdict === 'unchecked').length
 
   const spotCheckBlock =
     everyUrl.length === 0
-      ? '[scan-eval] the evidence pass added no urls, so there is nothing to open by hand\n'
+      ? '[scan-eval] no urls were written at all, so there is nothing to open by hand\n'
       : `[scan-eval] OPEN THESE BY HAND (${spotCheck.length} of ${everyUrl.length}) — ` +
         'traceable means a search in that run returned the url, NOT that the page shows the ' +
         'format it is filed under:\n' +
         spotCheck
           .map(
             (url, i) =>
-              `  ${i + 1}. [${url.traceable ? 'traceable' : 'UNTRACEABLE'}] ${url.run} · ` +
+              `  ${i + 1}. [${verdictMark(url.verdict)}] ${url.run} · ${url.stage} · ` +
               `${url.formatName}\n     ${url.url}`,
           )
           .join('\n') +
@@ -428,10 +475,17 @@ afterAll(async () => {
     `(${(rate * 100).toFixed(0)}%) · ${totalSeconds}s total · $${totalUsd.toFixed(2)} total\n` +
     `[scan-eval] ${qualifying.length}/${measurements.length} would qualify on evidence ` +
     `(${(qualifyingRate * 100).toFixed(0)}%)\n` +
-    `[scan-eval] ${everyUrl.length} url(s) offered by the evidence pass, ` +
-    `${untraceableTotal} untraceable\n` +
-    `[scan-eval] SUCCESS = every run qualifying AND zero untraceable — ` +
-    `${qualifying.length === measurements.length && untraceableTotal === 0 ? 'MET' : 'NOT MET'}\n` +
+    `[scan-eval] ${everyUrl.length} post url(s) across both stages ` +
+    `(${everyUrl.filter((u) => u.stage === 'research').length} research, ` +
+    `${everyUrl.filter((u) => u.stage === 'pass').length} evidence pass), ` +
+    `${untraceableTotal} untraceable, ${uncheckedTotal} unchecked\n` +
+    `[scan-eval] SUCCESS = every run qualifying AND zero untraceable AND zero unchecked, ` +
+    `in BOTH stages — ` +
+    `${
+      qualifying.length === measurements.length && untraceableTotal === 0 && uncheckedTotal === 0
+        ? 'MET'
+        : 'NOT MET'
+    }\n` +
     `${spotCheckBlock}${rows}\n`
 
   console.log(summary)
@@ -498,6 +552,9 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
    * than inheriting the previous run's.
    */
   const pass = takeEvidencePassReport()
+  // Same contract, same immediacy, same clear-on-read. Leg one always traces,
+  // so a null here means the research leg wrote no post urls at all.
+  const researchTrace = takeResearchTraceReport()
 
   // Said out loud before any assertion: the per-leg lines are already in the
   // output above this, and this is the line that ties them to a case.
@@ -559,6 +616,11 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
   return {
     passUrls: pass?.considered ?? [],
     evidencePassRan: pass !== null,
+    researchUrls: researchTrace?.considered ?? [],
+    // No trace at all means nothing was checked, which is not the same as a
+    // clean check — but it is also not an unreadable reply, and a run with no
+    // urls has nothing to be unreadable about. True is the honest default here.
+    researchCheckable: researchTrace?.checkable ?? true,
     key: entry.key,
     attempt,
     // A pass is a report that exists and has research in it. The videos are
@@ -635,11 +697,37 @@ for (const entry of selected) {
          * nothing shipped. A pass that routinely invents is a pass whose
          * accepted URLs deserve less trust, and we would rather know.
          */
-        const untraceable = measurement.passUrls.filter((entry) => !entry.traceable)
+        const untraceable = measurement.passUrls.filter((row) => row.verdict === 'untraceable')
         expect(
-          untraceable.map((entry) => entry.url),
+          untraceable.map((row) => row.url),
           `${entry.key}#${attempt}: the evidence pass returned url(s) no search result backs`,
         ).toEqual([])
+
+        /*
+         * And the same of leg one, which is where the evidence actually is.
+         *
+         * `traceNotes` drops these too, so again this is not a leak — it is the
+         * research leg having written a link its own searches never returned,
+         * and the run's surviving citations deserve less trust for it.
+         */
+        expect(
+          measurement.researchUrls.filter((row) => row.verdict === 'untraceable').map((row) => row.url),
+          `${entry.key}#${attempt}: the research leg wrote post url(s) no search result backs`,
+        ).toEqual([])
+
+        /*
+         * A run we could not check is not a run that passed.
+         *
+         * Production keeps these urls, on purpose — see `UrlVerdict`. The eval
+         * is the half of that bargain that refuses to call them verified, and
+         * failing here is how a provider shape change reaches a person instead
+         * of quietly turning provenance checking off.
+         */
+        expect(
+          measurement.researchCheckable,
+          `${entry.key}#${attempt}: the run's search results could not be read, so no url in it ` +
+            'was verified — searchResultUrls has probably stopped matching the provider shape',
+        ).toBe(true)
       },
       CASE_TIMEOUT_MS,
     )

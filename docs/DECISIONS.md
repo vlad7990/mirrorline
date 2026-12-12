@@ -12573,6 +12573,43 @@ leg's clock.
 > logged by name, and fails the evaluation — not because it leaked, but
 > because a pass that invents is a pass whose accepted URLs deserve less
 > trust.
+
+> ### Amended again, 12 December 2026 — the same rule, applied one layer up
+>
+> The amendment above checked the **top-up** and left the **research leg**
+> unchecked, which is the wrong way round: the top-up adds a link or two, and
+> `whereSeen` is where essentially all post-backed evidence comes from. So the
+> provenance rule now applies to leg one's own output — `traceNotes` keeps only
+> the URLs that run's searches returned, drops the rest, and counts them.
+>
+> **Three things this required, and each is a decision rather than a detail.**
+>
+> 1. **`streamLeg` now accumulates the URLs a leg searched, across
+>    continuations and including an aborted snapshot.** It had to: a
+>    `pause_turn` resumption returns only the *final* leg's message, so a caller
+>    reading `response.content` sees the last leg's searches and none of the
+>    ones before it. Tracing against that subset would have called legitimately
+>    searched pages inventions and deleted them. The top-up was already exposed
+>    to this and is now fixed with it.
+> 2. **"We checked and it is not backed" and "we could not check" are kept
+>    apart**, by a third verdict. If searches ran and we extract no result URLs
+>    from them, the model cannot have searched and received nothing — what has
+>    failed is our reader against a shape the provider changed. Treating that as
+>    invention would delete every citation in every run at once, as a wave of
+>    unservable reports, triggered by a change on somebody else's side. So those
+>    URLs are **kept in production and the evaluation refuses to call the run
+>    verified** — the safe direction differs for the two, and this is the one
+>    place where saying so costs nothing.
+> 3. **Tracing runs before the top-up decision, not after.** Dropping a URL
+>    changes how much post-backed evidence a run has, and the pass fires on
+>    exactly that number. The other order would let a run whose `whereSeen` URLs
+>    were all invented look adequately backed, skip the pass that would have
+>    found real links, and fail the guarantee with budget unspent.
+>
+> **Named narrowing: `pages[]` are not traced.** They carry the model's own
+> `kind` rather than `post`, can never qualify a brief, and are what rule 8's
+> coverage note is argued from. An invented page URL is still a bad citation,
+> and that is left open here deliberately rather than quietly.
 >
 > Comparison is canonical rather than literal: scheme, `www.`, a trailing
 > slash and a short named list of tracking parameters are ignored, because a

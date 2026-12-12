@@ -202,7 +202,7 @@ describe('a URL no search returned is an invention, and is dropped', () => {
   })
 
   test('keeps a url the search returned', () => {
-    const traced = traceSupplement([{ name: 'a', urls: [POST] }], searchResultUrls([resultBlock(POST)]))
+    const traced = traceSupplement([{ name: 'a', urls: [POST] }], searchResultUrls([resultBlock(POST)]), 1)
 
     expect(traced.accepted).toEqual([{ name: 'a', urls: [POST] }])
     expect(traced.untraceable).toEqual([])
@@ -213,6 +213,7 @@ describe('a URL no search returned is an invention, and is dropped', () => {
     const traced = traceSupplement(
       [{ name: 'a', urls: [POST, invented] }],
       searchResultUrls([resultBlock(POST)]),
+      1,
     )
 
     expect(traced.accepted).toEqual([{ name: 'a', urls: [POST] }])
@@ -223,6 +224,7 @@ describe('a URL no search returned is an invention, and is dropped', () => {
     const traced = traceSupplement(
       [{ name: 'a', urls: ['https://www.instagram.com/p/invented/'] }],
       searchResultUrls([resultBlock(POST)]),
+      1,
     )
 
     expect(traced.accepted).toEqual([])
@@ -230,16 +232,35 @@ describe('a URL no search returned is an invention, and is dropped', () => {
   })
 
   test('reports every url considered, so "none rejected" and "none checked" differ', () => {
-    const traced = traceSupplement([{ name: 'a', urls: [POST] }], searchResultUrls([resultBlock(POST)]))
+    const traced = traceSupplement([{ name: 'a', urls: [POST] }], searchResultUrls([resultBlock(POST)]), 1)
 
-    expect(traced.considered).toEqual([{ formatName: 'a', url: POST, traceable: true }])
+    expect(traced.considered).toEqual([{ formatName: 'a', url: POST, verdict: 'traceable' }])
+  })
+
+  test('a reply that searched nothing backs nothing, so its urls are dropped', () => {
+    const traced = traceSupplement([{ name: 'a', urls: [POST] }], new Set<string>(), 0)
+
+    expect(traced.accepted).toEqual([])
+    expect(traced.untraceable).toHaveLength(1)
+    expect(traced.unchecked).toEqual([])
+  })
+
+  test('a reply whose searches we cannot read keeps its urls, marked unchecked', () => {
+    // Searches ran and we extracted nothing: the model cannot have searched and
+    // received nothing, so what has failed is our reader. Calling these
+    // inventions would delete the run's whole evidence base over our own bug.
+    const traced = traceSupplement([{ name: 'a', urls: [POST] }], new Set<string>(), 7)
+
+    expect(traced.accepted).toEqual([{ name: 'a', urls: [POST] }])
+    expect(traced.untraceable).toEqual([])
+    expect(traced.unchecked.map((entry) => entry.url)).toEqual([POST])
   })
 
   test('a trailing slash, a www. or a tracking param is still the same page', () => {
     // A URL that genuinely is traceable must not be refused over an igshid the
     // model dropped.
     const searched = searchResultUrls([resultBlock('https://www.instagram.com/p/abc123/?igshid=9')])
-    const traced = traceSupplement([{ name: 'a', urls: ['https://instagram.com/p/abc123'] }], searched)
+    const traced = traceSupplement([{ name: 'a', urls: ['https://instagram.com/p/abc123'] }], searched, 1)
 
     expect(traced.untraceable).toEqual([])
   })
@@ -251,6 +272,7 @@ describe('a URL no search returned is an invention, and is dropped', () => {
     const traced = traceSupplement(
       [{ name: 'a', urls: ['https://www.instagram.com/p/ABC123/'] }],
       searched,
+      1,
     )
 
     expect(traced.untraceable).toHaveLength(1)
@@ -265,6 +287,7 @@ describe('a URL no search returned is an invention, and is dropped', () => {
         { name: 'six weeks apart', urls: ['https://www.tiktok.com/@x/video/0000000000000000000'] },
       ],
       searched,
+      1,
     )
     const merged = mergeSupplement(BARE, traced.accepted)
 

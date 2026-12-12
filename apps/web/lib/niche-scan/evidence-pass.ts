@@ -67,6 +67,18 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { MIN_QUALIFYING_FORMATS } from '../guarantee/gate'
 
 import { isPageUrl, type ResearchNotes } from './notes'
+import {
+  isKept,
+  provenanceIsCheckable,
+  verdictFor,
+  type TracedUrl,
+  type UrlVerdict,
+} from './search-urls'
+
+// Re-exported where it has always been imported from. The implementation moved
+// to `search-urls.ts` when `stream-leg.ts` needed it too, and a module below
+// the guarantee layer cannot import this one.
+export { searchResultUrls, type TracedUrl, type UrlVerdict } from './search-urls'
 
 /**
  * How many searches this pass may make, on top of whatever leg one spent.
@@ -96,16 +108,6 @@ export const SUPPLEMENT_MAX_ATTEMPTS = 1
 
 /** At most four post links per format, matching `notes.ts`'s own cap. */
 const URLS_PER_FORMAT = 4
-
-/**
- * Query parameters a search result and a quoted link routinely disagree on.
- *
- * Stripped before comparing, because a URL that *is* traceable must not be
- * refused over an `igshid` the model dropped. The list is short and named on
- * purpose: anything not here is kept, so two genuinely different pages never
- * normalise onto each other.
- */
-const TRACKING_PARAMS = new Set(['igshid', 'si', 'feature', 'app', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'])
 
 /** How many formats we will ask about, so the prompt cannot grow unbounded. */
 const MAX_FORMATS_ASKED = 6
@@ -207,98 +209,15 @@ interface SupplementFormat {
   readonly urls: readonly string[]
 }
 
-/**
- * Compare two URLs the way a person would, and no more loosely than that.
- *
- * A search result and the model's quotation of it routinely disagree about a
- * trailing slash, a `www.`, a scheme or an `igshid` — and a URL that genuinely
- * *is* traceable must not be refused over any of those. Everything else is
- * kept, so two different pages can never normalise onto each other.
- *
- * **The path keeps its case.** An Instagram shortcode is case-sensitive:
- * `/p/AbC/` and `/p/abc/` are different posts, and lowercasing the path would
- * let a near-miss pass as a match. Only the host is folded.
- */
-function canonical(url: string): string | null {
-  let parsed: URL
-  try {
-    parsed = new URL(url.trim())
-  } catch {
-    return null
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
-
-  for (const name of [...parsed.searchParams.keys()]) {
-    if (TRACKING_PARAMS.has(name.toLowerCase())) parsed.searchParams.delete(name)
-  }
-
-  const host = parsed.host.toLowerCase().replace(/^www\./, '')
-  const path = parsed.pathname.replace(/\/+$/, '')
-  const query = parsed.searchParams.toString()
-
-  return `${host}${path}${query ? `?${query}` : ''}`
-}
-
-/**
- * Every URL this run's web searches actually returned.
- *
- * Two sources, because the API puts them in two places: the
- * `web_search_tool_result` blocks hold what each search returned, and a text
- * block's `citations` hold what the model said it was quoting. Both are read
- * defensively — these are blocks from a provider, and a shape we did not
- * expect must drop out rather than throw inside a paid run.
- *
- * An empty set is a real answer: a reply with no searches in it has nothing to
- * trace against, and **every URL in it is therefore untraceable**, which is
- * exactly the verdict we want.
- */
-export function searchResultUrls(content: readonly unknown[]): ReadonlySet<string> {
-  const urls = new Set<string>()
-
-  const add = (value: unknown) => {
-    if (typeof value !== 'string') return
-    const key = canonical(value)
-    if (key !== null) urls.add(key)
-  }
-
-  for (const block of content) {
-    if (typeof block !== 'object' || block === null) continue
-    const row = block as Record<string, unknown>
-
-    if (row.type === 'web_search_tool_result' && Array.isArray(row.content)) {
-      for (const result of row.content) {
-        if (typeof result === 'object' && result !== null) {
-          add((result as Record<string, unknown>).url)
-        }
-      }
-    }
-
-    if (Array.isArray(row.citations)) {
-      for (const citation of row.citations) {
-        if (typeof citation === 'object' && citation !== null) {
-          add((citation as Record<string, unknown>).url)
-        }
-      }
-    }
-  }
-
-  return urls
-}
-
-export interface TracedUrl {
-  readonly formatName: string
-  readonly url: string
-  readonly traceable: boolean
-}
-
 export interface TracedSupplement {
-  /** Only the URLs this run's own searches returned. */
+  /** The URLs this run's own searches returned, plus any we could not check. */
   readonly accepted: readonly SupplementFormat[]
   /** Every URL considered, with its verdict — for the eval's report. */
   readonly considered: readonly TracedUrl[]
-  /** URLs the model produced that no search result backs. */
+  /** URLs the model produced that no search result backs. Dropped. */
   readonly untraceable: readonly TracedUrl[]
+  /** URLs we could not check, because the reply's searches were unreadable. */
+  readonly unchecked: readonly TracedUrl[]
 }
 
 /**
@@ -318,16 +237,17 @@ export interface TracedSupplement {
 export function traceSupplement(
   found: readonly SupplementFormat[],
   searched: ReadonlySet<string>,
+  searches: number,
 ): TracedSupplement {
+  const checkable = provenanceIsCheckable(searches, searched)
   const considered: TracedUrl[] = []
 
   const accepted = found
     .map((row) => {
       const urls = row.urls.filter((url) => {
-        const key = canonical(url)
-        const traceable = key !== null && searched.has(key)
-        considered.push({ formatName: row.name, url, traceable })
-        return traceable
+        const verdict: UrlVerdict = verdictFor(url, searched, checkable)
+        considered.push({ formatName: row.name, url, verdict })
+        return isKept(verdict)
       })
       return { name: row.name, urls }
     })
@@ -336,7 +256,8 @@ export function traceSupplement(
   return {
     accepted,
     considered,
-    untraceable: considered.filter((entry) => !entry.traceable),
+    untraceable: considered.filter((entry) => entry.verdict === 'untraceable'),
+    unchecked: considered.filter((entry) => entry.verdict === 'unchecked'),
   }
 }
 

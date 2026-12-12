@@ -32,6 +32,8 @@ import type Anthropic from '@anthropic-ai/sdk'
 
 import { NO_USAGE, type Usage } from '../copilot/spend'
 
+import { searchResultUrls } from './search-urls'
+
 /**
  * Which budget stopped the run, when one did.
  *
@@ -74,6 +76,22 @@ export interface LegOutcome {
   readonly seconds: number
   /** How many HTTP legs it took. More than one means a turn was resumed. */
   readonly legs: number
+  /**
+   * Every url this leg's own searches returned, canonicalised (D173).
+   *
+   * **Accumulated across continuations, and that is the whole point of
+   * computing it here rather than in the caller.** A `pause_turn` resumption
+   * sends the previous leg's content back as an assistant message and the
+   * returned `response` is only the *final* leg's message — so a caller reading
+   * `response.content` sees the searches of the last leg and none of the ones
+   * before it. Tracing a url against that subset would mark a legitimately
+   * searched page as an invention and drop it, which is a worse failure than
+   * the one provenance checking exists to prevent.
+   *
+   * The aborted snapshot counts too: `partial` carries real search results, and
+   * a budget stop does not make them less real.
+   */
+  readonly searchedUrls: ReadonlySet<string>
 }
 
 export interface StreamLegRequest {
@@ -168,6 +186,13 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
   let usage = NO_USAGE
   // Global across attempts, not per attempt — see `searchesSoFar`.
   let searches = request.searchesSoFar ?? 0
+  // Across continuations — see `LegOutcome.searchedUrls`.
+  const searchedUrls = new Set<string>()
+
+  const noteSearchedUrls = (content: readonly unknown[] | undefined) => {
+    if (content === undefined) return
+    for (const url of searchResultUrls(content)) searchedUrls.add(url)
+  }
 
   const beganAt = Date.now()
   const elapsed = () => Math.round((Date.now() - beganAt) / 1000)
@@ -178,7 +203,16 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
     // no time left should not start at all.
     const remainingMs = deadlineAt - Date.now()
     if (remainingMs <= 0) {
-      return { response: null, usage, searches, stoppedBy: 'time', partial: null, seconds: elapsed(), legs: leg }
+      return {
+        response: null,
+        usage,
+        searches,
+        stoppedBy: 'time',
+        partial: null,
+        seconds: elapsed(),
+        legs: leg,
+        searchedUrls,
+      }
     }
 
     const stream = client.messages.stream(
@@ -269,6 +303,8 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
       // billing it as zero tokens would under-report spend — the direction that
       // quietly raises the cap.
       usage = addUsage(usage, usageFrom(current.snapshot?.usage))
+      // Its search results are real research, aborted or not (D173).
+      noteSearchedUrls(current.snapshot?.content)
       console.warn(
         `[${label}] ` +
           (stoppedBy === 'stall'
@@ -287,6 +323,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
         partial: current.snapshot,
         seconds: elapsed(),
         legs: leg + 1,
+        searchedUrls,
       }
     }
     stopWatching()
@@ -295,6 +332,9 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
     usage = addUsage(usage, usageFrom(response.usage))
     const legSearches = searchesFrom(response.content)
     searches += legSearches
+    // Before the resume check, so a continued turn keeps the pages its earlier
+    // legs read (D173).
+    noteSearchedUrls(response.content)
 
     console.info(
       `[${label}] leg ${leg + 1}: ${legSeconds}s · ${legSearches} search(es) · ` +
@@ -318,6 +358,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
         partial: null,
         seconds: elapsed(),
         legs: leg + 1,
+        searchedUrls,
       }
     }
 
