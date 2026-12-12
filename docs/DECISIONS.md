@@ -12513,6 +12513,64 @@ commercial acceptance and must not be cited as any.
 The flag stays **off in production** until those are satisfied. Turning it on
 is a separate decision, on a separate day, with separate evidence.
 
+## D174 — Uplika's checks are ported as warnings, and the boundary is a test rather than a promise
+
+**12 December 2026. SCAN's range.** Vlad chose the source, the commit and the
+four modules; this records how they were brought in and what they are not
+allowed to do.
+
+Four Python scripts from `github.com/uplika/uplika-plugin` at `0f5475e` (MIT)
+are translated into TypeScript under `apps/web/lib/uplika/`: `hookscore.py`,
+`beats.py`, `humanize.py` with its `slop.json`, and `caption.py`. **The plugin
+is not installed and nothing calls `api.uplika.com`** — a port, not a
+dependency, and `pnpm licence-check` is unchanged because nothing was added
+to the lockfile. Attribution sits in `THIRD_PARTY_LICENSES.md`, the MIT text
+in `apps/web/lib/uplika/LICENSE`, and `apps/web/lib/uplika/README.md` records
+what differs.
+
+**The hook score is a warning and never a verdict, because upstream published
+the numbers that say it has to be.** Against 74 transcribed hooks it separates
+a real hook from a deliberately bad one at AUC 0.83, and one creator's hits
+from that same creator's misses at **0.56, against 0.50 for a coin flip**. So
+it reliably catches a greeting, a preamble, a line with nothing concrete in
+it, and it cannot rank two decent hooks. A number with that provenance must
+not be shown to a customer as a figure about their future and must not decide
+a refund. The same reasoning covers `beats.py`: its durations are a word count
+over a speaking rate, routinely a fifth out, which plans an edit and measures
+nothing.
+
+**So `hookWarnings()` and `beatWarnings()` are the product-facing functions
+and they return sentences.** The underlying scores stay for ranking a batch of
+candidate hooks against each other, which is the one use the measurement
+supports.
+
+**`humanize` and `caption-lint` are editorial QA on our own copy.** Not the
+client script path, for two reasons that are not the same reason: a client's
+script is checked against their approved facts, so rewriting it afterwards
+would make the compliance check a statement about text nobody ships; and a
+client who writes "utilise" has written their own word, which is not ours to
+replace.
+
+**All of that is asserted in `boundaries.test.ts` rather than written down.**
+Nothing in `lib/guarantee`, `lib/compliance`, `lib/scripts` or
+`lib/niche-scan` may import this directory, nothing in the directory may
+import anything of ours, and nothing in it may import a package. A rule that
+lives in a comment is one import away from being untrue, and "the hook score
+is right there, why not surface it on the brief" is a sentence somebody will
+say.
+
+**Two faults found by the port, both in my own work rather than upstream's.**
+The generator used `re.sub` with a string replacement, and Python processes
+backslash escapes there — every `\\b` in a ported regex became a literal
+backspace, and the patterns silently matched nothing until a test compiled
+them. And upstream's inline flags are `(?i)`, `(?im)` and `(?m)`, not just
+`(?i)`; JavaScript has no inline form, so the group is lifted into a `flags`
+field beside each pattern. That is the only edit made to any pattern.
+
+`slop.ts` is generated rather than transcribed so it cannot drift from
+upstream. The reference documents under `docs/plan/reference/uplika/` are
+copied verbatim and read by nothing.
+
 ## D190 — a skipped required check reports Success, so `e2e` fails instead
 
 **3 December 2026.** PLATFORM, on Vlad's authorisation, correcting D172.

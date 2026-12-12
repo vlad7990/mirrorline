@@ -69,6 +69,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'apps/web/app/(marketing)/legal/acceptable-use/page.tsx':
     'Lists the claims we refuse to make for a client, "guaranteed results" among them. The phrase is the subject of the prohibition, not a claim.',
   'apps/web/lib/copy/banned-phrases.ts': 'The list itself. It holds the patterns by definition.',
+  'apps/web/lib/uplika/slop.ts':
+    'The ported slop lexicon. "go viral overnight" appears as a `find` term — a phrase the editorial QA pass strips out of our own drafts and replaces with "get reach". It is the subject of a removal, which is the opposite direction to a claim, and the same phrase-as-subject case the entries above are for.',
   // The co-pilot's two exemptions, and both are the phrase-as-subject case
   // this allowlist exists for rather than new permissions.
   'apps/web/lib/copilot/adapter.ts':
