@@ -12513,6 +12513,57 @@ commercial acceptance and must not be cited as any.
 The flag stays **off in production** until those are satisfied. Turning it on
 is a separate decision, on a separate day, with separate evidence.
 
+## D173 — the guarantee's evidence rests on one optional field, so the scan tops it up rather than the gate relaxing
+
+**12 December 2026. SCAN's range, D170–D172 having been taken by other work.**
+
+About one dog-trainer run in three returns a report with **no post-backed
+evidence at all** — EV-4 run #2 and Packet A run #2. Under the guarantee each
+of those fails pre-send and becomes a refund, so this is a commercial defect
+rather than a quality one.
+
+**The cause is structural, not the model's.** `sources.ts` stamps `kind:
+'post'` on exactly two things, `examples[].url` and `formats[].whereSeen[]`.
+Live logs show `examples=0` even on a run that scored four post-backed
+references, so in practice the guarantee rests on `whereSeen` alone — and
+`whereSeen` is listed `required` in the notes schema while still permitting
+`[]`. Under rule 11's length pressure a URL is the cheapest thing in the reply
+to drop. It is the same shape as the `sourcesUsed` defect D138 fixed, except
+D138's remedy is unavailable here: those URLs existed elsewhere to be copied
+from, and these do not. Rule 9 explicitly blesses an empty `examples` list, so
+every rule the model followed is one we wrote.
+
+**Two ways to close it, and only one of them is honest.** Relaxing what counts
+as post-backed — letting an article stand in for a post, or dropping
+`MIN_QUALIFYING_FORMATS` from three — would make the reports pass and mean
+nothing, because the guarantee's whole content is that the formats were
+actually seen working. The gate is right and the reports it refuses genuinely
+have no evidence.
+
+**So the scan looks harder instead.** After leg one parses its notes, if fewer
+than `MIN_QUALIFYING_FORMATS` carry a post link, one narrow call names the
+formats missing one and asks for public post URLs. It adds evidence or it adds
+nothing: URLs attach only to formats leg one already found, matched exactly,
+because leg two writes the report from these notes and a format with a link
+but no `howItGoes` is a row whose substance the writer would have to invent.
+`basis` is never touched — it is the research leg's own account of how it read
+the format, and a link found afterwards does not change that. Every URL passes
+`isPageUrl`, so rule 2's ban on media files holds.
+
+**The budget was already bought.** The model is told 12 searches, the hard
+ceiling is 32, observed runs used 17–18, and `checkAgentSpend` projects 32
+regardless — so the unspent gap costs nothing new, and the pass's own tokens
+are added to the projection rather than waved through as small. Time comes
+from leg one's leftovers, bounded by `min(90s, the research deadline)`, so a
+slow research leg yields no pass rather than a late one that eats the write
+leg's clock.
+
+**What is not settled:** whether this lifts the share of runs whose briefs all
+carry post-backed evidence, and by how much. That is a live question about
+model behaviour and it needs a paid preview run — `pnpm eval:scan:yield`,
+dog-trainers ×5 — which has not been made. The fixtures prove the plumbing and
+the refusals; they cannot prove the yield.
+
 ## D190 — a skipped required check reports Success, so `e2e` fails instead
 
 **3 December 2026.** PLATFORM, on Vlad's authorisation, correcting D172.
