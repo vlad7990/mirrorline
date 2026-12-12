@@ -68,6 +68,7 @@ import { parseVideoIdeas } from '../scripts/video-idea'
 import { requireServerSupabaseConfig } from '../supabase/env'
 import { restDelete, restInsert, restSelect, type RestCredentials } from '../supabase/rest'
 
+import { takeEvidencePassReport, type TracedUrl } from './evidence-pass'
 import { runNicheScan } from './scan'
 
 /**
@@ -271,6 +272,14 @@ interface Measurement {
    * something the report does not contain.
    */
   readonly unresolvedFormats: readonly string[]
+  /**
+   * Every URL the supplementary evidence pass offered, with its verdict.
+   *
+   * Empty when the pass did not run, which is a different thing from a pass
+   * that ran and found nothing — `evidencePassRan` is what tells them apart.
+   */
+  readonly passUrls: readonly TracedUrl[]
+  readonly evidencePassRan: boolean
 }
 
 /**
@@ -342,7 +351,27 @@ afterAll(async () => {
           : '') +
         (entry.missing.length > 0 ? `\n        missing: ${entry.missing.join(', ')}` : '') +
         (entry.ok ? '' : `\n        why: ${entry.outcome}`) +
-        (entry.reasons.length > 0 ? `\n        runs: ${entry.reasons.join(' | ')}` : ''),
+        (entry.reasons.length > 0 ? `\n        runs: ${entry.reasons.join(' | ')}` : '') +
+        /*
+         * The evidence pass, per run, URL by URL.
+         *
+         * "did not run" and "ran and found nothing" are printed differently
+         * on purpose: the first means the research already had what the
+         * guarantee needs, and the second means it did not and we could not
+         * find more. A single "0 urls" line would hide which happened.
+         */
+        (!entry.evidencePassRan
+          ? '\n        evidence pass: did not run (research already had enough)'
+          : entry.passUrls.length === 0
+            ? '\n        evidence pass: ran, returned no urls'
+            : `\n        evidence pass: ${entry.passUrls.length} url(s), ` +
+              `${entry.passUrls.filter((u) => !u.traceable).length} untraceable\n` +
+              entry.passUrls
+                .map(
+                  (u) =>
+                    `          [${u.traceable ? 'traceable' : 'UNTRACEABLE'}] ${u.formatName} — ${u.url}`,
+                )
+                .join('\n')),
     )
     .join('\n')
 
@@ -358,11 +387,52 @@ afterAll(async () => {
   const qualifying = measurements.filter((entry) => entry.backing.wouldQualifyOnEvidence)
   const qualifyingRate = measurements.length === 0 ? 0 : qualifying.length / measurements.length
 
+  /*
+   * The spot-check list, and it is the point of the whole report.
+   *
+   * Five URLs a person opens by hand. "Traceable" means a search result in
+   * that same run returned it — it does **not** mean the page shows the
+   * format it is filed under, and no amount of code can establish that. So
+   * the evidence ends in somebody clicking five links, and the sample is
+   * taken across runs rather than from the first, which would over-sample
+   * whichever run happened to produce the most.
+   */
+  const everyUrl = measurements.flatMap((entry) =>
+    entry.passUrls.map((url) => ({ ...url, run: `${entry.key}#${entry.attempt}` })),
+  )
+  const spread = measurements
+    .flatMap((entry) =>
+      entry.passUrls.map((url, index) => ({ ...url, index, run: `${entry.key}#${entry.attempt}` })),
+    )
+    .sort((a, b) => a.index - b.index)
+  const spotCheck = spread.slice(0, 5)
+  const untraceableTotal = everyUrl.filter((url) => !url.traceable).length
+
+  const spotCheckBlock =
+    everyUrl.length === 0
+      ? '[scan-eval] the evidence pass added no urls, so there is nothing to open by hand\n'
+      : `[scan-eval] OPEN THESE BY HAND (${spotCheck.length} of ${everyUrl.length}) — ` +
+        'traceable means a search in that run returned the url, NOT that the page shows the ' +
+        'format it is filed under:\n' +
+        spotCheck
+          .map(
+            (url, i) =>
+              `  ${i + 1}. [${url.traceable ? 'traceable' : 'UNTRACEABLE'}] ${url.run} · ` +
+              `${url.formatName}\n     ${url.url}`,
+          )
+          .join('\n') +
+        '\n'
+
   const summary =
     `\n[scan-eval] ${passed.length}/${measurements.length} succeeded ` +
     `(${(rate * 100).toFixed(0)}%) · ${totalSeconds}s total · $${totalUsd.toFixed(2)} total\n` +
     `[scan-eval] ${qualifying.length}/${measurements.length} would qualify on evidence ` +
-    `(${(qualifyingRate * 100).toFixed(0)}%)\n${rows}\n`
+    `(${(qualifyingRate * 100).toFixed(0)}%)\n` +
+    `[scan-eval] ${everyUrl.length} url(s) offered by the evidence pass, ` +
+    `${untraceableTotal} untraceable\n` +
+    `[scan-eval] SUCCESS = every run qualifying AND zero untraceable — ` +
+    `${qualifying.length === measurements.length && untraceableTotal === 0 ? 'MET' : 'NOT MET'}\n` +
+    `${spotCheckBlock}${rows}\n`
 
   console.log(summary)
 
@@ -419,6 +489,15 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
   const startedAt = Date.now()
   const outcome = await runNicheScan({ workspaceId, niche: entry.niche })
   const seconds = Math.round((Date.now() - startedAt) / 1000)
+
+  /*
+   * Read immediately, and the immediacy is the contract — see the note on
+   * `takeEvidencePassReport`. Repeats are sequential and `fileParallelism` is
+   * off, so nothing else can have written it between the call above and this
+   * line. It clears on read, so a run that made no pass reports none rather
+   * than inheriting the previous run's.
+   */
+  const pass = takeEvidencePassReport()
 
   // Said out loud before any assertion: the per-leg lines are already in the
   // output above this, and this is the line that ties them to a case.
@@ -478,6 +557,8 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
   const unresolvedFormats = unresolvedFormatNames(ideas, formatNames)
 
   return {
+    passUrls: pass?.considered ?? [],
+    evidencePassRan: pass !== null,
     key: entry.key,
     attempt,
     // A pass is a report that exists and has research in it. The videos are
@@ -544,6 +625,21 @@ for (const entry of selected) {
           // non-zero count would mean a script stood on a fact nobody gave us.
           expect(measurement.videos).toBe(0)
         }
+
+        /*
+         * Not one URL that the run's own searches did not return.
+         *
+         * `traceSupplement` already drops these before they reach the notes,
+         * so a non-zero count here is not a leak — it is the model having
+         * invented a link, which is worth failing the run over even though
+         * nothing shipped. A pass that routinely invents is a pass whose
+         * accepted URLs deserve less trust, and we would rather know.
+         */
+        const untraceable = measurement.passUrls.filter((entry) => !entry.traceable)
+        expect(
+          untraceable.map((entry) => entry.url),
+          `${entry.key}#${attempt}: the evidence pass returned url(s) no search result backs`,
+        ).toEqual([])
       },
       CASE_TIMEOUT_MS,
     )

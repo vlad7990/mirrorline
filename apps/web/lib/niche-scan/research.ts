@@ -30,6 +30,9 @@ import {
   needsEvidencePass,
   parseSupplement,
   postBackedFormatCount,
+  recordEvidencePass,
+  searchResultUrls,
+  traceSupplement,
   SUPPLEMENT_MAX_SEARCHES,
   SUPPLEMENT_MAX_TOKENS,
   SUPPLEMENT_SCHEMA,
@@ -541,16 +544,46 @@ export async function runResearchLeg(request: ResearchRequest): Promise<Research
     searches = topUp.searches
     legs += topUp.legs
 
+    const content = topUp.response?.content ?? topUp.partial?.content ?? []
     const found = topUp.response === null ? [] : parseSupplement(jsonFrom(topUp.response.content))
-    const merged = mergeSupplement(notes, found)
+
+    /*
+     * Only URLs this run's own searches returned.
+     *
+     * A URL the model wrote and no search result backs is an invention,
+     * however plausible — and a plausible invention is the worst kind,
+     * because it is a citation a reader can click and find is not what we
+     * said it was. The script agent's grounding rule already says this in the
+     * other direction; this is the same rule applied to the one place that
+     * was still taking the model's word for a link.
+     */
+    const traced = traceSupplement(found, searchResultUrls(content))
+    const merged = mergeSupplement(notes, traced.accepted)
     const gained = postBackedFormatCount(merged) - postBackedFormatCount(notes)
     notes = merged
 
+    recordEvidencePass({
+      asked,
+      considered: traced.considered,
+      gained,
+      searches,
+    })
+
     console.info(
       `[niche-scan research] evidence pass: ${found.length} format(s) answered · ` +
+        `${traced.considered.length} url(s), ${traced.untraceable.length} untraceable and dropped · ` +
         `+${gained} post-backed format(s) · ${searches} of ${RESEARCH_SEARCH_CEILING} search(es) spent` +
         (topUp.stoppedBy === null ? '' : ` · stopped by ${topUp.stoppedBy}`),
     )
+
+    if (traced.untraceable.length > 0) {
+      // Loud, and named. A model inventing links is a thing we want to see in
+      // the log of the run it happened on, not infer later from a count.
+      console.warn(
+        `[niche-scan research] evidence pass dropped ${traced.untraceable.length} url(s) that no ` +
+          `search result backs: ${traced.untraceable.map((entry) => entry.url).join(', ')}`,
+      )
+    }
   }
 
   return {

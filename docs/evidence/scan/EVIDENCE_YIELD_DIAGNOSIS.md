@@ -118,3 +118,19 @@ worth having: never invent a URL, never promote `industry_guidance` to
 `post_observation`, never relax `MIN_QUALIFYING_FORMATS`, never let a
 supplementary URL attach to a format the research did not actually find. It
 adds evidence or it adds nothing.
+
+---
+
+## 6. Amended 12 December: the URLs have to be traceable
+
+The fix as first written accepted any well-formed URL the model returned.
+Provenance was never checked, so an invented-but-plausible link would have
+been cited. Corrected before any paid run: a URL now counts only if that
+run's own search results contain it, everything else is dropped and logged,
+and the evaluation fails on a single untraceable URL.
+
+**Leg one has the same gap and it is still open.** `formats[].whereSeen` —
+the field this whole diagnosis is about — has never been checked against the
+research leg's search results either. Closing it is a change to the research
+leg rather than to the top-up, and it is a separate decision.
+

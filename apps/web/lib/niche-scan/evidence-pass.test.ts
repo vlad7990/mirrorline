@@ -20,7 +20,9 @@ import {
   needsEvidencePass,
   parseSupplement,
   postBackedFormatCount,
+  searchResultUrls,
   supplementTurn,
+  traceSupplement,
 } from './evidence-pass'
 import { EMPTY_NOTES, type ResearchNotes } from './notes'
 
@@ -160,6 +162,114 @@ describe('reading the reply, which is mostly refusing it', () => {
     const found = parseSupplement({ formats: [{ name: 'a', urls: many }] })
 
     expect(found[0]?.urls).toHaveLength(4)
+  })
+})
+
+describe('a URL no search returned is an invention, and is dropped', () => {
+  /*
+   * The hole this closes: before it, the pass accepted any well-formed URL the
+   * model emitted. A model that cannot find a real post has every incentive to
+   * write a plausible one, and a plausible invention is the worst kind — a
+   * citation a reader can click and find is not what we said it was.
+   */
+  const resultBlock = (...urls: readonly string[]) => ({
+    type: 'web_search_tool_result',
+    content: urls.map((url) => ({ type: 'web_search_result', url })),
+  })
+
+  test('reads the urls a run actually searched, from result blocks', () => {
+    const urls = searchResultUrls([resultBlock(POST, POST_2)])
+
+    expect(urls.size).toBe(2)
+  })
+
+  test('reads them from a text block’s citations too', () => {
+    const urls = searchResultUrls([
+      { type: 'text', text: 'something', citations: [{ type: 'web_search_result_location', url: POST }] },
+    ])
+
+    expect(urls.size).toBe(1)
+  })
+
+  test('a reply with no searches in it traces nothing', () => {
+    // And so every URL in it is untraceable, which is the verdict we want.
+    expect(searchResultUrls([{ type: 'text', text: 'no searches here' }]).size).toBe(0)
+  })
+
+  test('survives blocks of a shape we did not expect', () => {
+    expect(() => searchResultUrls([null, 7, 'x', { type: 'web_search_tool_result' }])).not.toThrow()
+    expect(searchResultUrls([null, 7, { type: 'web_search_tool_result', content: [null, 3] }]).size).toBe(0)
+  })
+
+  test('keeps a url the search returned', () => {
+    const traced = traceSupplement([{ name: 'a', urls: [POST] }], searchResultUrls([resultBlock(POST)]))
+
+    expect(traced.accepted).toEqual([{ name: 'a', urls: [POST] }])
+    expect(traced.untraceable).toEqual([])
+  })
+
+  test('drops a url the search never returned, and names it', () => {
+    const invented = 'https://www.instagram.com/p/neverSearched/'
+    const traced = traceSupplement(
+      [{ name: 'a', urls: [POST, invented] }],
+      searchResultUrls([resultBlock(POST)]),
+    )
+
+    expect(traced.accepted).toEqual([{ name: 'a', urls: [POST] }])
+    expect(traced.untraceable.map((entry) => entry.url)).toEqual([invented])
+  })
+
+  test('drops the format entirely when every url it offered was invented', () => {
+    const traced = traceSupplement(
+      [{ name: 'a', urls: ['https://www.instagram.com/p/invented/'] }],
+      searchResultUrls([resultBlock(POST)]),
+    )
+
+    expect(traced.accepted).toEqual([])
+    expect(traced.untraceable).toHaveLength(1)
+  })
+
+  test('reports every url considered, so "none rejected" and "none checked" differ', () => {
+    const traced = traceSupplement([{ name: 'a', urls: [POST] }], searchResultUrls([resultBlock(POST)]))
+
+    expect(traced.considered).toEqual([{ formatName: 'a', url: POST, traceable: true }])
+  })
+
+  test('a trailing slash, a www. or a tracking param is still the same page', () => {
+    // A URL that genuinely is traceable must not be refused over an igshid the
+    // model dropped.
+    const searched = searchResultUrls([resultBlock('https://www.instagram.com/p/abc123/?igshid=9')])
+    const traced = traceSupplement([{ name: 'a', urls: ['https://instagram.com/p/abc123'] }], searched)
+
+    expect(traced.untraceable).toEqual([])
+  })
+
+  test('a different path is a different page, and case in the path matters', () => {
+    // Instagram shortcodes are case-sensitive: /p/AbC/ and /p/abc/ are two
+    // posts, so folding the path would let a near-miss pass as a match.
+    const searched = searchResultUrls([resultBlock('https://www.instagram.com/p/abc123/')])
+    const traced = traceSupplement(
+      [{ name: 'a', urls: ['https://www.instagram.com/p/ABC123/'] }],
+      searched,
+    )
+
+    expect(traced.untraceable).toHaveLength(1)
+  })
+
+  test('nothing untraceable can reach the notes', () => {
+    // The end-to-end shape of the guard, on the fixture the live failure had.
+    const searched = searchResultUrls([resultBlock(POST)])
+    const traced = traceSupplement(
+      [
+        { name: 'myth correction', urls: [POST] },
+        { name: 'six weeks apart', urls: ['https://www.tiktok.com/@x/video/0000000000000000000'] },
+      ],
+      searched,
+    )
+    const merged = mergeSupplement(BARE, traced.accepted)
+
+    expect(postBackedFormatCount(merged)).toBe(1)
+    expect(merged.formats.flatMap((format) => format.whereSeen)).toEqual([POST])
   })
 })
 

@@ -12558,6 +12558,33 @@ from leg one's leftovers, bounded by `min(90s, the research deadline)`, so a
 slow research leg yields no pass rather than a late one that eats the write
 leg's clock.
 
+> ### Amended 12 December 2026, before any paid run — Vlad's catch
+>
+> **The pass accepted any well-formed URL the model returned.** `isPageUrl`
+> checked the shape and nothing checked the provenance, so a model that could
+> not find a real post could write a plausible one and we would have cited it.
+> That is the worst kind of invention: a link a reader can click, land on a
+> 404 or on somebody else's post, and conclude we made the evidence up.
+>
+> **Now every URL must be traceable to that run's own search results.**
+> `searchResultUrls` reads the `web_search_tool_result` blocks and the text
+> blocks' citations off the same reply; `traceSupplement` keeps only URLs that
+> appear there and reports the rest. An untraceable URL is dropped in code,
+> logged by name, and fails the evaluation — not because it leaked, but
+> because a pass that invents is a pass whose accepted URLs deserve less
+> trust.
+>
+> Comparison is canonical rather than literal: scheme, `www.`, a trailing
+> slash and a short named list of tracking parameters are ignored, because a
+> URL that genuinely is traceable must not be refused over an `igshid` the
+> model dropped. **The path keeps its case** — an Instagram shortcode is
+> case-sensitive, and folding it would let a near-miss pass as a match.
+>
+> **The same gap exists one layer up and is not closed here.** Leg one's own
+> `whereSeen` URLs have never been checked against its search results either.
+> That is a larger change to the research leg and a separate decision; it is
+> written down rather than quietly fixed alongside this one.
+
 **What is not settled:** whether this lifts the share of runs whose briefs all
 carry post-backed evidence, and by how much. That is a live question about
 model behaviour and it needs a paid preview run — `pnpm eval:scan:yield`,

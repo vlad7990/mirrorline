@@ -97,6 +97,16 @@ export const SUPPLEMENT_MAX_ATTEMPTS = 1
 /** At most four post links per format, matching `notes.ts`'s own cap. */
 const URLS_PER_FORMAT = 4
 
+/**
+ * Query parameters a search result and a quoted link routinely disagree on.
+ *
+ * Stripped before comparing, because a URL that *is* traceable must not be
+ * refused over an `igshid` the model dropped. The list is short and named on
+ * purpose: anything not here is kept, so two genuinely different pages never
+ * normalise onto each other.
+ */
+const TRACKING_PARAMS = new Set(['igshid', 'si', 'feature', 'app', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'])
+
 /** How many formats we will ask about, so the prompt cannot grow unbounded. */
 const MAX_FORMATS_ASKED = 6
 
@@ -198,6 +208,139 @@ interface SupplementFormat {
 }
 
 /**
+ * Compare two URLs the way a person would, and no more loosely than that.
+ *
+ * A search result and the model's quotation of it routinely disagree about a
+ * trailing slash, a `www.`, a scheme or an `igshid` — and a URL that genuinely
+ * *is* traceable must not be refused over any of those. Everything else is
+ * kept, so two different pages can never normalise onto each other.
+ *
+ * **The path keeps its case.** An Instagram shortcode is case-sensitive:
+ * `/p/AbC/` and `/p/abc/` are different posts, and lowercasing the path would
+ * let a near-miss pass as a match. Only the host is folded.
+ */
+function canonical(url: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url.trim())
+  } catch {
+    return null
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+
+  for (const name of [...parsed.searchParams.keys()]) {
+    if (TRACKING_PARAMS.has(name.toLowerCase())) parsed.searchParams.delete(name)
+  }
+
+  const host = parsed.host.toLowerCase().replace(/^www\./, '')
+  const path = parsed.pathname.replace(/\/+$/, '')
+  const query = parsed.searchParams.toString()
+
+  return `${host}${path}${query ? `?${query}` : ''}`
+}
+
+/**
+ * Every URL this run's web searches actually returned.
+ *
+ * Two sources, because the API puts them in two places: the
+ * `web_search_tool_result` blocks hold what each search returned, and a text
+ * block's `citations` hold what the model said it was quoting. Both are read
+ * defensively — these are blocks from a provider, and a shape we did not
+ * expect must drop out rather than throw inside a paid run.
+ *
+ * An empty set is a real answer: a reply with no searches in it has nothing to
+ * trace against, and **every URL in it is therefore untraceable**, which is
+ * exactly the verdict we want.
+ */
+export function searchResultUrls(content: readonly unknown[]): ReadonlySet<string> {
+  const urls = new Set<string>()
+
+  const add = (value: unknown) => {
+    if (typeof value !== 'string') return
+    const key = canonical(value)
+    if (key !== null) urls.add(key)
+  }
+
+  for (const block of content) {
+    if (typeof block !== 'object' || block === null) continue
+    const row = block as Record<string, unknown>
+
+    if (row.type === 'web_search_tool_result' && Array.isArray(row.content)) {
+      for (const result of row.content) {
+        if (typeof result === 'object' && result !== null) {
+          add((result as Record<string, unknown>).url)
+        }
+      }
+    }
+
+    if (Array.isArray(row.citations)) {
+      for (const citation of row.citations) {
+        if (typeof citation === 'object' && citation !== null) {
+          add((citation as Record<string, unknown>).url)
+        }
+      }
+    }
+  }
+
+  return urls
+}
+
+export interface TracedUrl {
+  readonly formatName: string
+  readonly url: string
+  readonly traceable: boolean
+}
+
+export interface TracedSupplement {
+  /** Only the URLs this run's own searches returned. */
+  readonly accepted: readonly SupplementFormat[]
+  /** Every URL considered, with its verdict — for the eval's report. */
+  readonly considered: readonly TracedUrl[]
+  /** URLs the model produced that no search result backs. */
+  readonly untraceable: readonly TracedUrl[]
+}
+
+/**
+ * Keep only the URLs this run's searches actually returned.
+ *
+ * **A URL the model wrote and no search returned is an invention**, however
+ * plausible it looks, and a plausible invention is the worst kind: it is a
+ * citation a reader can click, land on a 404 or on somebody else's post, and
+ * conclude we made the evidence up. The grounding rule the script agent works
+ * under says the same thing in the other direction — "a reference we cannot
+ * match to a source we hold is discarded" — and this is that rule applied to
+ * the one place that was still taking the model's word for it.
+ *
+ * Every URL is reported either way, because "none were rejected" and "none
+ * were checked" have to look different in the evidence.
+ */
+export function traceSupplement(
+  found: readonly SupplementFormat[],
+  searched: ReadonlySet<string>,
+): TracedSupplement {
+  const considered: TracedUrl[] = []
+
+  const accepted = found
+    .map((row) => {
+      const urls = row.urls.filter((url) => {
+        const key = canonical(url)
+        const traceable = key !== null && searched.has(key)
+        considered.push({ formatName: row.name, url, traceable })
+        return traceable
+      })
+      return { name: row.name, urls }
+    })
+    .filter((row) => row.urls.length > 0)
+
+  return {
+    accepted,
+    considered,
+    untraceable: considered.filter((entry) => !entry.traceable),
+  }
+}
+
+/**
  * Read the reply, keeping only what we can stand behind.
  *
  * Every layer here drops rather than repairs: a row that is not an object, a
@@ -265,4 +408,49 @@ export function mergeSupplement(
   })
 
   return changed ? { ...notes, formats } : notes
+}
+
+/* ========================================================================== */
+/* What the last pass did, for the evaluation to read                         */
+/* ========================================================================== */
+
+export interface EvidencePassReport {
+  /** Formats that had no post link when the pass started. */
+  readonly asked: readonly string[]
+  /** Every URL the model returned, with whether a search result backs it. */
+  readonly considered: readonly TracedUrl[]
+  /** How many post-backed formats the pass actually gained. */
+  readonly gained: number
+  /** Searches spent across the whole research leg, including this pass. */
+  readonly searches: number
+}
+
+/**
+ * The last pass's report, held in a module variable.
+ *
+ * **Diagnostic only, and nothing in the product reads it.** It exists because
+ * the evaluation runs `runNicheScan` in its own process and needs to say, per
+ * run, which URLs the pass added and whether each was traceable — and that
+ * fact lives here, three layers below the `ScanOutcome` the eval gets back.
+ * Threading it up through the orchestrator's return type would put a
+ * diagnostic into the product's surface for the sake of a test.
+ *
+ * The cost of that choice, said out loud: a worker handling two jobs
+ * overwrites this, so it is **only meaningful when read immediately after a
+ * single run**. The eval does exactly that — repeats are sequential and
+ * `fileParallelism` is off — and `takeEvidencePassReport` clears on read, so a
+ * run that made no pass cannot inherit the previous run's report and look like
+ * it did.
+ */
+let lastReport: EvidencePassReport | null = null
+
+export function recordEvidencePass(report: EvidencePassReport): void {
+  lastReport = report
+}
+
+/** Read the last report and clear it. See the note above on its lifetime. */
+export function takeEvidencePassReport(): EvidencePassReport | null {
+  const report = lastReport
+  lastReport = null
+  return report
 }
