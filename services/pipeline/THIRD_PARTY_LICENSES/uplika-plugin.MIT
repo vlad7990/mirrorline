@@ -1,0 +1,34 @@
+Uplika plugin — https://github.com/uplika/uplika-plugin
+Vendored from commit 0f5475e ("Copy of plugin/ at Uplika monorepo 33c2364df").
+
+`services/pipeline/src/pipeline/deadair.py` is a port of that repository's
+`skills/yt-edit/scripts/deadair.py`. No upstream code is installed, imported or
+executed here, and the plugin's MCP server is not connected; the file was read
+and rewritten against our own transcript contract.
+
+Upstream in turn credits Jakeschincariol/youtube-agent-skill (MIT) for the
+original English behaviour.
+
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Uplika (이화 STRING)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
