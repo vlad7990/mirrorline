@@ -182,7 +182,7 @@ export const ARTICLES: readonly Article[] = [
         ],
         list: [
           'Three-second hold — did the opening work? If this is low, nothing downstream matters and the hook is the only thing to fix.',
-          'Sends and saves per 1,000 reach — was it worth passing on? This is the signal platforms now weight hardest, and the closest thing to a quality score you can see.',
+          'Sends and saves per 1,000 reach — was it worth passing on? Instagram names sends among the signals that matter most for reaching people who do not follow you yet, and it is the closest thing to a quality score you can see.',
           'Non-follower reach — are you meeting anyone new, or circling the people you already have?',
           'Profile visits — did it make anyone curious about you rather than about the post?',
           'Leads, bookings or sales — did it produce anything. The only one the business actually feels.',

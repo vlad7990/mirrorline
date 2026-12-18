@@ -1,18 +1,19 @@
 /**
- * /pricing — the five plans, what a month on each looks like, and the
- * questions a price list usually leaves out.
+ * /pricing — the four rungs of the offer ladder, what the pilot's fortnight
+ * looks like, and the questions a price list usually leaves out.
  *
- * Rebuilt for 19_INNER_PAGES v2 (D51). The figures are unchanged: they come
- * from `pricing-tiers.ts`, which transcribes 09 §11, and nothing on this page
- * types a price of its own. docs/design/STITCH_REVIEW.md item 5 still rules
- * out Stitch's $650 / $3,200 and its "Save 20%" annual toggle.
+ * Rebuilt for 19_INNER_PAGES v2 (D51). The figures come from
+ * `pricing-tiers.ts`, which now transcribes Master Architecture v1.2 §2.1
+ * rather than 09 §11 (D160), and nothing on this page types a price of its
+ * own. docs/design/STITCH_REVIEW.md item 5 still rules out Stitch's
+ * $650 / $3,200 and its "Save 20%" annual toggle.
  *
  * **The row list became a card grid, and that overturns a comment the old
  * page made.** It argued a price list reads down, because the mono figures
  * line up against each other. True of four rows; it stopped being true at
  * five, where the list ran most of a screen and the comparison it was
  * protecting had scrolled apart anyway. 19 v2 ★2 asks for cards, and three
- * columns put all five plans where they can actually be compared.
+ * columns put all four rungs where they can actually be compared.
  *
  * **The long-form YouTube add-on card is here now (PR D).** This comment used
  * to say the opposite, and the argument it made was right at the time: 19 v2
@@ -67,7 +68,7 @@ const [INSET_FRAMES = []] = allocateFrames([3], 8)
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'Pilot $750 for two weeks, Growth $1,500 a month, Scale $3,000 a month. Self-serve Studio is coming later. Introductory prices, set per engagement.',
+    'A free one-page teaser, the $79 Niche Scan report, a $750 two-week pilot, then a $1,500–$2,500 monthly retainer. Introductory prices, set per engagement.',
 }
 
 /** True of every tier, so it is said once rather than repeated in each card. */
@@ -87,10 +88,10 @@ export default function PricingPage() {
         eyebrow="Pricing"
         title={
           <>
-            One flat price, <span className="gold-phrase">a month at a time.</span>
+            Four steps, <span className="gold-phrase">and you can stop at any of them.</span>
           </>
         }
-        lead="Start with a two-week pilot. If it is worth continuing, pick a month. No setup fee, no annual contract and no discount for paying a year ahead."
+        lead="A free page, then a $79 report, then a two-week pilot, then a month at a time. Each one is useful on its own, and nothing here needs the next thing to have been worth it. No setup fee, no annual contract and no discount for paying a year ahead."
         image={PAGE_HERO_IMAGES.pricing}
         index={PRICING_TIERS.map((tier, position) => ({
           number: String(position + 1).padStart(2, '0'),
@@ -111,7 +112,7 @@ export default function PricingPage() {
           rail
           title={
             <>
-              Five plans, <span className="gold-phrase">and what each one posts.</span>
+              Four steps, <span className="gold-phrase">and what each one buys.</span>
             </>
           }
           headingClassName="text-site-h2"
@@ -143,8 +144,8 @@ export default function PricingPage() {
           lead={
             <>
               These are not add-ons, and they are not a premium plan. They are how the studio is
-              built, so they are in the <span className="machine">$750</span> pilot on the same
-              terms as the <span className="machine">$3,000</span> month.
+              built, so they are in the <span className="machine">$79</span> report on the same
+              terms as the dearest month of the retainer.
             </>
           }
         />

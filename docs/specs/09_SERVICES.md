@@ -6,8 +6,15 @@ pricing page, the home pricing teaser, the plan FAQ, an email — it is a copy,
 and this file is what it gets checked against.
 
 Written at Step 1 of `docs/prompts/MASTER_PROMPT_v4.md`. Supersedes the offer
-table in `01_PRODUCT_BRIEF.md`, which has no Creator tier and an older Studio
-price (D38).
+table in `01_PRODUCT_BRIEF.md` (D38).
+
+> **Superseded on price by Master Architecture v1.2 §2.1, 30 November 2026
+> (D160).** §2.1's four-rung ladder — free teaser, $79 report, $750 pilot,
+> $1,500–$2,500 retainer — is now the authority, and §11 below has been
+> rewritten to match it. This file remains the one place a price is **written
+> down in prose**, and `apps/web/components/marketing/pricing-tiers.ts` remains
+> the one place it is written down **in code**; where this file and §2.1 ever
+> disagree again, §2.1 wins and the conflict is logged.
 
 ## 1. The two ways in
 
@@ -141,6 +148,15 @@ their legal standing, not ours.
 The direct answer to P3, and it is a feature.
 
 - **Flat monthly price.** No credits, no per-minute charges, no setup fee.
+
+  **"No credits" means no prepaid usage balance** — the clip-subscription
+  billing model P3 complains about, where unused clips expire and extra ones
+  cost more. It does not mean "no price ever comes off a price": §11's Pilot
+  credits the $79 report **once**, which is a one-off reduction on a one-off
+  purchase, not a balance anybody has to track or spend. The owner directive of
+  30 November 2026 named this pair a contradiction; it is two senses of one
+  word, and this is the distinction (D160). The **Retainer** has neither kind —
+  §2.1 says "no credits" of it flatly.
 - **Cancel in one click**, from Settings, at any time. No contract, no notice
   period, no cancellation call.
 - **The client keeps every file, forever.** Export everything at any time,
@@ -152,19 +168,55 @@ The direct answer to P3, and it is a feature.
 
 Prices in US dollars. "Best for" comes from the account types in 13 §1.
 
-| Plan | Price | Includes | Best for |
-|---|---|---|---|
-| **Pilot** | **$750** | 2 weeks. 12 videos, scheduling, the Niche Scan and one full report. The paid trial — not a subscription. | A business trying us before committing, on a new or an existing account |
-| **Growth** | **$1,500/mo** | 90 posts a month, 2 remakes a week, 3 platforms, the weekly ledger | A business with an existing account that posts rarely or generically |
-| **Scale** | **$3,000/mo** | 180 posts a month, daily remakes, a monthly strategy call, the portfolio view across several brands, and **one long-form YouTube episode a month** | A business running more than one brand or account, or pushing volume |
-| **Creator** | **$499/mo** | ~40 posts a month, 1 remake a week, 2 platforms | An individual — creator, expert or personal brand — with footage and an audience |
-| **Studio** | **$79/mo** | **Waitlist now.** From month 2: 60 posts and 4 created videos a month | An individual starting an account from zero |
+**Replaced by Master Architecture v1.2 §2.1 on 30 November 2026 (D160).** The
+five monthly plans this section used to list are gone; §11b keeps them for the
+record, because a price we have quoted to somebody has to stay findable.
 
-Every plan includes the Niche Scan, the seven agents, the calendar and
-approvals, the Originality Gate, goals and KPIs, the weekly Results Ledger,
-Repost Watch, plain billing and full file export. **Studio is not open yet** —
-it takes a waitlist and says so, and nothing on the site implies it can be
-bought today.
+| Offer | Price | Includes | Best for |
+|---|---|---|---|
+| **Free teaser** | **Free**, email required | A one-page branded PDF, no watermark and no expiry. Three evidence-backed format opportunities where the evidence supports three, one complete sample recipe, one recommendation written for the account. No unsupported account gaps. | Anyone deciding whether the research is worth paying for |
+| **Niche Scan report** | **$79**, one-off | 24–48h target. The PDF and a 15-minute walkthrough. Three evidence-backed tailored formats, each with a complete ready-to-film brief — or we refund the $79 (§11a). | A business that wants the plan before it buys the production |
+| **Pilot** | **$750** total | 2 weeks of production from the day the footage is usable. 12 videos, the report, a posting schedule. Delivered as approved files until publishing is authorised. The $79 report is credited **once**, where an eligible report was bought, leaving **$671**. | A business trying us before committing, on a new or an existing account |
+| **Retainer** | **$1,500–$2,500/mo** | Done-for-you content. Volume and cadence agreed with the client in writing. The seven agents, the Originality Gate, approvals, goals and KPIs, the weekly Results Ledger. **No credits, no growth guarantee, no indefinite storage promise.** | A business that has seen the pilot and wants it to keep going |
+
+Every rung from the report upwards includes the Niche Scan, the Originality
+Gate, plain billing and full file export. **Nothing on this ladder is a
+waitlist** — the waitlist belonged to Studio, which is gone.
+
+### 11a. The guarantee on the report
+
+One sentence, and this is the only place the refund obligation is written:
+
+> MirrorLine will identify at least three evidence-backed content formats
+> tailored to your business, each accompanied by a complete, ready-to-film
+> brief, or we will refund your $79.
+
+It is rendered from a single constant in `apps/web/lib/guarantee/gate.ts` —
+the module that decides whether we kept the promise owns its wording — and
+`gate.test.ts` asserts the exact string. A paraphrase on a page or in a product
+description would be a different promise.
+
+The gate **fails closed**: fewer than three qualifying formats means no
+delivery as a successful paid report, and a refund intent recorded. There is no
+override. **"Refund intent" is an obligation recorded, never a refund claimed** —
+master §9.1 forbids saying "refunded" before confirmation.
+
+### 11b. The superseded plans
+
+Kept for the record. **None of these may appear on a page, in an email or in a
+product description.** `pricing-tiers.test.ts` asserts each one's absence.
+
+| Retired plan | Price | Why it went |
+|---|---|---|
+| ~~Growth~~ | ~~$1,500/mo~~ | Became the **Retainer**, as a $1,500–$2,500 band rather than one figure |
+| ~~Scale~~ | ~~$3,000/mo~~ | Superseded by name in the owner directive, and above the approved band |
+| ~~Creator~~ | ~~$499/mo~~ | Not named in the directive; removed as a conflict, because §2.1's table is the complete ladder and $499/mo sits below the retainer band (D160) |
+| ~~Studio~~ | ~~$79/mo, waitlist~~ | The $79 is now the one-off **report**. One figure may not price two products |
+
+The posting volumes went with them — "90 posts a month", "3 platforms" and
+"scheduling" were promises to publish, and §2.1 authorises **approved file
+delivery until publishing is authorised**. The Pilot keeps its count of 12
+videos, because 12 videos is a deliverable rather than a posting rate.
 
 ### Add-ons
 

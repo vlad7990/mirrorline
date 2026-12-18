@@ -105,7 +105,7 @@ export const DIVISION_OF_LABOUR: readonly DivisionRow[] = [
   },
   {
     id: 'posting',
-    agents: 'Schedule and post several times a day, at the times that account performs.',
+    agents: 'Deliver approved videos ready to post, at a cadence set by quality and your niche — and post them for you once each platform has approved our app.',
     person: 'Approve the week — or turn auto-approve on and stop approving at all.',
   },
   {
