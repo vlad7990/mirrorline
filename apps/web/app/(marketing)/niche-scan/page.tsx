@@ -231,7 +231,7 @@ function ShortlistVsReport() {
           >
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="m-0 font-heading text-title text-text">{tier.name}</h3>
-              <span className="machine shrink-0 text-mono text-gold-text dark:text-gold-bright">{kicker}</span>
+              <span className="machine shrink-0 text-mono font-semibold text-text">{kicker}</span>
             </div>
             <p className="m-0 text-meta text-text-muted">{note}</p>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
