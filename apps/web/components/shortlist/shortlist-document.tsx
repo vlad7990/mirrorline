@@ -36,11 +36,11 @@ export function ShortlistDocument({
 
   return (
     <article className="flex flex-col gap-8 rounded-xl border border-border bg-surface p-6 sm:p-10">
-      {shortlist.isSample ? <SampleDataLabel /> : null}
+      {shortlist.isSample ? <SampleDataLabel className="self-start" /> : null}
 
       <header className="flex flex-col gap-2">
         <Eyebrow>Niche Shortlist</Eyebrow>
-        <Heading className="m-0 font-serif text-site-h2 text-text">
+        <Heading className="m-0 font-serif text-headline text-text">
           Made for {shortlist.preparedFor}
         </Heading>
         <p className="m-0 text-meta text-text-muted">
