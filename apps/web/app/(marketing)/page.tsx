@@ -384,7 +384,7 @@ export default function LandingPage() {
             </>
           }
           headingClassName="text-site-h2 font-serif"
-          lead="Each agent has one job, its own spend cap and its own log. A format found on Monday becomes your videos, posted all week, and the results shape the next week."
+          lead="Each agent has one job, its own spend cap and its own log. Each one is labelled with what it does for you today: live in the product, done by our team in your pilot, or on our roadmap."
           aside={
             <Button asChild variant="secondary" className="press arrow-cta">
               <Link href="/agents">
@@ -447,7 +447,7 @@ export default function LandingPage() {
       {/* 10. Nothing reaches your calendar unchecked ---------------------
           The one trial band for 17 §1 M10. Why this band, and why not the
           two more the spec offers, is in `background-word.tsx`. */}
-      <Section aria-labelledby="gate-heading" backdrop={<BackgroundWord>Proven</BackgroundWord>}>
+      <Section aria-labelledby="gate-heading" backdrop={<BackgroundWord>Checked</BackgroundWord>}>
         <SectionHeading
           id="gate-heading"
           title={

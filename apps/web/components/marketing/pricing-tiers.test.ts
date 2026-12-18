@@ -19,8 +19,9 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { GUARANTEE_TEXT } from '@/lib/guarantee/gate'
+
 import {
-  GUARANTEE_TEXT,
   PILOT_TIER,
   PRICING_TIERS,
   REPORT_CREDIT_USD,
@@ -182,6 +183,24 @@ describe('the pilot credit', () => {
     // stored — this is the assertion that makes the duplication safe.
     expect(balance).toBe(671)
     expect(balance).toBe((PILOT_TIER.priceUsd ?? 0) - REPORT_CREDIT_USD)
+  })
+
+  it('prints the same balance in the Pilot card that the ladder computes', () => {
+    // The card states the balance in words. Typed, so it is checked here.
+    const line = PILOT_TIER.includes.find((item) => item.includes('credited once'))
+    expect(line).toBeDefined()
+    expect(line).toContain(`$${REPORT_CREDIT_USD}`)
+    expect(line).toContain(`$${pilotBalanceAfterReportCredit()}`)
+  })
+
+  it('promises no refund anywhere on the ladder while the guarantee is held (D167)', () => {
+    // The approved guarantee is enforced on every report and published on no
+    // public surface until the owner releases it. A paraphrase in a price card
+    // would be the promise by another name.
+    for (const tier of PRICING_TIERS) {
+      const copy = [tier.summary, tier.bestFor, ...tier.includes].join(' ').toLowerCase()
+      expect(copy).not.toMatch(/money back|refund/)
+    }
   })
 
   it('never credits more than the pilot costs', () => {

@@ -83,6 +83,17 @@ export function ChangedIn2026() {
           </div>
           <h3 className="m-0 font-heading text-title text-on-ink-900">{fact.headline}</h3>
           <p className="m-0 text-meta text-on-ink-muted">{fact.body}</p>
+          <p className="m-0 mt-auto text-caption text-on-ink-muted">
+            Source:{' '}
+            <a
+              href={fact.source.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-on-ink-900"
+            >
+              {fact.source.label}
+            </a>
+          </p>
         </li>
       ))}
     </ol>

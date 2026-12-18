@@ -185,10 +185,10 @@ export const FEATURE_TABS: readonly FeatureTab[] = [
     id: 'publish',
     number: '03',
     title: 'Publish',
-    description: 'Several posts a day, to accounts you own.',
+    description: 'A cadence set by quality, for accounts you own.',
     headline: 'To your accounts,',
     headlineAccent: 'through the front door.',
-    body: 'Several posts a day on Instagram, TikTok and YouTube Shorts, through the official APIs, to accounts you connect and can disconnect without asking us. Approve each post, or let them go after 24 hours. TikTok posts and YouTube uploads stay private until those platforms have approved our app.',
+    body: 'Instagram, TikTok and YouTube Shorts, through the official APIs only, to accounts you connect and can disconnect without asking us. Until each platform has approved our app, we deliver your approved videos as files, ready to post, and you post them yourself.',
     stat: 'Retainer · a cadence you agree',
     stage: {
       kind: 'publish',

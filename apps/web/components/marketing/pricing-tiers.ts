@@ -36,7 +36,6 @@
  * private until Google approves our app.
  */
 
-import { GUARANTEE_TEXT } from '@/lib/guarantee/gate'
 
 /**
  * What kind of figure `price` is, stated rather than inferred.
@@ -132,7 +131,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     days: 0,
     period: 'one-off',
     summary:
-      'The full research, as a PDF and a walkthrough. Three formats you can film, or your money back.',
+      'The full research, as a PDF and a walkthrough: three evidence-backed formats, each with a brief you can film.',
     bestFor: 'A business that wants the plan before it buys the production.',
     includes: [
       'Three evidence-backed formats, each with a complete ready-to-film brief',
@@ -160,6 +159,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       'A posting schedule to work to',
       'Two weeks of production, from the day your footage is usable',
       'Delivered as approved files while publishing is still being authorised',
+      'Bought the $79 report first? It is credited once: $671 left to pay',
     ],
     postsInPeriod: 12,
     isSuggested: false,
@@ -179,8 +179,8 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     bestFor: 'A business that has seen the pilot and wants it to keep going.',
     includes: [
       'Volume and cadence agreed with you, in writing',
-      'The seven agents, the Originality Gate and the approvals queue',
-      'The weekly Results Ledger against your own goal',
+      'Our agents and team, the Originality Gate and the approvals queue',
+      'A weekly report against your own goal',
       'No credits, and no growth guarantee',
     ],
     postsInPeriod: null,
@@ -200,17 +200,6 @@ export const REPORT_TIER = tierById('report')
 
 /** The pilot, as the rung the credit is applied against. */
 export const PILOT_TIER = tierById('pilot')
-
-/**
- * The approved guarantee, re-exported from the gate that enforces it.
- *
- * Master §8.3 and §9 require the sentence rendered from one shared constant,
- * and the gate is the right home for it: the module that decides whether we
- * kept the promise is the module that owns its wording. Re-exported here so a
- * marketing page never has to reach past the price list for the sentence that
- * sits beside the price.
- */
-export { GUARANTEE_TEXT }
 
 /**
  * What the $79 report is worth against a Pilot, once.

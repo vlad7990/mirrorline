@@ -24,6 +24,7 @@ import { LOOP_CLOSING_LINE, PUBLIC_AGENTS } from '@/components/marketing/agents'
 import { cutMedia, hasGeneratedMedia } from '@/components/marketing/cut-media'
 import { HeroInset, InsetCycle } from '@/components/marketing/kit/hero-inset'
 import { PAGE_CTAS, PageCta } from '@/components/marketing/kit/page-cta'
+import { AvailabilityPill } from '@/components/marketing/availability-pill'
 import { PageHeroFrames } from '@/components/marketing/kit/page-hero-frames'
 import { PAGE_HERO_FRAMES, allocateFrames } from '@/components/marketing/kit/page-media'
 import {
@@ -149,7 +150,10 @@ export default function AgentsPage() {
                     for assistive tech, and the agents are introduced in sequence
                     on the page. A counter on every card is furniture. */}
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h3 className="m-0 font-heading text-subtitle text-text">{agent.name}</h3>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h3 className="m-0 font-heading text-subtitle text-text">{agent.name}</h3>
+                    <AvailabilityPill availability={agent.availability} />
+                  </div>
                   {budget ? (
                     <p className="m-0 text-meta text-text-muted">
                       spend cap{' '}

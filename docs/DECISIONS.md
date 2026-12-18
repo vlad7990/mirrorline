@@ -12746,3 +12746,52 @@ alters those pages' argument rather than correcting a price.
 Nothing here activates payment processing, changes a Stripe object or moves
 money. `checkoutMode()` still resolves to `unavailable` with no key present,
 which is still the normal case.
+
+## D175 — the public site says what runs today, and stops promising a posting rate
+
+**18 December 2026.** Owner review of the live site (Vlad, with a second
+reviewer) found the marketing pages still describing the product as specified
+rather than as it runs. Vlad chose "match master exactly" for pricing and left
+the guarantee's public release to this session; both are recorded here.
+
+### What changed
+
+1. **PR #56's ladder, rebased onto `main`.** The four rungs of master §2.1 —
+   free teaser, $79 report, $750 Pilot ($671 after the credit), $1,500–2,500
+   retainer — replace Growth, Scale ($3,000), Creator ($499) and Studio ($79/mo).
+   The rebase surfaced one defect: `pricing-tiers.ts` re-exported
+   `GUARANTEE_TEXT` from `lib/guarantee/gate.ts`, which on today's `main`
+   imports `server-only` code, and `plan-picker.tsx` is a client component, so
+   `next build` failed. The re-export is removed; the test imports the
+   constant from the gate.
+2. **The guarantee stays held (D167).** #56's report card read "or your money
+   back", which is the guarantee by another name on a public page. Master §2.1
+   approves the wording but keeps refund/credit terms and launch readiness
+   gated, so the card now describes the deliverable only. A test fails if any
+   rung's copy mentions a refund. Releasing it is still Vlad's decision (#60).
+3. **No posting rate anywhere.** "Several posts/times a day" appeared on eight
+   surfaces. Master §2.1 retires a fixed daily volume and authorises approved
+   file delivery until publishing is authorised. Each sentence now says
+   "a cadence set by quality and your niche", and says that videos arrive as
+   files until each platform approves our app. A banned-phrase pattern
+   (`daily-cadence`) keeps it out.
+4. **Every agent says what it does today.** `availability` on each public
+   agent: Trend Scout, Remake Producer and Compliance are `live` (research,
+   briefs and their checks run now); Multiplier and Client Concierge are
+   `team` (done by hand in a Pilot); Publisher and Performance Analyst are
+   `roadmap`. A test pins the last two. The How-it-works timeline no longer
+   names an unbuilt agent as the actor.
+5. **The gate band's backdrop word is CHECKED, not PROVEN.** The band sits on
+   sample data.
+6. **The three 2026 rule changes link to their sources**, and one was
+   corrected: "Sends and saves outrank likes" overstated Mosseri, who names
+   watch time, likes and sends as the top three with sends weighted more for
+   non-followers. It now says so.
+
+### Judgement calls, flagged for Vlad
+
+- The availability split in (4) is inferred from "only research and briefs
+  work live". If the Multiplier is live enough to be called live, it is one
+  field to change.
+- Privacy notice and Terms keep "(draft)" in their titles. Removing the word
+  would claim counsel sign-off that has not happened.

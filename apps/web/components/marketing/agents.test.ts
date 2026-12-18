@@ -13,8 +13,7 @@
  */
 
 import { describe, expect, test } from 'vitest'
-
-import { PUBLIC_AGENTS } from './agents'
+import { AVAILABILITY_LABEL, PUBLIC_AGENTS } from './agents'
 
 describe('PUBLIC_AGENTS', () => {
   test('is still seven agents, numbered in loop order', () => {
@@ -70,5 +69,21 @@ describe('PUBLIC_AGENTS', () => {
     for (const agent of tagging) {
       expect(agent.metric).toMatch(/\btag(?:s|ged)?\b/i)
     }
+  })
+})
+
+describe('availability', () => {
+  test('labels every agent with what it does for a client today', () => {
+    for (const agent of PUBLIC_AGENTS) {
+      expect(AVAILABILITY_LABEL[agent.availability]).toBeTruthy()
+    }
+  })
+
+  test('never presents posting or results analysis as live before they are built', () => {
+    // Non-negotiable 7. Posting waits on platform approval and the analyst
+    // waits on official metrics; marking either live would be a claim.
+    const byId = new Map(PUBLIC_AGENTS.map((agent) => [agent.id, agent.availability]))
+    expect(byId.get('publisher')).toBe('roadmap')
+    expect(byId.get('performance-analyst')).toBe('roadmap')
   })
 })

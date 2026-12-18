@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   // actually measure, by views per follower over 30 days. The banned-phrase
   // test holds it.
   description:
-    "Mirrorline turns a brand's own videos, and the formats growing fastest in its niche, into a steady stream of original short videos, published several times a day to the brand's own accounts by a team of AI agents that learns from every post. Mirrorline is a placeholder name.",
+    "Mirrorline turns a brand's own videos, and the formats growing fastest in its niche, into a steady stream of original short videos, made ready for the brand's own accounts by a team of AI agents, at a cadence set by quality and the niche rather than a daily quota. Mirrorline is a placeholder name.",
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
