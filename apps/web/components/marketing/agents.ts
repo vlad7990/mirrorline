@@ -72,7 +72,7 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
     inLoop:
       'Starts the week. Hands its recipes to the Remake Producer, and takes its ranking of what worked from the Performance Analyst.',
     metric:
-      'the Niche Scan benchmarks — views per follower, typical hold, length — that seed your targets.',
+      'the Niche Scan evidence — which public posts show each format, and what is guidance rather than observation.',
   },
   {
     id: 'remake-producer',

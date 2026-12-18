@@ -39,6 +39,14 @@ export interface BannedPattern {
 
 export const BANNED_PATTERNS: readonly BannedPattern[] = [
   {
+    id: 'scan-volume',
+    // D177: the free scan is a one-page teaser (master v1.2 §2.1) and the $79
+    // report carries three formats. "Five to ten recipes" described neither,
+    // and appeared on three pages.
+    pattern: /\bfive to ten (?:format )?recipes\b/i,
+    why: 'Master v1.2 §2.1: the free scan carries up to three opportunities and one recipe; the report carries three formats.',
+  },
+  {
     id: 'daily-cadence',
     // Master v1.2 retired the fixed posting rate: cadence is set by quality
     // and the niche, and until each platform approves our app the Pilot
