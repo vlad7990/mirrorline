@@ -84,7 +84,7 @@ export const PAGE_CTAS = {
   'niche-scan': {
     title: 'The scan comes first,',
     accent: 'and it is free.',
-    lead: 'We research your niche before anyone signs anything, because a plan written without it is a guess. If the free scan looks right, the next step is:',
+    lead: 'We research your niche before anyone signs anything, because a plan written without it is a guess. If the shortlist looks right, the next step is:',
     step: 'report',
     next: { href: '/how-it-works', label: 'How it works' },
   },

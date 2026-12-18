@@ -229,9 +229,9 @@ function inputsSection(): CorpusSection {
 
   return {
     id: 'inputs',
-    heading: 'The two ways material reaches us, and the Niche Scan',
+    heading: 'The two ways material reaches us, and the free Niche Shortlist',
     route: '/product',
-    body: `${routes}\n\nThe Niche Scan:\n${bullets(scan)}`,
+    body: `${routes}\n\nThe free Niche Shortlist (the Niche Scan's first step):\n${bullets(scan)}`,
   }
 }
 

@@ -220,7 +220,7 @@ export interface ScanStep {
  * in all three — a deliverable that does not exist.
  */
 export const FREE_SCAN_DELIVERABLE =
-  'a one-page PDF: up to three format opportunities, each tied to evidence we can show you, one complete sample recipe, and one recommendation written for your account'
+  'a one-page shortlist: up to three formats growing in your niche, each with a public post that shows it, our pick of which to start with, and one sample recipe so you can see what a full brief looks like'
 
 /**
  * The turnaround we promise for the free scan (D177). Longer than the $79
@@ -248,8 +248,8 @@ export const SCAN_STEPS: readonly ScanStep[] = [
   },
   {
     number: '04',
-    title: 'You get the scan',
-    body: 'A one-page PDF, within three business days: up to three format opportunities with their evidence, one complete recipe, and one recommendation for your account.',
+    title: 'You get your shortlist',
+    body: 'One page, within three business days: up to three formats with the posts that show them, and our pick of where to start. The $79 report turns them into briefs you can film.',
   },
 ]
 

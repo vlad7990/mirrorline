@@ -105,7 +105,7 @@ test.describe('the four-step form', () => {
     await page.getByRole('button', { name: 'Next' }).click() // handles
 
     await page.getByLabel('Where should the scan go?').fill('not-an-address')
-    await page.getByRole('button', { name: 'Get my free Niche Scan' }).click()
+    await page.getByRole('button', { name: 'Get my free shortlist' }).click()
 
     await expect(page.getByText('does not look like an email address')).toBeVisible()
     expect(posted).toBe(false)
@@ -140,7 +140,7 @@ test.describe('the four-step form', () => {
 
     await expect(page.locator('#scan-niche')).toHaveCount(0)
     await page.getByLabel('Where should the scan go?').fill(EMAIL)
-    await page.getByRole('button', { name: 'Get my free Niche Scan' }).click()
+    await page.getByRole('button', { name: 'Get my free shortlist' }).click()
 
     await expect(page.getByRole('heading', { name: 'That is with us.' })).toBeVisible()
 

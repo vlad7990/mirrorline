@@ -43,7 +43,7 @@ export const NAV_LINKS: readonly SiteLink[] = [
 /** The lead magnet. One button, the same words, everywhere (14 §3). */
 export const NICHE_SCAN: SiteLink = {
   href: '/niche-scan',
-  label: 'Get my free Niche Scan',
+  label: 'Get my free shortlist',
   isLive: true,
 }
 
@@ -81,7 +81,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { href: '/sign-in', label: 'Sign in', isLive: true },
       { href: '/sign-up', label: 'Create an account', isLive: true },
-      { href: '/niche-scan', label: 'Free Niche Scan', isLive: true },
+      { href: '/niche-scan', label: 'Free Niche Shortlist', isLive: true },
     ],
   },
   {

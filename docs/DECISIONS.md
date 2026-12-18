@@ -12895,3 +12895,44 @@ different product from the one master v1.2 §2.1 defines.
 - The product tour's description of the studio's Niche Scan screen still
   says "scored by views per follower". That describes the studio UI, which
   has its own owner.
+
+## D178 — the free step is the Niche Shortlist, a teaser that sells the report
+
+**18 December 2026.** Vlad: the $79 report is a revenue line, and a free
+"Niche Scan" that sounded like it was cannibalising it. Agreed — master §2.1
+already calls the free step a *teaser*; the site had drifted into describing
+it as a small report, under nearly the same name as the paid one.
+
+### Decided (Vlad)
+
+- **Name: "Niche Shortlist"**, button "Get my free shortlist". Chosen over
+  Niche Pulse, First Look and Trend Peek because a shortlist implies the next
+  step: Shortlist (free) → Report ($79) → Pilot. "Niche Scan" stays the name
+  of the research itself and of the paid "Niche Scan report".
+- **The teaser gives the what, the report the how.** Shortlist: up to three
+  formats growing in the niche, each linked to a public post that shows it;
+  our pick of where to start; one *sample* recipe (master's own word) so the
+  reader sees what a brief looks like — never their own briefs. Report: all
+  three as ready-to-film briefs, walkthrough, 24–48h, credited once to a
+  pilot. The evidence links are the part to protect: they are what earns $79.
+  No blurred fake content, countdowns or invented scarcity; "posts observed on
+  [date]" is the honest reason not to wait, for the PDF itself.
+
+### Changed
+
+Visitor-facing names only; the internal tier id stays `teaser`, so billing
+(`EMAIL_PLANS`) and the ladder tests are untouched. `NICHE_SCAN.label`, the
+announcement bar, the footer, the form button, the home picker note, the
+contact page, the account-type plans, the pricing tier, Milo's refusal and
+system prompt, and the grounding heading. `FREE_SCAN_DELIVERABLE` rewritten;
+a test fails if it ever promises the client's own brief. New block on
+`/niche-scan`, "The shortlist shows you what. The report shows you how.",
+reading both columns from `PRICING_TIERS`.
+
+### Not changed
+
+- The route stays `/niche-scan` — every inbound link and the e2e helpers use
+  it, and the URL is not what a visitor reads.
+- The changelog's past entry keeps "free Niche Scan": it records what shipped
+  then.
+- `/niche-scan/sample` still needs rebuilding from the real report (D177).

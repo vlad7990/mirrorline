@@ -499,7 +499,7 @@ export const AUDIENCES: readonly Audience[] = [
     title: 'An individual starting from zero',
     body: 'No audience yet, and no library to draw on. Three repeatable series beat sporadic effort, so that is where we start.',
     goal: 'the first thousand followers',
-    plan: 'Free teaser, then the Report',
+    plan: 'Niche Shortlist, then the Report',
     cadence: '7–14 posts a week',
     sampleContext: 'Launching an account',
   },

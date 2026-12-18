@@ -15,9 +15,13 @@ import { FREE_SCAN_DELIVERABLE, FREE_SCAN_TURNAROUND, SCAN_STEPS } from './probl
 
 describe('the free scan', () => {
   test('promises the teaser master §2.1 defines, and no more', () => {
-    expect(FREE_SCAN_DELIVERABLE).toContain('one-page PDF')
+    // A teaser, not a small report (D178): the formats and the evidence, but
+    // a *sample* recipe — never the client's own briefs, which are the $79
+    // report.
+    expect(FREE_SCAN_DELIVERABLE).toContain('one-page shortlist')
     expect(FREE_SCAN_DELIVERABLE).toContain('up to three')
-    expect(FREE_SCAN_DELIVERABLE).toContain('one complete sample recipe')
+    expect(FREE_SCAN_DELIVERABLE).toContain('one sample recipe')
+    expect(FREE_SCAN_DELIVERABLE).not.toMatch(/\bbrief(?!s? you can film| looks like)/)
   })
 
   test('states a turnaround in business days', () => {
