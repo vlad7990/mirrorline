@@ -39,6 +39,13 @@ export interface PageCtaContent {
    * duration itself.
    */
   readonly lead: string
+  /**
+   * Which rung of the ladder this page closes on. Every page closes on the
+   * Pilot except the free scan's, whose next step is the $79 report (D177):
+   * a visitor who has just asked for the free scan is not one step from a
+   * $750 decision. Defaults to `'pilot'`.
+   */
+  readonly step?: 'pilot' | 'report'
   /** Where "Next" points, carrying the reader on around the site. */
   readonly next?: { readonly href: string; readonly label: string }
 }
@@ -77,7 +84,8 @@ export const PAGE_CTAS = {
   'niche-scan': {
     title: 'The scan comes first,',
     accent: 'and it is free.',
-    lead: 'We research your niche before anyone signs anything, because a plan written without it is a guess. If the recipes look right:',
+    lead: 'We research your niche before anyone signs anything, because a plan written without it is a guess. If the free scan looks right, the next step is:',
+    step: 'report',
     next: { href: '/how-it-works', label: 'How it works' },
   },
   resources: {

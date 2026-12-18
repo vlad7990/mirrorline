@@ -42,7 +42,7 @@ export function PublishingSection({ frames }: PublishingSectionProps) {
           </>
         }
         headingClassName="text-site-h2"
-        lead="Several times a day, through the platforms' own APIs, to accounts you connected and can disconnect in a click. We never hold a password, and nothing is posted anywhere you did not connect."
+        lead="At a cadence set by quality and your niche, through the platforms' own APIs, to accounts you connected and can disconnect in a click. Until each platform has approved our app, you get the approved files, ready to post. We never hold a password, and nothing is posted anywhere you did not connect."
       />
 
       <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">

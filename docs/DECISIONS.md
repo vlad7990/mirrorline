@@ -12679,3 +12679,219 @@ which is why it is a smaller risk, and extending the fix there is deliberately
 each of `verify`, `pipeline` and `e2e`, so it refuses a `skipped` check by
 name. The exposure was confined to non-migration pull requests merged by
 auto-merge or `gh pr merge`.
+## D160 — five plans became the four rungs of §2.1, and one of the removals was a judgement
+
+**30 November 2026. SCAN. Decided from the owner directive of the same day and
+Master Architecture v1.2 §2.1.**
+
+The site offered five monthly plans. §2.1's table offers four rungs — a free
+teaser, a $79 one-off report, a $750 two-week pilot and a $1,500–$2,500 monthly
+retainer — and the directive declares §2.1 the authority wherever a legacy
+commercial policy conflicts with it. `pricing-tiers.ts` is now that table, and
+`09_SERVICES.md` §11 has been rewritten to match, with the old plans kept under
+§11b rather than deleted.
+
+**Three removals were named in the directive. The fourth was mine.**
+
+Studio ($79/mo, waitlisted), Scale ($3,000/mo) and the old monthly volumes were
+listed as superseded. **Creator ($499/mo) was not** — and I removed it anyway,
+which is the only part of this worth arguing about. The reasoning: §2.1's table
+reads as the complete ladder rather than a selection from one, and a $499
+monthly plan cannot sit anywhere in it. It is not the retainer, whose band
+starts at $1,500. Leaving it would have meant publishing a monthly plan outside
+the only monthly band the architecture approves, which is the same class of
+contradiction the directive asked to clear. **Logged here rather than left in a
+commit message because it is an inference from an absence, and Vlad may simply
+disagree** — if Creator should survive, it is one entry to restore and a band to
+widen.
+
+**The $79 was the real hazard.** It used to be a monthly subscription and is now
+a one-off report. For a while both would have been true in the same repository,
+which is the one thing a price list may never do, so `pricing-tiers.test.ts` now
+asserts that exactly one rung carries that figure and that its `priceKind` is
+`one-off`.
+
+**Four price *kinds*, because `priceUsd === null` was doing three jobs.** Free,
+one-off, total and range each behave differently under division, and the old
+code inferred all of them from one null. That is how the home page came to
+render `$null a day`: it printed `perDayUsd(tier)` unconditionally, which was
+correct while every sellable plan had a monthly figure and wrong the moment
+three of four rungs did not. `priceKind` makes the branch explicit, and a test
+asserts a daily rate appears for exactly the rungs that have one.
+
+**The "no credits" contradiction is two senses of one word.** §10 promises no
+credits; §2.1 credits the report against the pilot once. §10 means no prepaid
+usage balance — the clip-subscription model P3 complains about. §2.1 means a
+one-off reduction on a one-off purchase. Both stand, and §10 now says which it
+means. The retainer has neither.
+
+**The volumes went because they were promises to publish.** "90 posts a month",
+"3 platforms", "scheduling". §2.1 authorises approved file delivery *until
+publishing is authorised*, and the retainer's cadence is agreed per client, so a
+calendar drawn for it would picture a cadence nobody had agreed. The pilot keeps
+its 12 videos: that is a deliverable, not a rate. One consequence worth naming —
+the month-preview control on /pricing now has a single option, so it renders as
+a statement instead of a radiogroup of one.
+
+**What this deliberately did not touch.** The studio app still shows "Growth
+plan" and "Upgrade to Scale" in `plan-card.tsx` and `workspace-switcher.tsx`.
+Those are sample data behind a login with no price attached, and the switcher's
+wording comes from a design reference PNG that `DESIGN.md` locks. Scoped to a
+follow-up rather than swept in here, because the public price list is what a
+prospect pays against and the two have different review needs. **Also untouched:
+the per-week volume illustrations on the segment pages** — they read as "what
+accounts like yours run at" rather than as a plan deliverable, and changing them
+alters those pages' argument rather than correcting a price.
+
+Nothing here activates payment processing, changes a Stripe object or moves
+money. `checkoutMode()` still resolves to `unavailable` with no key present,
+which is still the normal case.
+
+## D175 — the public site says what runs today, and stops promising a posting rate
+
+**18 December 2026.** Owner review of the live site (Vlad, with a second
+reviewer) found the marketing pages still describing the product as specified
+rather than as it runs. Vlad chose "match master exactly" for pricing and left
+the guarantee's public release to this session; both are recorded here.
+
+### What changed
+
+1. **PR #56's ladder, rebased onto `main`.** The four rungs of master §2.1 —
+   free teaser, $79 report, $750 Pilot ($671 after the credit), $1,500–2,500
+   retainer — replace Growth, Scale ($3,000), Creator ($499) and Studio ($79/mo).
+   The rebase surfaced one defect: `pricing-tiers.ts` re-exported
+   `GUARANTEE_TEXT` from `lib/guarantee/gate.ts`, which on today's `main`
+   imports `server-only` code, and `plan-picker.tsx` is a client component, so
+   `next build` failed. The re-export is removed; the test imports the
+   constant from the gate.
+2. **The guarantee stays held (D167).** #56's report card read "or your money
+   back", which is the guarantee by another name on a public page. Master §2.1
+   approves the wording but keeps refund/credit terms and launch readiness
+   gated, so the card now describes the deliverable only. A test fails if any
+   rung's copy mentions a refund. Releasing it is still Vlad's decision (#60).
+3. **No posting rate anywhere.** "Several posts/times a day" appeared on eight
+   surfaces. Master §2.1 retires a fixed daily volume and authorises approved
+   file delivery until publishing is authorised. Each sentence now says
+   "a cadence set by quality and your niche", and says that videos arrive as
+   files until each platform approves our app. A banned-phrase pattern
+   (`daily-cadence`) keeps it out.
+4. **Every agent says what it does today.** `availability` on each public
+   agent: Trend Scout, Remake Producer and Compliance are `live` (research,
+   briefs and their checks run now); Multiplier and Client Concierge are
+   `team` (done by hand in a Pilot); Publisher and Performance Analyst are
+   `roadmap`. A test pins the last two. The How-it-works timeline no longer
+   names an unbuilt agent as the actor.
+5. **The gate band's backdrop word is CHECKED, not PROVEN.** The band sits on
+   sample data.
+6. **The three 2026 rule changes link to their sources**, and one was
+   corrected: "Sends and saves outrank likes" overstated Mosseri, who names
+   watch time, likes and sends as the top three with sends weighted more for
+   non-followers. It now says so.
+
+### Judgement calls, flagged for Vlad
+
+- The availability split in (4) is inferred from "only research and briefs
+  work live". If the Multiplier is live enough to be called live, it is one
+  field to change.
+- Privacy notice and Terms keep "(draft)" in their titles. Removing the word
+  would claim counsel sign-off that has not happened.
+
+## D176 — the long home page gets navigation, not cuts; the rest of the owner review's P2/P3 items
+
+**18 December 2026.** Follow-up to D175. Vlad's instruction: keep every
+section — "it is as long as needed". So length is answered with navigation.
+
+### Done
+
+1. **Section rail.** A fixed "On this page" list on the left edge of the home
+   page, shown once the hero has scrolled away, marking the section in view.
+   Dots from 1280px (the margin there is ~70px), labels from 1536px; hidden
+   below 1280px, where there is no margin and the page order is the
+   navigation. Plain anchors, so it degrades to nothing without JavaScript.
+   Section headings get `scroll-margin-top: 9rem` so the fixed header does not
+   cover a jumped-to heading. This is a visual addition to the locked design,
+   made at the owner's request.
+2. **Cookie notice: one line, one "OK".** The stored choice is read by
+   nothing — the site sets no analytics or advertising cookies — so two
+   buttons that did the same thing were friction. Dismissing records
+   `essential`, the only true answer. e2e updated.
+3. **Milo is 56 / 64 / 72px, from 72 / 88 / 112.** At 112px he covered the
+   pricing aside and the hero reel's badge. `LAUNCHER_SIZES` and the e2e size
+   test follow.
+4. **The hero phrase swaps whole** instead of typing and deleting, so the
+   headline is never a fragment ("ev").
+5. **FAQ.** "Do you post for me?" said yes; it now says not yet, files first,
+   posting after platform approval. "Posts out on time, every week" became
+   "videos at the cadence we agreed". "Yes, all of them, forever" contradicted
+   master §2.1's "no indefinite storage promise" and now says so. Added "Do you
+   use AI, and is it labelled?".
+6. **Final CTA no longer offers Creator or the Studio waitlist** — both retired
+   by D160 and missed by #56 and D175. Its second button is the $79 report for
+   everyone, which also separates it from the closing band below (Pilot and
+   demo): research step, then production step.
+7. **"Read our rules"** beside the Not a farm heading, to `/trust`.
+8. **A share card** (`app/opengraph-image.tsx`), drawn in the site's tokens;
+   there was none.
+
+### Checked and left alone
+
+- **Alt text.** The 16 empty `alt` attributes on marketing pages are each
+  documented as decorative, with the meaning carried by adjacent text.
+- **Public sample report.** No retired terms; they survive only in the design
+  reference under `docs/plan`, which is not served.
+- **"Jump to pricing".** The hero already has "See plans", and pricing directly
+  follows Not a farm.
+- **First objection open by default.** Not done: two e2e interaction tests are
+  built on all six starting closed, and the gain is small.
+- **Example niche chips, quoted complaints, a footer entity line.** Not done:
+  chips conflict with D38's no-industry rule (an e2e test enforces it), quotes
+  need sourced research rather than invention, and the operating entity is not
+  formed yet.
+
+## D177 — the free scan page describes the free scan
+
+**18 December 2026.** Owner review of `/niche-scan`. The page promised a
+different product from the one master v1.2 §2.1 defines.
+
+### Changed
+
+1. **The deliverable.** "Five to ten recipes … you pick which ones we remake"
+   became the teaser §2.1 defines: a one-page PDF with up to three format
+   opportunities tied to evidence, one complete sample recipe and one
+   recommendation. One constant, `FREE_SCAN_DELIVERABLE`, feeds the page, the
+   form's thank-you and the scan steps shared with the home page. Banned
+   phrase `scan-volume` keeps "five to ten recipes" out.
+2. **No ranking the scan does not measure.** "We rank by views per follower"
+   became "We keep what we saw apart from advice" — §9 and D164 omit
+   comparative rankings the scan cannot substantiate. The sample recipe cards
+   lose their "+340%" and "3.2x views per follower" figures on `/niche-scan`
+   and `/how-it-works`; the Trend Scout's metric line follows.
+3. **Sources as built.** "The platforms' own trend tools, ad libraries and
+   APIs" is 12 §1's allow-list, not what `research.ts` does today (web search
+   over public pages, then a strategist). The copy now says public pages,
+   including the platforms' public trend and ad-library pages.
+4. **Turnaround: within three business days.** Vlad asked for the choice best
+   for retention and revenue. Delivery is manual, so a promise that is always
+   kept beats a faster one sometimes missed; and the gap to the $79 report's
+   24–48h makes speed part of what the report buys. `FREE_SCAN_TURNAROUND`.
+   Shorten it when delivery is automated.
+5. **The page closes on the $79 report, not the $750 pilot.** `PageCtaContent`
+   gains `step: 'pilot' | 'report'`; only `/niche-scan` sets `report`, and a
+   test pins that. The pilot moves to the secondary button.
+6. **Hero caption** "Three accounts the scan has been run for" sat under
+   AI-generated frames. Now "AI-generated samples, not accounts we have
+   scanned".
+7. **"Start your free scan"** in the hero, anchored to the form.
+
+### Flagged, not changed
+
+- **`/niche-scan/sample` is a different report** — fit scores, views per
+  follower, five recipes — from the $79 report the master defines and
+  `components/report` renders. It is labelled invented throughout, but it
+  teaches the wrong expectation. Replace it with the real renderer on a
+  synthetic fixture, or with SPIK's real report (labelled "our own business")
+  once #103 passes. Not linked from the page until then; the thank-you still
+  links it.
+- The product tour's description of the studio's Niche Scan screen still
+  says "scored by views per follower". That describes the studio UI, which
+  has its own owner.

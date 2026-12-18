@@ -76,47 +76,34 @@ export function CookieBanner() {
 
   if (!isResolved || hasChosen) return null
 
+  // One line and one button (D176). The site sets no analytics or advertising
+  // cookies and nothing reads the stored choice, so asking visitors to choose
+  // between two buttons that do the same thing was friction with no purpose.
+  // The notice stays because the statement is worth making; it is dismissed
+  // as "essential", which is the only true answer.
   return (
     <div
       ref={bannerRef}
       role="dialog"
       aria-modal="false"
-      aria-labelledby="cookie-heading"
+      aria-label="We are not tracking you"
       className={cn(
         'fixed inset-x-0 bottom-0 z-50 border-t border-ink-line bg-ink-900/95 backdrop-blur-xl',
-        'px-5 py-4 sm:px-8',
+        'px-5 py-2.5 sm:px-8',
       )}
     >
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="cookie-heading" className="m-0 text-label font-semibold text-on-ink-900">
-            We are not tracking you
-          </h2>
-          <p className="m-0 max-w-[76ch] text-meta text-on-ink-muted">
-            This site sets no analytics or advertising cookies, and there is no vendor collecting
-            anything about this visit. If that ever changes, it will be off until you say
-            otherwise.{' '}
-            <Link
-              href="/legal/cookies"
-              className="underline underline-offset-4 hover:text-on-ink-900"
-            >
-              Read the detail
-            </Link>
-            .
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap gap-3">
-          {/* Decline is first and is an equally-weighted action. A banner
-              whose refusal is a greyed-out link is a dark pattern, whatever
-              its policy page says. */}
-          <Button variant="secondary" onClick={() => choose('essential')}>
-            Essential only
-          </Button>
-          <Button variant="gold" onClick={() => choose('all')}>
-            That is fine
-          </Button>
-        </div>
+      <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4">
+        <p className="m-0 min-w-0 text-meta text-on-ink-muted">
+          <span className="font-semibold text-on-ink-900">We are not tracking you.</span> No
+          analytics or advertising cookies, and no vendor collecting anything about this visit.{' '}
+          <Link href="/legal/cookies" className="underline underline-offset-4 hover:text-on-ink-900">
+            Read the detail
+          </Link>
+          .
+        </p>
+        <Button variant="secondary" className="shrink-0" onClick={() => choose('essential')}>
+          OK
+        </Button>
       </div>
     </div>
   )

@@ -55,10 +55,10 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     question: 'Do you post for me?',
     answer: [
       [
-        'Yes, once you approve. The Publisher puts approved posts out through the official APIs of Instagram, TikTok and YouTube, at the times that have worked for your audience. TikTok posts and YouTube uploads stay private until those platforms have approved our app — you will see them on the account; nobody else will until that clears.',
+        'Not yet. Until each platform has approved our app, we deliver your approved videos as files, ready to post, with the schedule we agreed, and you post them yourself.',
       ],
       [
-        'You can leave every post on manual approval, or turn auto-approve on yourself. Nothing is posted on your behalf until you choose one.',
+        'Once a platform approves us, the Publisher can post for you through the official Instagram, TikTok and YouTube APIs, only to accounts you connected and only after you approve. We will say on this page when that changes.',
       ],
     ],
   },
@@ -123,9 +123,21 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
       [
         'What we can tell you is what you get and when: in a two-week pilot you get ',
         { machine: '12' },
-        ' videos, a posting schedule and one report. After that you get posts out on time, every week, and a report that runs from views to clicks to calls. The figures in it are the real ones, including the weeks that go badly.',
+        ' videos, a posting schedule and one report. After that you get videos at the cadence we agreed, and a weekly report on what happened. The figures in it are the real ones, including the weeks that go badly.',
       ],
-      ['Judge us on that. If the posts stop or the reporting goes quiet, leave.'],
+      ['Judge us on that. If the videos stop or the reporting goes quiet, leave.'],
+    ],
+  },
+  {
+    id: 'ai-labels',
+    question: 'Do you use AI, and is it labelled?',
+    answer: [
+      [
+        'Yes. AI does the research and drafts the scripts, and people on our team check them. Any scene we generate with AI is labelled as AI on the video itself and in the studio, and is labelled on the platform when it is posted.',
+      ],
+      [
+        'We never generate your face or voice without a signed release, and never swap a face. The details are on our How we use AI page.',
+      ],
     ],
   },
   {
@@ -172,7 +184,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     question: 'Do I own the files?',
     answer: [
       [
-        'Yes, all of them, forever. You can export everything whenever you like — including after you have cancelled, which is when it actually matters.',
+        'Yes. The videos we make for you are yours, and you can export everything whenever you like — including after you have cancelled, which is when it actually matters. We do not promise to store files indefinitely, so download what you want to keep.',
       ],
       [
         'There are no credits anywhere in the product, so nothing you have paid for expires at the end of a month.',
@@ -196,7 +208,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   },
 ]
 
-/** How many of the eleven the home page shows (16 §3 row 18). */
+/** How many of the twelve the home page shows (16 §3 row 18). */
 export const FAQ_HOME_COUNT = 6
 
 /**
