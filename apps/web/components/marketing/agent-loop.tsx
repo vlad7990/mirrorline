@@ -53,6 +53,7 @@ import { cn } from '@mirrorline/ui'
 import * as React from 'react'
 
 import { PUBLIC_AGENTS } from './agents'
+import { AvailabilityPill } from './availability-pill'
 
 /**
  * Scroll distance per agent while pinned.
@@ -253,6 +254,7 @@ export function AgentLoop({ gateAgentId }: AgentLoopProps) {
                           The gate
                         </span>
                       ) : null}
+                      <AvailabilityPill availability={agent.availability} />
                     </div>
                     <p className="m-0 max-w-[68ch] text-meta text-text-muted">{agent.short}</p>
 

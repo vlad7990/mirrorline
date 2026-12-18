@@ -110,7 +110,7 @@ export function HeroCinematic({ phrases }: HeroCinematicProps) {
                 product and excluded every account starting from nothing. */}
             <p className="reveal m-0 max-w-[54ch] text-subtitle font-normal text-on-ink-muted">
               Send us your videos, or we create originals from the formats growing in your niche.
-              Seven agents cut, check, post and prove it — several times a day, to accounts you own.
+              Our agents research, script and check every video, ready for accounts you own — at a cadence set by quality and your niche, not a daily quota.
             </p>
 
             {/* Two actions, both links. D34 moved every interactive *control*

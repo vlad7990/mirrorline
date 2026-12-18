@@ -100,7 +100,7 @@ const PHASES: readonly Phase[] = [
     id: 'post',
     number: '03',
     title: 'Post & prove',
-    lead: 'Several posts a day to accounts you own, and a weekly ledger that ends at money.',
+    lead: 'A cadence set by quality and your niche, for accounts you own, and a weekly ledger that ends at money.',
     steps: [
       'Everything lands on a calendar first. You approve each post, or let them go after 24 hours and object to anything you do not want.',
       'The Publisher posts through the official platform APIs only, at the times that work for your account.',
@@ -158,18 +158,18 @@ const WEEK_ONE: readonly TimelineDay[] = [
   },
   {
     when: 'Day 4',
-    what: 'Posting starts, several times a day, to your own accounts.',
-    who: 'Publisher',
+    what: 'Your first approved videos arrive, ready to post to your own accounts. We post for you once each platform has approved our app.',
+    who: 'Our team',
   },
   {
     when: 'Day 4–17',
     what: 'The 14-day baseline runs. We do not propose targets before we have measured you.',
-    who: 'Performance Analyst',
+    who: 'Our team, from your accounts’ own numbers',
   },
   {
     when: 'Day 18',
     what: 'Targets are proposed from your baseline and your niche’s benchmarks. You approve or change them.',
-    who: 'Performance Analyst, then you',
+    who: 'Our team, then you',
   },
 ]
 

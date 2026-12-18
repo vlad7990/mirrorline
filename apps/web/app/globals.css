@@ -564,24 +564,27 @@
 /* The three sizes the brief names. The image fills its face, and the face is
    what these move, so the `srcset` in `MiloAvatar` and these widths describe
    one box. */
+/* Smaller since D176: at 112px he covered the pricing card's "See what each
+   tier includes" action and the hero reel's duration badge. 56 / 64 / 72px
+   keeps the face readable and the AI chip legible at every size. */
 .milo-launcher-image {
   display: block;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 3.5rem;
+  height: 3.5rem;
   border-radius: 9999px;
 }
 
 @media (width >= 40rem) {
   .milo-launcher-image {
-    width: 5.5rem;
-    height: 5.5rem;
+    width: 4rem;
+    height: 4rem;
   }
 }
 
 @media (width >= 64rem) {
   .milo-launcher-image {
-    width: 7rem;
-    height: 7rem;
+    width: 4.5rem;
+    height: 4.5rem;
   }
 }
 
@@ -1124,4 +1127,11 @@
     font-family: var(--font-serif);
     font-weight: 400;
   }
+}
+
+/* D176: the home page's section rail jumps to section headings. The site
+   header is fixed and two rows tall, so a heading landed on by an anchor
+   would otherwise sit underneath it. */
+h2[id$='-heading'] {
+  scroll-margin-top: 9rem;
 }
