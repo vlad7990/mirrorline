@@ -1,19 +1,28 @@
 /**
- * /niche-scan/sample — what a scan report actually looks like (16 §4).
+ * /niche-scan/sample — what you actually get, step by step (D179).
  *
- * **Every figure is invented, and the page says so repeatedly.** This is the
- * most dangerous page on the site for non-negotiable 7: a report full of
- * plausible numbers is exactly the thing a reader screenshots and quotes
- * back. So the sample label sits in the hero, above the recipes, and beside
- * the account summary.
+ * This page used to draw its own report: fit scores, views per follower, five
+ * recipes. None of that is what the scan produces or the $79 report contains
+ * (D164, D177), so the page taught visitors to expect a document they would
+ * not receive. It now renders **the real components** on the labelled sample
+ * findings in `canned.ts`:
  *
- * The fictional account is deliberately a **plain trade nobody could mistake
- * for a vertical we specialise in** — a bookkeeping practice — and the
- * recipes are formats rather than industry advice. The point being made is
- * that the method travels.
+ * 1. `ShortlistDocument` — the free Niche Shortlist, from
+ *    `shortlistFromFindings`.
+ * 2. `ReportDocument` — the $79 report, through `readReportView`, exactly as a
+ *    client's renders, with `isSample: true` and the brand check off (no model
+ *    call per page view; the sample is never publishable anyway).
+ *
+ * The same fictional account runs through both, so the page shows the ladder
+ * itself: the shortlist names the formats, the report writes the briefs.
+ *
+ * Nothing here can show the guarantee: `readReportView` holds it unless a
+ * caller passes `guaranteeReleased`, and this caller does not (D167).
+ * Every source in the sample is an `example.com` address and says
+ * "Sample data — not a real source", which `synthetic-guard.ts` keeps out of
+ * any customer report.
  */
 
-import { Card } from '@mirrorline/ui'
 import type { Metadata } from 'next'
 import * as React from 'react'
 
@@ -22,6 +31,13 @@ import { PAGE_CTAS, PageCta } from '@/components/marketing/kit/page-cta'
 import { PageHeroFrames } from '@/components/marketing/kit/page-hero-frames'
 import { PAGE_HERO_FRAMES, allocateFrames } from '@/components/marketing/kit/page-media'
 import { SampleDataLabel, Section, SectionHeading } from '@/components/marketing/primitives'
+import { ReportDocument } from '@/components/report/report-document'
+import { ShortlistDocument } from '@/components/shortlist/shortlist-document'
+import { SAMPLE_REPORT } from '@/lib/niche-scan/canned'
+import { readReportView } from '@/lib/report/read-report-view'
+import { shortlistFromFindings } from '@/lib/shortlist/shortlist'
+import { EMPTY_PROFILE } from '@/lib/workspace/client-profile'
+import type { StoredNicheReport } from '@/lib/workspace/read-niche-report'
 
 /** Three for the wall, three for the corner card. 19 v3 §hero, D69. */
 const [WALL_FRAMES = [], INSET_FRAMES = []] = allocateFrames(
@@ -29,198 +45,98 @@ const [WALL_FRAMES = [], INSET_FRAMES = []] = allocateFrames(
   PAGE_HERO_FRAMES['niche-scan-sample'].offset,
 )
 
+/** Chosen because it is nobody's idea of a social-media business. */
+const SAMPLE_NICHE = 'a fictional two-person bookkeeping practice'
+
+/** The stored-report shape the studio reads, wrapped round the canned findings. */
+const SAMPLE_STORED_REPORT: StoredNicheReport = {
+  id: 'sample-report',
+  niche: 'A fictional two-person bookkeeping practice',
+  status: 'complete',
+  createdAt: '2026-11-10T09:00:00Z',
+  completedAt: '2026-11-10T09:00:00Z',
+  error: null,
+  findings: SAMPLE_REPORT,
+}
+
 export const metadata: Metadata = {
-  title: 'Sample Niche Scan',
+  title: 'Sample Niche Shortlist and report',
   description:
-    'An example of the report a Niche Scan returns: format recipes ranked by fit, with why each is growing and how we would make it yours. Every figure on this page is invented.',
+    'What you actually get: the free Niche Shortlist, then the $79 Niche Scan report, shown for a fictional account. Everything on this page is sample data.',
 }
 
-interface Recipe {
-  readonly name: string
-  readonly fit: number
-  readonly viewsPerFollower: string
-  readonly length: string
-  readonly why: string
-  readonly beats: readonly string[]
-  readonly yours: string
-}
+export default async function SampleScanPage() {
+  const shortlist = shortlistFromFindings({
+    findings: SAMPLE_REPORT,
+    preparedFor: SAMPLE_NICHE,
+    isSample: true,
+  })
 
-/** Formats, not industry advice. Each one travels to any trade. */
-const RECIPES: readonly Recipe[] = [
-  {
-    name: 'Myth vs fact',
-    fit: 91,
-    viewsPerFollower: '7.4×',
-    length: '0:28',
-    why: 'It names something the audience already half-believes, then corrects it in one line. The disagreement is what gets it sent on.',
-    beats: [
-      'The myth, on screen',
-      '“Here’s what’s actually true”',
-      'One piece of proof',
-      'What to do instead',
-    ],
-    yours: 'The thing clients say to you most often that is not quite right. You almost certainly have five.',
-  },
-  {
-    name: 'What this should cost',
-    fit: 86,
-    viewsPerFollower: '5.1×',
-    length: '0:34',
-    why: 'Price is the question everyone has and nobody asks first. Answering it unprompted reads as confidence rather than as a pitch.',
-    beats: ['The number, said plainly', 'What changes it', 'What a bad deal looks like', 'How to check'],
-    yours: 'A real range from your own work, with the honest caveats. Never a figure you would not stand behind.',
-  },
-  {
-    name: 'Three mistakes',
-    fit: 82,
-    viewsPerFollower: '4.6×',
-    length: '0:41',
-    why: 'A count sets an expectation the viewer stays for. The third is the one worth watching to, so it carries the payoff.',
-    beats: ['“Three things people get wrong”', 'One, quickly', 'Two, quickly', 'Three, with the detail'],
-    yours: 'The mistakes you fix for people every week. Specific beats clever.',
-  },
-  {
-    name: 'A day of the work',
-    fit: 74,
-    viewsPerFollower: '3.2×',
-    length: '0:52',
-    why: 'People follow a person doing a job more readily than a business describing one. It builds the account rather than any single post.',
-    beats: ['Where you start', 'The awkward middle', 'What finished looks like', 'What you would change'],
-    yours: 'One real job, filmed on a phone, with nothing tidied up for the camera.',
-  },
-  {
-    name: 'Answering a real question',
-    fit: 71,
-    viewsPerFollower: '2.9×',
-    length: '0:26',
-    why: 'The question on screen does the targeting: anyone who has asked it stops. It is also the easiest format to make consistently.',
-    beats: ['The question, verbatim', 'The short answer', 'The caveat', 'Where to ask yours'],
-    yours: 'Your inbox. Every question someone emailed you is a post you have already written.',
-  },
-]
+  const { view, snapshot } = await readReportView({
+    workspaceId: 'sample',
+    report: SAMPLE_STORED_REPORT,
+    profile: EMPTY_PROFILE,
+    isSample: true,
+    runBrandCheck: false,
+  })
 
-const ACCOUNT_SUMMARY = [
-  { label: 'Niche, as typed', value: 'Bookkeeping for tradespeople' },
-  { label: 'Account type', value: 'Business, existing' },
-  { label: 'Goal', value: 'Leads and enquiries' },
-  { label: 'Examples reviewed', value: '30' },
-] as const
-
-export default function SampleScanPage() {
   return (
     <>
       <PageHeroFrames
-        eyebrow="Sample report"
+        eyebrow="Sample"
         title={
           <>
-            What a scan <span className="gold-phrase">comes back with.</span>
+            What you actually get, <span className="gold-phrase">step by step.</span>
           </>
         }
-        lead="This is an example for a fictional two-person bookkeeping practice. Every figure on this page is invented — it shows the shape of the report, not a result anyone achieved."
+        lead="One fictional account, run through both steps: first the free Niche Shortlist, then the $79 report it leads to. These are the same documents a client receives, drawn by the same code. Every post, source and date on this page is sample data."
         frames={WALL_FRAMES}
         inset={
-          <HeroInset caption="Three frames, as invented as the figures">
+          <HeroInset caption="Three frames, as invented as the account">
             <InsetCycle frames={INSET_FRAMES} />
           </HeroInset>
         }
       />
 
-      <Section aria-labelledby="account-heading">
+      <Section aria-labelledby="shortlist-heading">
         <SectionHeading
-          id="account-heading"
-          eyebrow="The account scanned"
-          title="A fictional bookkeeping practice"
-          lead="Chosen because it is nobody’s idea of a social-media business. If the method works here it works anywhere, which is the whole claim behind not having industry pages."
-          headingClassName="text-site-h2 font-serif"
-          aside={<SampleDataLabel />}
-        />
-        <dl className="m-0 mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
-          {ACCOUNT_SUMMARY.map((item) => (
-            <div key={item.label} className="flex flex-col gap-1 bg-surface p-5">
-              <dt className="text-caption text-text-muted">{item.label}</dt>
-              <dd className="machine m-0 text-mono text-text">{item.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
-
-      <Section className="band-snow" aria-labelledby="recipes-heading">
-        <SectionHeading
-          id="recipes-heading"
-          eyebrow="The recipes"
+          id="shortlist-heading"
+          eyebrow="Step 1 · Free"
+          rail
           title={
             <>
-              Five formats, <span className="gold-phrase">ranked by fit.</span>
+              The Niche Shortlist. <span className="gold-phrase">What is growing.</span>
             </>
           }
-          lead="Ranked by views per follower over thirty days, not by follower count — a small account getting ten times its following is a better model than a huge one coasting."
           headingClassName="text-site-h2 font-serif"
+          lead="Up to three formats, each with a public post that shows it, our pick of where to start, and one sample recipe. One page, within three business days."
           aside={<SampleDataLabel />}
         />
-        <ul className="m-0 mt-10 flex list-none flex-col gap-5 p-0">
-          {RECIPES.map((recipe, position) => (
-            <li
-              key={recipe.name}
-              className="reveal-item"
-              style={{ '--index': position % 3 } as React.CSSProperties}
-            >
-              <Card className="grid gap-5 lg:grid-cols-12">
-                <div className="flex flex-col gap-2 lg:col-span-4">
-                  <div className="flex items-baseline gap-3">
-                    <span className="machine text-mono text-gold-text">
-                      {String(position + 1).padStart(2, '0')}
-                    </span>
-                    <h3 className="m-0 font-heading text-title text-text">{recipe.name}</h3>
-                  </div>
-                  <dl className="m-0 grid grid-cols-3 gap-3 rounded-md bg-surface-subtle p-3">
-                    {[
-                      { label: 'Fit', value: `${recipe.fit}/100` },
-                      { label: 'Views / follower', value: recipe.viewsPerFollower },
-                      { label: 'Length', value: recipe.length },
-                    ].map((stat) => (
-                      <div key={stat.label} className="flex flex-col gap-0.5">
-                        <dt className="text-caption text-text-muted">{stat.label}</dt>
-                        <dd className="machine m-0 text-mono text-text">{stat.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-
-                <div className="flex flex-col gap-3 lg:col-span-4">
-                  <div className="flex flex-col gap-1">
-                    <span className="eyebrow">Why it is growing</span>
-                    <p className="m-0 text-meta text-text-muted">{recipe.why}</p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="eyebrow">How we would make it yours</span>
-                    <p className="m-0 text-meta text-text-muted">{recipe.yours}</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 lg:col-span-4">
-                  <span className="eyebrow">The beats</span>
-                  {/* An abstract storyboard, never a frame of anyone's video
-                      (DESIGN.md: "Don't show a trend as someone else's
-                      video"). The scan stores links and descriptions only. */}
-                  <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-                    {recipe.beats.map((beat, beatPosition) => (
-                      <li key={beat} className="flex items-center gap-3">
-                        <span className="machine w-5 shrink-0 text-mono text-text-muted">
-                          {beatPosition + 1}
-                        </span>
-                        <span className="h-6 w-1 shrink-0 rounded-full bg-accent" />
-                        <span className="min-w-0 text-meta text-text">{beat}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-10 max-w-[56rem]">
+          <ShortlistDocument shortlist={shortlist} />
+        </div>
       </Section>
 
-      <Section tone="subtle" size="md" aria-labelledby="caveat-heading">
+      <Section tone="subtle" aria-labelledby="report-heading">
+        <SectionHeading
+          id="report-heading"
+          eyebrow="Step 2 · $79"
+          rail
+          title={
+            <>
+              The Niche Scan report. <span className="gold-phrase">What you film.</span>
+            </>
+          }
+          headingClassName="text-site-h2 font-serif"
+          lead="The same formats, researched in full and written up as briefs you can film. This is the report exactly as a client reads it, in 24–48 hours, with a 15-minute walkthrough."
+          aside={<SampleDataLabel />}
+        />
+        <div className="mt-10 max-w-[56rem] rounded-xl border border-border bg-surface p-6 sm:p-10">
+          <ReportDocument snapshot={snapshot} timeZone={null} view={view} />
+        </div>
+      </Section>
+
+      <Section size="md" aria-labelledby="caveat-heading">
         <SectionHeading
           id="caveat-heading"
           eyebrow="What this is not"
@@ -228,10 +144,11 @@ export default function SampleScanPage() {
           headingClassName="text-site-h2 font-serif"
         />
         <p className="mt-6 mb-0 max-w-[72ch] text-body text-text-muted">
-          A scan tells you what is working in your niche right now and how we would adapt it. It
-          does not tell you how many followers or leads you will get, because nobody can honestly
-          say that about an audience they have not met. Your own targets come later, from a
-          fourteen-day baseline of your actual account, and you approve them.
+          Neither document tells you how many followers or leads you will get, because nobody can
+          honestly say that about an audience they have not met. They tell you what is working in
+          your niche now, with the posts that show it, and how we would make it yours. Your own
+          targets come later, from a fourteen-day baseline of your actual account, and you approve
+          them.
         </p>
       </Section>
 

@@ -12936,3 +12936,48 @@ reading both columns from `PRICING_TIERS`.
 - The changelog's past entry keeps "free Niche Scan": it records what shipped
   then.
 - `/niche-scan/sample` still needs rebuilding from the real report (D177).
+
+## D179 — the sample page renders the real documents; the shortlist is a component
+
+**18 December 2026.** Vlad: show the report before one has been generated for
+a client, and build the shortlist template. Both, here.
+
+### The sample page shows the real report
+
+`/niche-scan/sample` drew its own report — fit scores, views per follower,
+five recipes — which is neither what the scan produces nor what the $79 report
+contains (D164, D177). It now renders **the real components** on the labelled
+findings in `canned.ts`: `ShortlistDocument` (step 1, free), then
+`ReportDocument` through `readReportView` (step 2, $79), the same fictional
+bookkeeping practice through both. `isSample: true`, `runBrandCheck: false`
+(no model call per page view; the module note on `read-report-view.ts`
+already names this caller), and no `guaranteeReleased`, so the guarantee stays
+held (D167). Every source is an `example.com` address labelled sample data.
+The page's closing band moves to the $79 report, like `/niche-scan`.
+
+### The shortlist is `shortlistFromFindings` plus `ShortlistDocument`
+
+A pure function over `NicheReportFindings`, so a real scan produces a real
+shortlist with no second template. Rules, each tested:
+
+- up to three formats, **each with a linked public post**; a format without
+  one is left out, and fewer than three is said, never padded (§2.1, §9);
+- names and one line each — **no beats** for the client's own formats; those
+  are the brief, which is the report;
+- one fixed **sample recipe** that is never one of their formats;
+- no views, ratios or fit numbers (D164);
+- dated by the latest post it holds, not the page view; "this list ages" is
+  the only nudge — no countdowns, no blurred previews.
+
+The upsell box lists `REPORT_TIER.includes` and the credit from the price
+list, so it cannot drift from /pricing.
+
+### The operator's route
+
+`/app/report/[reportId]/shortlist`: the owner's workspace, that scan's
+findings, `ShortlistDocument`, and the existing print-to-PDF mechanism. Run
+the scan, open the shortlist, save as PDF, email it. Same access rule as the
+report page; no model call.
+
+`youtube-claims.test.ts` allow-lists the component: it names YouTube as a
+place the *evidence* was posted, the opposite direction to publishing.

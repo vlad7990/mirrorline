@@ -61,6 +61,8 @@ const NOT_A_POSTING_CLAIM: Readonly<Record<string, string>> = {
   'niche-scan/report.test.ts':
     'Quotes "YouTube Data API search" because that is one of the Niche Scan\'s allowed sources (12 §1), and uses the word "post" because the thing it validates is a link to one. A source we read a format *from* is the opposite direction to a destination we publish *to*.',
   'copy/platform-limits.test.ts': 'Tests the caveat, so it quotes both halves on purpose.',
+  'shortlist/shortlist-document.tsx':
+    'Names YouTube in a label lookup for the *evidence* — "a public YouTube post" is a post somebody else made that the shortlist links to as proof a format is growing. A source we read from, the opposite direction to a destination we publish to.',
   'app/(marketing)/pricing/page.tsx':
     'Names YouTube only in its own doc comment. The rendered page carries the caveat through <LongFormAddon />, and the test below checks that rather than taking it on trust.',
 }
