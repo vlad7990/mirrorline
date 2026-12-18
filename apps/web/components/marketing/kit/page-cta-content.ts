@@ -39,6 +39,13 @@ export interface PageCtaContent {
    * duration itself.
    */
   readonly lead: string
+  /**
+   * Which rung of the ladder this page closes on. Every page closes on the
+   * Pilot except the free scan's, whose next step is the $79 report (D177):
+   * a visitor who has just asked for the free scan is not one step from a
+   * $750 decision. Defaults to `'pilot'`.
+   */
+  readonly step?: 'pilot' | 'report'
   /** Where "Next" points, carrying the reader on around the site. */
   readonly next?: { readonly href: string; readonly label: string }
 }
@@ -77,7 +84,8 @@ export const PAGE_CTAS = {
   'niche-scan': {
     title: 'The scan comes first,',
     accent: 'and it is free.',
-    lead: 'We research your niche before anyone signs anything, because a plan written without it is a guess. If the recipes look right:',
+    lead: 'We research your niche before anyone signs anything, because a plan written without it is a guess. If the shortlist looks right, the next step is:',
+    step: 'report',
     next: { href: '/how-it-works', label: 'How it works' },
   },
   resources: {
@@ -119,8 +127,9 @@ export const PAGE_CTAS = {
   'niche-scan-sample': {
     title: 'That was somebody else’s niche.',
     accent: 'Yours takes a minute.',
-    lead: 'Every figure above is invented, because it belongs to an account that does not exist. The scan we run for you reads your real niche and costs nothing:',
-    next: { href: '/niche-scan', label: 'Start the scan' },
+    lead: 'Everything above is sample data, because it belongs to an account that does not exist. Your shortlist reads your real niche and costs nothing; when it looks right, the next step is:',
+    step: 'report',
+    next: { href: '/niche-scan', label: 'Get your free shortlist' },
   },
   agents: {
     title: 'Seven agents, one loop,',

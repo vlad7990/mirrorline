@@ -413,7 +413,7 @@ export function cannedSiteAnswer(question: string): CopilotAnswer {
     }
 
     return siteAnswer({
-      text: 'That is not something I can answer from our own pages, and I am not going to guess at it. I only read what we have published. A person can answer it properly — the Niche Scan is the quickest way to get one looking at your account.',
+      text: 'That is not something I can answer from our own pages, and I am not going to guess at it. I only read what we have published. A person can answer it properly — the free Niche Shortlist is the quickest way to get one looking at your account.',
       citations: [],
       proposals: [],
       refusal: 'outside-corpus',

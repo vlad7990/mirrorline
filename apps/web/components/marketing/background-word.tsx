@@ -6,7 +6,7 @@
  * "trial on one band first", and the second instruction is the one worth
  * following: this is a device that either reads as scale or reads as a
  * mistake, and three shipped at once is three to undo. The band chosen is
- * "Nothing reaches your calendar unchecked" — PROVEN — because it is the one
+ * "Nothing reaches your calendar unchecked" — CHECKED (it read PROVEN until the band was found to sit on sample data) — because it is the one
  * argument section carrying no other motion. The hero, the Output sequence
  * and the metrics band each already have something moving, and a second slow
  * layer behind any of those is two parallaxes disagreeing about depth.

@@ -115,7 +115,7 @@ export function SiteHeader() {
           well in the header's own flow. */}
       <div className="flex min-h-10 items-center justify-center gap-2 bg-gold-gradient px-5 py-2 text-center">
         <p className="m-0 text-label font-semibold text-ink-900">
-          Now booking pilots · the Niche Scan is free
+          Now booking pilots · the Niche Shortlist is free
         </p>
         <Link
           href="/pricing"

@@ -40,7 +40,7 @@ const ROUTES: readonly Route[] = [
   {
     id: 'pilot',
     title: 'You want to start',
-    body: 'The fastest route is the free Niche Scan — it costs nothing and tells you what we would make before you decide anything. If you would rather talk first, say so and we will propose times.',
+    body: 'The fastest route is the free Niche Shortlist — it costs nothing and tells you what we would make before you decide anything. If you would rather talk first, say so and we will propose times.',
   },
   {
     id: 'question',

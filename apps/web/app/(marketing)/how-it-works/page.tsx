@@ -73,9 +73,9 @@ const PHASES: readonly Phase[] = [
     lead: 'Before anything is made, we find out what is actually working where you are.',
     steps: [
       'You describe your niche in your own words and name up to three accounts you admire.',
-      'Trend Scout reads the platforms’ own trend tools, ad libraries and public APIs, and a strategist reviews up to thirty examples by hand.',
-      'Everything is ranked by views per follower over 30 days, not by follower count.',
-      'You get five to ten format recipes, each with why it is growing and how we would make it yours.',
+      'Trend Scout reads public pages — the platforms’ public trend and ad-library pages and public posts — and a strategist reviews what it found by hand.',
+      'What we saw is kept apart from general guidance, and a number we could not check is left out rather than estimated.',
+      'The free scan is a one-page PDF with up to three format opportunities, one complete recipe and one recommendation. The $79 report goes further: three formats, each with a ready-to-film brief.',
     ],
     agents: 'Trend Scout',
   },
@@ -100,7 +100,7 @@ const PHASES: readonly Phase[] = [
     id: 'post',
     number: '03',
     title: 'Post & prove',
-    lead: 'Several posts a day to accounts you own, and a weekly ledger that ends at money.',
+    lead: 'A cadence set by quality and your niche, for accounts you own, and a weekly ledger that ends at money.',
     steps: [
       'Everything lands on a calendar first. You approve each post, or let them go after 24 hours and object to anything you do not want.',
       'The Publisher posts through the official platform APIs only, at the times that work for your account.',
@@ -158,18 +158,18 @@ const WEEK_ONE: readonly TimelineDay[] = [
   },
   {
     when: 'Day 4',
-    what: 'Posting starts, several times a day, to your own accounts.',
-    who: 'Publisher',
+    what: 'Your first approved videos arrive, ready to post to your own accounts. We post for you once each platform has approved our app.',
+    who: 'Our team',
   },
   {
     when: 'Day 4–17',
     what: 'The 14-day baseline runs. We do not propose targets before we have measured you.',
-    who: 'Performance Analyst',
+    who: 'Our team, from your accounts’ own numbers',
   },
   {
     when: 'Day 18',
     what: 'Targets are proposed from your baseline and your niche’s benchmarks. You approve or change them.',
-    who: 'Performance Analyst, then you',
+    who: 'Our team, then you',
   },
 ]
 
@@ -186,10 +186,9 @@ function ScanVisual() {
     <Card className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="eyebrow">One recipe, of five to ten</span>
+          <span className="eyebrow">A sample recipe</span>
           <h3 className="m-0 font-heading text-subtitle text-text">{recipe.format}</h3>
         </div>
-        <span className="machine shrink-0 text-mono text-success">{recipe.growthLabel}</span>
       </div>
 
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -208,8 +207,8 @@ function ScanVisual() {
 
       <p className="m-0 text-meta text-text-muted">{recipe.whyItWorks}</p>
       <p className="m-0 border-t border-border pt-3 text-caption text-text-muted">
-        <span className="machine">{recipe.viewsPerFollower}×</span> views per follower in this
-        niche · sample data from a fictional demo account
+        Sample recipe from a fictional demo account. In a real scan, each format links to the
+        public posts that show it.
       </p>
     </Card>
   )

@@ -6,13 +6,19 @@
  */
 
 import { trends } from '@mirrorline/mock'
-import { Card } from '@mirrorline/ui'
+import { Button, Card } from '@mirrorline/ui'
+import { ArrowDown } from 'lucide-react'
 import type { Metadata } from 'next'
 import * as React from 'react'
 
-import { SCAN_STEPS } from '@/components/marketing/home/problem-content'
+import {
+  FREE_SCAN_DELIVERABLE,
+  FREE_SCAN_TURNAROUND,
+  SCAN_STEPS,
+} from '@/components/marketing/home/problem-content'
 import { HeroInset, InsetCycle } from '@/components/marketing/kit/hero-inset'
 import { PAGE_CTAS, PageCta } from '@/components/marketing/kit/page-cta'
+import { REPORT_TIER, TEASER_TIER } from '@/components/marketing/pricing-tiers'
 import { PageHeroImage } from '@/components/marketing/kit/page-hero-image'
 import { PAGE_HERO_IMAGES, allocateFrames } from '@/components/marketing/kit/page-media'
 import { Section, SectionHeading } from '@/components/marketing/primitives'
@@ -33,26 +39,34 @@ const [INSET_FRAMES = []] = allocateFrames([3], 9)
 const SAMPLE_RECIPES = trends.slice(0, 3)
 
 export const metadata: Metadata = {
-  title: 'Free Niche Scan',
+  title: 'Free Niche Shortlist',
   description:
-    'Tell us what you do, in your own words. We find what is actually growing in your niche and send back five to ten format recipes, with why each works and how we would make it yours.',
+    'Tell us what you do, in your own words. A strategist and our Trend Scout look at what is growing in your niche and send back a free one-page shortlist: up to three formats with the public posts that show them, and our pick of where to start.',
 }
 
 export default function NicheScanPage() {
   return (
     <>
       <PageHeroImage
-        eyebrow="Free Niche Scan"
+        eyebrow="Free Niche Shortlist"
         title={
           <>
             What is working in your niche, <span className="gold-phrase">before you pay us.</span>
           </>
         }
-        lead="A strategist and our Trend Scout look at what is actually growing where you are, and send back the format recipes. It costs nothing, there is no call attached, and you could use it without us."
+        lead={`A strategist and our Trend Scout look at what is actually growing where you are, and send back ${FREE_SCAN_DELIVERABLE} — ${FREE_SCAN_TURNAROUND}. It costs nothing, there is no call attached, and you could use it without us.`}
         image={PAGE_HERO_IMAGES['niche-scan']}
+        action={
+          <Button asChild variant="gold" size="lg" className="press">
+            <a href="#form-heading">
+              Get my free shortlist
+              <ArrowDown aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            </a>
+          </Button>
+        }
         index={SCAN_STEPS.map((step) => ({ number: step.number, title: step.title }))}
         inset={
-          <HeroInset caption="Three accounts the scan has been run for.">
+          <HeroInset caption="AI-generated samples, not accounts we have scanned.">
             <InsetCycle frames={INSET_FRAMES} />
           </HeroInset>
         }
@@ -60,7 +74,7 @@ export default function NicheScanPage() {
 
       <Section aria-labelledby="form-heading">
         <h2 id="form-heading" className="sr-only">
-          Request a Niche Scan
+          Request your Niche Shortlist
         </h2>
         <div className="grid gap-10 lg:grid-cols-[1fr_0.9fr] lg:gap-14">
           <ScanForm />
@@ -104,10 +118,11 @@ export default function NicheScanPage() {
                 Where the scan does not look
               </h3>
               <p className="m-0 text-meta text-text-muted">
-                We read public trend tools, ad libraries and official APIs, and a strategist reviews
-                up to thirty public examples by hand. We never scrape private data, never log into
-                anyone else’s account, and never download or store another creator’s video or
-                audio. What we keep is a link and a description of the format — never the media.
+                We read public pages — the platforms’ public trend and ad-library pages and public
+                posts — and a strategist reviews what was found by hand. We never scrape private
+                data, never log into anyone else’s account, and never download or store another
+                creator’s video or audio. What we keep is a link and a description of the format —
+                never the media.
               </p>
             </div>
           </div>
@@ -121,15 +136,15 @@ export default function NicheScanPage() {
       <Section tone="subtle" aria-labelledby="recipes-heading">
         <SectionHeading
           id="recipes-heading"
-          eyebrow="What comes back"
+          eyebrow="What a recipe looks like"
           rail
           title={
             <>
-              Five to ten recipes. <span className="gold-phrase">Here are three.</span>
+              A shape you can film, <span className="gold-phrase">not a clip to copy.</span>
             </>
           }
           headingClassName="text-site-h2"
-          lead="Each one is a structure with its beats, why it is growing, and how well it fits the account. A recipe is a shape — never somebody else's video, and never their footage."
+          lead="Your shortlist carries one sample recipe like these, so you can see the shape. The $79 report writes one for each of your three formats, as a brief you can film. A recipe is a structure with its beats and why it fits — never somebody else's video, and never their footage. These three are samples."
         />
         <ul className="m-0 mt-10 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-3">
           {SAMPLE_RECIPES.map((recipe, position) => (
@@ -139,12 +154,9 @@ export default function NicheScanPage() {
               style={{ '--index': position } as React.CSSProperties}
             >
               <Card className="flex h-full flex-col gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="m-0 font-heading text-subtitle text-text">{recipe.format}</h3>
-                  <span className="machine shrink-0 text-mono text-success">
-                    {recipe.growthLabel}
-                  </span>
-                </div>
+                {/* No growth figure (D177). The scan does not measure one, and a
+                    "+340%" beside a sample teaches a reader to expect it. */}
+                <h3 className="m-0 font-heading text-subtitle text-text">{recipe.format}</h3>
 
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">
                   {recipe.beats.map((beat) => (
@@ -162,8 +174,8 @@ export default function NicheScanPage() {
 
                 <p className="m-0 text-meta text-text-muted">{recipe.whyItWorks}</p>
                 <p className="m-0 mt-auto border-t border-border pt-3 text-caption text-text-muted">
-                  <span className="machine">{recipe.viewsPerFollower}x</span> views per follower in
-                  this niche &middot; sample data from a fictional demo account
+                  Sample recipe from a fictional demo account. In a real scan, each format links to
+                  the public posts that show it.
                 </p>
               </Card>
             </li>
@@ -171,7 +183,70 @@ export default function NicheScanPage() {
         </ul>
       </Section>
 
+      <ShortlistVsReport />
+
       <PageCta cta={PAGE_CTAS['niche-scan']} />
     </>
+  )
+}
+
+/**
+ * The shortlist beside the report (D178).
+ *
+ * The free step and the paid one used to share a name and nearly a headline,
+ * which made the $79 report read as the free thing with a price on it. Side
+ * by side, the shortlist is the "what" and the report is the "how". Both
+ * columns read from `PRICING_TIERS`, so this block and /pricing cannot drift
+ * apart.
+ */
+function ShortlistVsReport() {
+  const columns = [
+    { tier: TEASER_TIER, kicker: 'Free', note: 'What is growing, and the posts that prove it.' },
+    { tier: REPORT_TIER, kicker: REPORT_TIER.price, note: 'What you film, written for you.' },
+  ] as const
+
+  return (
+    <Section aria-labelledby="compare-heading">
+      <SectionHeading
+        id="compare-heading"
+        eyebrow="Shortlist or report"
+        rail
+        title={
+          <>
+            The shortlist shows you what. <span className="gold-phrase">The report shows you how.</span>
+          </>
+        }
+        headingClassName="text-site-h2"
+        lead="Start with the free shortlist. If the formats on it look right, the $79 report turns each one into a brief you can film this week — and its price is credited once against a pilot."
+      />
+      <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+        {columns.map(({ tier, kicker, note }) => (
+          <Card
+            key={tier.id}
+            className={
+              tier.id === 'report'
+                ? 'flex flex-col gap-4 border-gold'
+                : 'flex flex-col gap-4'
+            }
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="m-0 font-heading text-title text-text">{tier.name}</h3>
+              <span className="machine shrink-0 text-mono font-semibold text-text">{kicker}</span>
+            </div>
+            <p className="m-0 text-meta text-text-muted">{note}</p>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {tier.includes.map((item) => (
+                <li
+                  key={item}
+                  className="border-b border-border pb-2 text-meta text-text last:border-b-0 last:pb-0"
+                >
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ))}
+      </div>
+    </Section>
   )
 }

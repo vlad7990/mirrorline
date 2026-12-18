@@ -29,7 +29,7 @@ export const BILLING_PROMISES: readonly BillingPromise[] = [
   {
     id: 'no-credits',
     title: 'No credits',
-    body: 'Nothing is metered by the minute and nothing you have paid for expires at the end of a month. One flat price, and the posts it buys are written on the plan.',
+    body: 'Nothing is metered by the minute and nothing you have paid for expires at the end of a month. One flat price, and what it buys is agreed with you in writing before any work starts.',
   },
   {
     id: 'cancel-in-one-click',
