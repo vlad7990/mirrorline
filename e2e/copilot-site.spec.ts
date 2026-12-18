@@ -31,7 +31,7 @@ async function dismissBanner(page: Page) {
   // Decline, deliberately: the stricter of the two answers must still open
   // the co-pilot, or the gate would be rewarding consent rather than waiting
   // for a decision.
-  await page.getByRole('button', { name: 'Essential only' }).click()
+  await page.getByRole('button', { name: 'OK', exact: true }).click()
 }
 
 function launcher(page: Page) {
@@ -177,8 +177,8 @@ test.describe('the greeting', () => {
 
 test.describe('the size, and the room around him', () => {
   const CASES = [
-    { width: 1440, face: 112, gap: 24, label: true },
-    { width: 390, face: 72, gap: 16, label: false },
+    { width: 1440, face: 72, gap: 24, label: true },
+    { width: 390, face: 56, gap: 16, label: false },
   ] as const
 
   for (const { width, face, gap, label } of CASES) {

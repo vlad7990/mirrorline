@@ -37,11 +37,31 @@ export interface PublicAgent {
    * shared row. Neither line claims anything the shared row does not.
    */
   readonly metric: string
+  /**
+   * What a client gets from this agent **today**, not in the finished loop.
+   *
+   * The loop below describes the product as specified; not every step runs
+   * yet. Without this field the page presents the whole loop as working, which
+   * non-negotiable 7 rules out. `live` runs in the product now; `team` is done
+   * by our team, by hand, during a Pilot; `roadmap` is not built. A test
+   * asserts every agent carries one.
+   */
+  readonly availability: AgentAvailability
+}
+
+export type AgentAvailability = 'live' | 'team' | 'roadmap'
+
+/** The words shown beside an agent's name for each availability. */
+export const AVAILABILITY_LABEL: Readonly<Record<AgentAvailability, string>> = {
+  live: 'Live',
+  team: 'Done by our team in your pilot',
+  roadmap: 'On our roadmap',
 }
 
 export const PUBLIC_AGENTS: readonly PublicAgent[] = [
   {
     id: 'trend-scout',
+    availability: 'live',
     step: 1,
     name: 'Trend Scout',
     short:
@@ -52,10 +72,11 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
     inLoop:
       'Starts the week. Hands its recipes to the Remake Producer, and takes its ranking of what worked from the Performance Analyst.',
     metric:
-      'the Niche Scan benchmarks — views per follower, typical hold, length — that seed your targets.',
+      'the Niche Scan evidence — which public posts show each format, and what is guidance rather than observation.',
   },
   {
     id: 'remake-producer',
+    availability: 'live',
     step: 2,
     name: 'Remake Producer',
     short: 'Rebuilds a rising format as your own video: new script, your footage.',
@@ -69,6 +90,7 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
   },
   {
     id: 'multiplier',
+    availability: 'team',
     step: 3,
     name: 'Multiplier',
     short: 'Turns one long video into 8 to 15 genuinely different cuts.',
@@ -81,6 +103,7 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
   },
   {
     id: 'compliance',
+    availability: 'live',
     step: 4,
     name: 'Compliance',
     short: 'Checks every video before it can be scheduled, and says why.',
@@ -93,6 +116,7 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
   },
   {
     id: 'client-concierge',
+    availability: 'team',
     step: 5,
     name: 'Client Concierge',
     short: 'Brings you the approvals, answers your questions, writes the weekly report.',
@@ -104,12 +128,13 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
   },
   {
     id: 'publisher',
+    availability: 'roadmap',
     step: 6,
     name: 'Publisher',
     short: 'Posts to the accounts you connected, through the official APIs.',
-    does: 'Puts approved posts out several times a day at the times that have worked for your audience, through the Instagram, TikTok and YouTube APIs, and records the platform ID of each post.',
+    does: 'Will put approved posts out at the cadence agreed for your account, through the Instagram, TikTok and YouTube APIs, and record the platform ID of each post. Until then, approved videos are delivered to you as files, ready to post.',
     limit:
-      'Accounts you own and connected, only. It starts at one to three posts a day per platform, far below what the platforms allow. TikTok posts and YouTube uploads both stay private until those platforms have approved our app.',
+      'Accounts you own and connected, only. The cadence is set by quality and your niche, never by a quota, and stays far below what the platforms allow. Nothing is posted directly until each platform has approved our app.',
     inLoop:
       'The end of the outward journey. Its published posts become the Performance Analyst’s input.',
     metric:
@@ -117,6 +142,7 @@ export const PUBLIC_AGENTS: readonly PublicAgent[] = [
   },
   {
     id: 'performance-analyst',
+    availability: 'roadmap',
     step: 7,
     name: 'Performance Analyst',
     short: 'Reads the results and hands them back to the Trend Scout.',

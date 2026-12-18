@@ -52,6 +52,7 @@ import { MetricsPreview } from '@/components/kpi/metrics-preview'
 import { NotAFarm, PlainBilling } from '@/components/marketing/home/trust-sections'
 import { FinalCta } from '@/components/marketing/home/final-cta'
 import { AUDIENCES, PROOF_CARDS, SHOWCASE_CARDS } from '@/components/marketing/home-content'
+import { SectionRail } from '@/components/marketing/home/section-rail'
 import { ShowcaseMarquee } from '@/components/marketing/showcase-marquee'
 import { SplitReveal } from '@/components/marketing/split-reveal'
 import {
@@ -142,6 +143,7 @@ export default function LandingPage() {
           screenshot moves down to the proof section, where it is evidence
           instead of decoration. */}
       <HeroCinematic phrases={HERO_PHRASES} />
+      <SectionRail />
 
       {/* 1b. The picker --------------------------------------------------
           16 §3 row 1 puts this in the hero; D34 had already emptied the hero
@@ -169,8 +171,8 @@ export default function LandingPage() {
           <AudiencePicker />
           <AudiencePickerStatus />
           <p className="m-0 max-w-[62ch] text-meta text-on-ink-muted">
-            Whichever you pick, the first step is the same and it is free: a Niche Scan of what is
-            actually growing where you are.
+            Whichever you pick, the first step is the same and it is free: a Niche Shortlist of what
+            is actually growing where you are.
           </p>
         </div>
       </Section>
@@ -384,7 +386,7 @@ export default function LandingPage() {
             </>
           }
           headingClassName="text-site-h2 font-serif"
-          lead="Each agent has one job, its own spend cap and its own log. A format found on Monday becomes your videos, posted all week, and the results shape the next week."
+          lead="Each agent has one job, its own spend cap and its own log. Each one is labelled with what it does for you today: live in the product, done by our team in your pilot, or on our roadmap."
           aside={
             <Button asChild variant="secondary" className="press arrow-cta">
               <Link href="/agents">
@@ -447,7 +449,7 @@ export default function LandingPage() {
       {/* 10. Nothing reaches your calendar unchecked ---------------------
           The one trial band for 17 §1 M10. Why this band, and why not the
           two more the spec offers, is in `background-word.tsx`. */}
-      <Section aria-labelledby="gate-heading" backdrop={<BackgroundWord>Proven</BackgroundWord>}>
+      <Section aria-labelledby="gate-heading" backdrop={<BackgroundWord>Checked</BackgroundWord>}>
         <SectionHeading
           id="gate-heading"
           title={
@@ -695,6 +697,14 @@ export default function LandingPage() {
           }
           lead="Reposts and fake accounts are penalised now. Everything below is a limit rather than a feature, and together they are the only reason we can say any of the rest of this."
           headingClassName="text-site-h2 font-serif"
+          aside={
+            <Button asChild variant="secondary" className="press arrow-cta">
+              <Link href="/trust">
+                Read our rules
+                <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              </Link>
+            </Button>
+          }
         />
         <NotAFarm className="mt-10" />
 
@@ -740,24 +750,41 @@ export default function LandingPage() {
             not carry. It is the line that does the work here: the price only
             means something once you know which plan is yours. */}
         <dl className="m-0 mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-          {SELLABLE_TIERS.map((tier) => (
-            <div key={tier.id} className="flex flex-col gap-1 bg-surface p-5">
-              <dt className="text-label font-semibold text-text">{tier.name}</dt>
-              <dd className="m-0 flex flex-col gap-1.5">
-                <span className="flex items-baseline gap-1.5">
-                  <span className="machine text-title text-text">${perDayUsd(tier)}</span>
-                  <span className="text-meta text-text-muted">
-                    a day · <span className="machine">{tier.price}</span> {tier.period}
-                  </span>
-                </span>
-                <span className="text-meta text-text-muted">{tier.bestFor}</span>
-              </dd>
-            </div>
-          ))}
+          {SELLABLE_TIERS.map((tier) => {
+            /**
+             * Only a `total` price divides into a day (see `perDayUsd`). The
+             * other three rungs print the price itself instead of a derived
+             * one — a free page, a one-off and a band have no daily rate, and
+             * this used to render `$null a day` for all three.
+             */
+            const perDay = perDayUsd(tier)
+
+            return (
+              <div key={tier.id} className="flex flex-col gap-1 bg-surface p-5">
+                <dt className="text-label font-semibold text-text">{tier.name}</dt>
+                <dd className="m-0 flex flex-col gap-1.5">
+                  {perDay === null ? (
+                    <span className="flex items-baseline gap-1.5">
+                      <span className="machine text-title text-text">{tier.price}</span>
+                      <span className="text-meta text-text-muted">{tier.period}</span>
+                    </span>
+                  ) : (
+                    <span className="flex items-baseline gap-1.5">
+                      <span className="machine text-title text-text">${perDay}</span>
+                      <span className="text-meta text-text-muted">
+                        a day · <span className="machine">{tier.price}</span> {tier.period}
+                      </span>
+                    </span>
+                  )}
+                  <span className="text-meta text-text-muted">{tier.bestFor}</span>
+                </dd>
+              </div>
+            )
+          })}
         </dl>
         <p className="mt-4 mb-0 text-meta text-text-muted">
-          Studio, at <span className="machine">$79</span> a month for an individual starting from
-          zero, is not open yet. It takes a waitlist and nothing else.
+          Start with the report if you would rather see the plan before the production. The pricing
+          page sets out how it counts towards a pilot.
         </p>
       </Section>
 

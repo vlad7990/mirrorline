@@ -8,6 +8,7 @@
  * is.
  */
 
+import { Button } from '@mirrorline/ui'
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import * as React from 'react'
@@ -38,6 +39,17 @@ export function PilotTerms() {
   )
 }
 
+/** The $79 report, for the one page that closes on it (D177). */
+export function ReportTerms() {
+  return (
+    <>
+      The <span className="machine">$79</span> report: three evidence-backed formats, each with a
+      ready-to-film brief, as a PDF with a <span className="machine">15</span>-minute walkthrough.
+      Its price is credited once against a pilot.
+    </>
+  )
+}
+
 export interface PageCtaProps {
   readonly cta: PageCtaContent
 }
@@ -60,7 +72,7 @@ export function PageCta({ cta }: PageCtaProps) {
         {/* The page's framing, then the terms. One paragraph rather than two,
             because the lead is written to run into them. */}
         <p className="m-0 max-w-[56ch] text-subtitle font-normal text-on-ink-muted">
-          {cta.lead} <PilotTerms />
+          {cta.lead} {cta.step === 'report' ? <ReportTerms /> : <PilotTerms />}
         </p>
 
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -72,13 +84,26 @@ export function PageCta({ cta }: PageCtaProps) {
               span adds no layout of its own: `inline-flex` around a single
               child is that child's own box. */}
           <span className="relative inline-flex">
-            <LeadDialogButton isPrimaryCta intent="pilot" variant="gold" size="lg" />
+            {cta.step === 'report' ? (
+              <Button asChild data-primary-cta size="lg" variant="gold" className="press arrow-cta">
+                <Link href="/pricing">
+                  See the $79 report
+                  <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                </Link>
+              </Button>
+            ) : (
+              <LeadDialogButton isPrimaryCta intent="pilot" variant="gold" size="lg" />
+            )}
             <span
               aria-hidden="true"
               className="cta-sweep-band pointer-events-none absolute inset-0 overflow-hidden"
             />
           </span>
-          <LeadDialogButton intent="demo" variant="secondary" size="lg" />
+          <LeadDialogButton
+            intent={cta.step === 'report' ? 'pilot' : 'demo'}
+            variant="secondary"
+            size="lg"
+          />
         </div>
 
         {cta.next ? (

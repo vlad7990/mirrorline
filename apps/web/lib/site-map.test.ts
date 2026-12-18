@@ -77,7 +77,7 @@ describe('site map', () => {
   test('the Niche Scan button keeps the one wording from 14 §3', () => {
     // The same words in the header, the footer and every page CTA. If this
     // ever drifts, the funnel's main button is no longer one button.
-    expect(NICHE_SCAN.label).toBe('Get my free Niche Scan')
+    expect(NICHE_SCAN.label).toBe('Get my free shortlist')
   })
 
   test('no link label names an industry', () => {

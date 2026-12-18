@@ -39,6 +39,23 @@ export interface BannedPattern {
 
 export const BANNED_PATTERNS: readonly BannedPattern[] = [
   {
+    id: 'scan-volume',
+    // D177: the free scan is a one-page teaser (master v1.2 §2.1) and the $79
+    // report carries three formats. "Five to ten recipes" described neither,
+    // and appeared on three pages.
+    pattern: /\bfive to ten (?:format )?recipes\b/i,
+    why: 'Master v1.2 §2.1: the free scan carries up to three opportunities and one recipe; the report carries three formats.',
+  },
+  {
+    id: 'daily-cadence',
+    // Master v1.2 retired the fixed posting rate: cadence is set by quality
+    // and the niche, and until each platform approves our app the Pilot
+    // delivers approved files rather than posts. "Several posts a day" was
+    // on eight pages of the live site when it was retired, so it is swept.
+    pattern: /\bseveral (?:posts|times|videos) (?:a|per|each) day\b/i,
+    why: 'Master v1.2 §2.1: no fixed daily volume and no guaranteed posting; the cadence is set by quality and the niche.',
+  },
+  {
     id: 'guarantee',
     // The claim is "guaranteed <outcome>", so the outcome has to follow.
     // "we do not guarantee views" and "never guarantees" are the sentences we
