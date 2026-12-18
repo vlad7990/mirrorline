@@ -55,7 +55,7 @@ export interface MiloAvatarProps {
   /**
    * Let CSS decide the size, and let the browser pick the file.
    *
-   * The launcher is 72px on a phone, 88px on a tablet and 112px from 1024px
+   * The launcher is 56px on a phone, 64px on a tablet and 72px from 1024px
    * up — three sizes no single `size` number can express. In this mode the
    * element carries all three assets as a `srcset` and the caller's CSS sets
    * the box, so a phone fetches the 64px file where a desktop fetches the
@@ -73,7 +73,7 @@ export interface MiloAvatarProps {
  * file from. Mirrors the three widths in `globals.css`; a disagreement costs
  * sharpness rather than layout, which is why the CSS is the one that decides.
  */
-const LAUNCHER_SIZES = '(min-width: 1024px) 112px, (min-width: 640px) 88px, 72px'
+const LAUNCHER_SIZES = '(min-width: 1024px) 72px, (min-width: 640px) 64px, 56px'
 
 /** The default where a caller gives no size: a panel header's Milo. */
 export const MILO_AVATAR_DEFAULT = 56
