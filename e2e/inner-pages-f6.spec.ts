@@ -165,7 +165,12 @@ for (const { path, videos, ...rest } of KIT_PAGES) {
       await page.goto(path)
 
       await expect(page.locator('main')).not.toContainText('Record once. Show up everywhere.')
-      await expect(page.locator('main')).toContainText('$750')
+      // The scan pages close on the $79 report, every other page on the
+      // pilot (D177, D179). `PageCtaContent.step` decides; this checks the
+      // terms that step appends actually render.
+      await expect(page.locator('main')).toContainText(
+        path.startsWith('/niche-scan') ? 'The $79 report' : '$750',
+      )
     })
   })
 }

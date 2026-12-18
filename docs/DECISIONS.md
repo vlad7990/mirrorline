@@ -12942,18 +12942,25 @@ reading both columns from `PRICING_TIERS`.
 **18 December 2026.** Vlad: show the report before one has been generated for
 a client, and build the shortlist template. Both, here.
 
-### The sample page shows the real report
+### The sample page shows the real shortlist, and describes the report
 
 `/niche-scan/sample` drew its own report — fit scores, views per follower,
 five recipes — which is neither what the scan produces nor what the $79 report
-contains (D164, D177). It now renders **the real components** on the labelled
-findings in `canned.ts`: `ShortlistDocument` (step 1, free), then
-`ReportDocument` through `readReportView` (step 2, $79), the same fictional
-bookkeeping practice through both. `isSample: true`, `runBrandCheck: false`
-(no model call per page view; the module note on `read-report-view.ts`
-already names this caller), and no `guaranteeReleased`, so the guarantee stays
-held (D167). Every source is an `example.com` address labelled sample data.
-The page's closing band moves to the $79 report, like `/niche-scan`.
+contains (D164, D177). Step 1 now renders the **real** `ShortlistDocument` on
+the labelled findings in `canned.ts`. Step 2 lists the report's real sections
+in reading order, plus its deliverables from the price list.
+
+**The report is not rendered, on purpose.** The first attempt rendered
+`ReportDocument` through `readReportView` (`isSample`, brand check off,
+guarantee held). It worked, and it looked broken: `canned.ts` keeps its briefs
+incomplete by design (RD-10 — "a complete sample is one refactor away from
+being delivered as a real one"), so the page said "3 briefs, 0 of them
+complete", showed placeholder findings ("This should cost about $N"), and
+printed a cadence of "one to two a day". Right for the studio; wrong for a
+sales page. Showing the real report publicly needs either a complete labelled
+sample that passes the same gate — which reverses RD-10's choice and is
+Vlad's call — or SPIK's real report shown as "our own business". The page's
+closing band moves to the $79 report, like `/niche-scan`.
 
 ### The shortlist is `shortlistFromFindings` plus `ShortlistDocument`
 

@@ -4,21 +4,16 @@
  * This page used to draw its own report: fit scores, views per follower, five
  * recipes. None of that is what the scan produces or the $79 report contains
  * (D164, D177), so the page taught visitors to expect a document they would
- * not receive. It now renders **the real components** on the labelled sample
- * findings in `canned.ts`:
+ * not receive. Now:
  *
- * 1. `ShortlistDocument` — the free Niche Shortlist, from
- *    `shortlistFromFindings`.
- * 2. `ReportDocument` — the $79 report, through `readReportView`, exactly as a
- *    client's renders, with `isSample: true` and the brand check off (no model
- *    call per page view; the sample is never publishable anyway).
+ * 1. **The shortlist is real.** `ShortlistDocument`, from
+ *    `shortlistFromFindings` on the labelled sample findings in `canned.ts` —
+ *    the same component and function the operator's route uses for a client.
+ * 2. **The report is described, not drawn.** Its sections, in reading order,
+ *    and its deliverables from the price list. See `REPORT_SECTIONS` for why
+ *    the stub is not rendered here.
  *
- * The same fictional account runs through both, so the page shows the ladder
- * itself: the shortlist names the formats, the report writes the briefs.
- *
- * Nothing here can show the guarantee: `readReportView` holds it unless a
- * caller passes `guaranteeReleased`, and this caller does not (D167).
- * Every source in the sample is an `example.com` address and says
+ * Every source in the sample is an `example.com` address labelled
  * "Sample data — not a real source", which `synthetic-guard.ts` keeps out of
  * any customer report.
  */
@@ -30,14 +25,11 @@ import { HeroInset, InsetCycle } from '@/components/marketing/kit/hero-inset'
 import { PAGE_CTAS, PageCta } from '@/components/marketing/kit/page-cta'
 import { PageHeroFrames } from '@/components/marketing/kit/page-hero-frames'
 import { PAGE_HERO_FRAMES, allocateFrames } from '@/components/marketing/kit/page-media'
+import { REPORT_TIER } from '@/components/marketing/pricing-tiers'
 import { SampleDataLabel, Section, SectionHeading } from '@/components/marketing/primitives'
-import { ReportDocument } from '@/components/report/report-document'
 import { ShortlistDocument } from '@/components/shortlist/shortlist-document'
 import { SAMPLE_REPORT } from '@/lib/niche-scan/canned'
-import { readReportView } from '@/lib/report/read-report-view'
 import { shortlistFromFindings } from '@/lib/shortlist/shortlist'
-import { EMPTY_PROFILE } from '@/lib/workspace/client-profile'
-import type { StoredNicheReport } from '@/lib/workspace/read-niche-report'
 
 /** Three for the wall, three for the corner card. 19 v3 §hero, D69. */
 const [WALL_FRAMES = [], INSET_FRAMES = []] = allocateFrames(
@@ -48,16 +40,47 @@ const [WALL_FRAMES = [], INSET_FRAMES = []] = allocateFrames(
 /** Chosen because it is nobody's idea of a social-media business. */
 const SAMPLE_NICHE = 'a fictional two-person bookkeeping practice'
 
-/** The stored-report shape the studio reads, wrapped round the canned findings. */
-const SAMPLE_STORED_REPORT: StoredNicheReport = {
-  id: 'sample-report',
-  niche: 'A fictional two-person bookkeeping practice',
-  status: 'complete',
-  createdAt: '2026-11-10T09:00:00Z',
-  completedAt: '2026-11-10T09:00:00Z',
-  error: null,
-  findings: SAMPLE_REPORT,
-}
+/**
+ * The $79 report, section by section, in the order a client reads it.
+ *
+ * Listed rather than rendered (D179). `canned.ts`'s sample deliberately keeps
+ * its briefs incomplete (RD-10: "a complete sample is one refactor away from
+ * being delivered as a real one"), so `ReportDocument` on it shows "0 of them
+ * complete" and placeholder findings — honest in the studio, broken on a
+ * sales page. Until a complete labelled sample exists, or SPIK's real report
+ * can be shown as "our own business", the page describes the report from its
+ * real section list instead of drawing a stub.
+ */
+const REPORT_SECTIONS: readonly { readonly title: string; readonly body: string }[] = [
+  {
+    title: 'In short',
+    body: 'What the research found and what to do with it, before any of the method.',
+  },
+  {
+    title: 'The research behind it',
+    body: 'How many public posts and published sources it rests on, each listed with a link.',
+  },
+  {
+    title: 'The three things that matter',
+    body: 'The findings, each marked as observed in posts or taken from published guidance.',
+  },
+  {
+    title: 'Your formats, decoded',
+    body: 'Each format as a beat structure, with why it suits your business — a judgement, never a view count.',
+  },
+  {
+    title: 'Three briefs, ready to film',
+    body: 'Hook, beats, what to film and the fact from your business each one rests on, checked for originality.',
+  },
+  {
+    title: 'Your week',
+    body: 'A suggested order to film and post them, as a suggestion rather than a schedule.',
+  },
+  {
+    title: 'The rules and the scope',
+    body: 'How it was made, and what it does not claim — so nothing in it reads as a promise of views.',
+  },
+]
 
 export const metadata: Metadata = {
   title: 'Sample Niche Shortlist and report',
@@ -65,19 +88,11 @@ export const metadata: Metadata = {
     'What you actually get: the free Niche Shortlist, then the $79 Niche Scan report, shown for a fictional account. Everything on this page is sample data.',
 }
 
-export default async function SampleScanPage() {
+export default function SampleScanPage() {
   const shortlist = shortlistFromFindings({
     findings: SAMPLE_REPORT,
     preparedFor: SAMPLE_NICHE,
     isSample: true,
-  })
-
-  const { view, snapshot } = await readReportView({
-    workspaceId: 'sample',
-    report: SAMPLE_STORED_REPORT,
-    profile: EMPTY_PROFILE,
-    isSample: true,
-    runBrandCheck: false,
   })
 
   return (
@@ -128,12 +143,27 @@ export default async function SampleScanPage() {
             </>
           }
           headingClassName="text-site-h2 font-serif"
-          lead="The same formats, researched in full and written up as briefs you can film. This is the report exactly as a client reads it, in 24–48 hours, with a 15-minute walkthrough."
-          aside={<SampleDataLabel />}
+          lead="The same formats, researched in full and written up as briefs you can film — in 24–48 hours, with a 15-minute walkthrough. These are its sections, in the order you read them."
         />
-        <div className="mt-10 max-w-[56rem] rounded-xl border border-border bg-surface p-6 sm:p-10">
-          <ReportDocument snapshot={snapshot} timeZone={null} view={view} />
-        </div>
+        <ol className="m-0 mt-10 grid max-w-[64rem] list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
+          {REPORT_SECTIONS.map((section, index) => (
+            <li
+              key={section.title}
+              className="flex gap-4 rounded-lg border border-border bg-surface p-5"
+            >
+              <span className="machine shrink-0 text-mono text-text-muted">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="m-0 font-heading text-subtitle text-text">{section.title}</h3>
+                <p className="m-0 text-meta text-text-muted">{section.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-6 mb-0 max-w-[72ch] text-meta text-text-muted">
+          {REPORT_TIER.includes.join(' · ')}.
+        </p>
       </Section>
 
       <Section size="md" aria-labelledby="caveat-heading">
