@@ -5,12 +5,14 @@
  * made in the picker near the top of the page.
  *
  * 14 §3 fixes the shape: **one main button for everyone** — the free Niche
- * Scan — and a second button that depends on the account type. A business
- * gets the pilot; an individual with an audience gets Creator; an individual
- * starting out gets the Studio waitlist, because Studio cannot be bought and
- * offering it as a purchase would be untrue.
+ * Scan — and a second button. That second button used to vary by account
+ * type (pilot, Creator, Studio waitlist). Creator and Studio were retired by
+ * the master v1.2 ladder (D160), and the Pilot is the closing band's job
+ * directly below this card, so since D176 the second button is the next rung
+ * for everyone: the $79 report. This card is the research step; the band
+ * under it is the production step.
  *
- * The second button is the only thing that varies. Swapping the headline too
+ * Only the note varies, and only in wording. Swapping the headline too
  * was tempting and wrong: a visitor who toggles the picker to compare would
  * watch the page rewrite itself, which reads as a trick rather than as
  * tailoring.
@@ -32,28 +34,15 @@ interface SecondAction {
   readonly note: string
 }
 
-/** 14 §3's second button, per account type. */
+/** The second button: the next rung on the ladder, the same for everyone. */
 function secondAction(choice: AccountChoice): SecondAction {
-  if (choice.audience === 'business') {
-    return {
-      label: 'Start a pilot',
-      href: '/pricing',
-      note: 'Two weeks, $750, and you see real videos before committing to a month.',
-    }
-  }
-
-  if (choice.stage === 'existing') {
-    return {
-      label: 'See the Creator plan',
-      href: '/pricing',
-      note: '$499 a month for one person on two platforms, built around your own long-form.',
-    }
-  }
-
   return {
-    label: 'Join the Studio waitlist',
+    label: 'See the $79 report',
     href: '/pricing',
-    note: 'Studio is $79 a month and is not open yet. The waitlist is the only thing to join.',
+    note:
+      choice.audience === 'business'
+        ? 'If the scan is useful, the $79 report turns it into three evidence-backed formats, each with a brief your team can film.'
+        : 'If the scan is useful, the $79 report turns it into three evidence-backed formats, each with a brief you can film yourself.',
   }
 }
 

@@ -52,6 +52,7 @@ import { MetricsPreview } from '@/components/kpi/metrics-preview'
 import { NotAFarm, PlainBilling } from '@/components/marketing/home/trust-sections'
 import { FinalCta } from '@/components/marketing/home/final-cta'
 import { AUDIENCES, PROOF_CARDS, SHOWCASE_CARDS } from '@/components/marketing/home-content'
+import { SectionRail } from '@/components/marketing/home/section-rail'
 import { ShowcaseMarquee } from '@/components/marketing/showcase-marquee'
 import { SplitReveal } from '@/components/marketing/split-reveal'
 import {
@@ -142,6 +143,7 @@ export default function LandingPage() {
           screenshot moves down to the proof section, where it is evidence
           instead of decoration. */}
       <HeroCinematic phrases={HERO_PHRASES} />
+      <SectionRail />
 
       {/* 1b. The picker --------------------------------------------------
           16 §3 row 1 puts this in the hero; D34 had already emptied the hero
@@ -695,6 +697,14 @@ export default function LandingPage() {
           }
           lead="Reposts and fake accounts are penalised now. Everything below is a limit rather than a feature, and together they are the only reason we can say any of the rest of this."
           headingClassName="text-site-h2 font-serif"
+          aside={
+            <Button asChild variant="secondary" className="press arrow-cta">
+              <Link href="/trust">
+                Read our rules
+                <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              </Link>
+            </Button>
+          }
         />
         <NotAFarm className="mt-10" />
 

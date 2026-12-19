@@ -12795,3 +12795,55 @@ the guarantee's public release to this session; both are recorded here.
   field to change.
 - Privacy notice and Terms keep "(draft)" in their titles. Removing the word
   would claim counsel sign-off that has not happened.
+
+## D176 — the long home page gets navigation, not cuts; the rest of the owner review's P2/P3 items
+
+**18 December 2026.** Follow-up to D175. Vlad's instruction: keep every
+section — "it is as long as needed". So length is answered with navigation.
+
+### Done
+
+1. **Section rail.** A fixed "On this page" list on the left edge of the home
+   page, shown once the hero has scrolled away, marking the section in view.
+   Dots from 1280px (the margin there is ~70px), labels from 1536px; hidden
+   below 1280px, where there is no margin and the page order is the
+   navigation. Plain anchors, so it degrades to nothing without JavaScript.
+   Section headings get `scroll-margin-top: 9rem` so the fixed header does not
+   cover a jumped-to heading. This is a visual addition to the locked design,
+   made at the owner's request.
+2. **Cookie notice: one line, one "OK".** The stored choice is read by
+   nothing — the site sets no analytics or advertising cookies — so two
+   buttons that did the same thing were friction. Dismissing records
+   `essential`, the only true answer. e2e updated.
+3. **Milo is 56 / 64 / 72px, from 72 / 88 / 112.** At 112px he covered the
+   pricing aside and the hero reel's badge. `LAUNCHER_SIZES` and the e2e size
+   test follow.
+4. **The hero phrase swaps whole** instead of typing and deleting, so the
+   headline is never a fragment ("ev").
+5. **FAQ.** "Do you post for me?" said yes; it now says not yet, files first,
+   posting after platform approval. "Posts out on time, every week" became
+   "videos at the cadence we agreed". "Yes, all of them, forever" contradicted
+   master §2.1's "no indefinite storage promise" and now says so. Added "Do you
+   use AI, and is it labelled?".
+6. **Final CTA no longer offers Creator or the Studio waitlist** — both retired
+   by D160 and missed by #56 and D175. Its second button is the $79 report for
+   everyone, which also separates it from the closing band below (Pilot and
+   demo): research step, then production step.
+7. **"Read our rules"** beside the Not a farm heading, to `/trust`.
+8. **A share card** (`app/opengraph-image.tsx`), drawn in the site's tokens;
+   there was none.
+
+### Checked and left alone
+
+- **Alt text.** The 16 empty `alt` attributes on marketing pages are each
+  documented as decorative, with the meaning carried by adjacent text.
+- **Public sample report.** No retired terms; they survive only in the design
+  reference under `docs/plan`, which is not served.
+- **"Jump to pricing".** The hero already has "See plans", and pricing directly
+  follows Not a farm.
+- **First objection open by default.** Not done: two e2e interaction tests are
+  built on all six starting closed, and the gain is small.
+- **Example niche chips, quoted complaints, a footer entity line.** Not done:
+  chips conflict with D38's no-industry rule (an e2e test enforces it), quotes
+  need sourced research rather than invention, and the operating entity is not
+  formed yet.
