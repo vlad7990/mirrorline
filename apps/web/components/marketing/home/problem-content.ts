@@ -213,6 +213,23 @@ export interface ScanStep {
 }
 
 /** The Niche Scan, from 12 §1, in four steps. */
+/**
+ * What the free scan delivers, from master v1.2 §2.1's "Free teaser" row
+ * (D177). One place, because the page, the form's thank-you and the home
+ * page's scan steps all describe it, and it used to be "five to ten recipes"
+ * in all three — a deliverable that does not exist.
+ */
+export const FREE_SCAN_DELIVERABLE =
+  'a one-page PDF: up to three format opportunities, each tied to evidence we can show you, one complete sample recipe, and one recommendation written for your account'
+
+/**
+ * The turnaround we promise for the free scan (D177). Longer than the $79
+ * report's 24–48 hours on purpose: delivery is by hand while the operator
+ * also has other work, a kept promise retains better than a fast one missed,
+ * and the gap is part of what the paid report buys.
+ */
+export const FREE_SCAN_TURNAROUND = 'within three business days'
+
 export const SCAN_STEPS: readonly ScanStep[] = [
   {
     number: '01',
@@ -222,17 +239,17 @@ export const SCAN_STEPS: readonly ScanStep[] = [
   {
     number: '02',
     title: 'Trend Scout reads what is growing',
-    body: 'Public, official sources only — the platforms’ own trend tools, ad libraries and APIs, plus a strategist reviewing up to thirty examples by hand.',
+    body: 'Public pages only — the platforms’ public trend and ad-library pages and public posts — and then a strategist reviews what it found, by hand.',
   },
   {
     number: '03',
-    title: 'We rank by views per follower',
-    body: 'Not by follower count. A four-thousand-follower account getting forty thousand views a video is a better model than a huge one coasting.',
+    title: 'We keep what we saw apart from advice',
+    body: 'Every format links to the public posts that show it. General industry guidance is labelled as guidance, and a number we could not check is left out rather than estimated.',
   },
   {
     number: '04',
-    title: 'You get format recipes',
-    body: 'Five to ten, each with why it is growing and how we would make it yours. You pick which ones we remake.',
+    title: 'You get the scan',
+    body: 'A one-page PDF, within three business days: up to three format opportunities with their evidence, one complete recipe, and one recommendation for your account.',
   },
 ]
 

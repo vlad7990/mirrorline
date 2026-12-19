@@ -46,6 +46,10 @@
 import { AlertBar, Button, Card, Input, Label, cn } from '@mirrorline/ui'
 import * as React from 'react'
 
+import {
+  FREE_SCAN_DELIVERABLE,
+  FREE_SCAN_TURNAROUND,
+} from '@/components/marketing/home/problem-content'
 import { SubmitMorph, type SubmitPhase } from '@/components/marketing/submit-morph'
 import { track } from '@/lib/analytics/events'
 import { GOALS } from '@/lib/audience/account-type'
@@ -396,9 +400,8 @@ function ThankYou() {
     <Card className="flex flex-col gap-4">
       <h2 className="m-0 font-heading text-title text-text">That is with us.</h2>
       <p className="m-0 max-w-[62ch] text-body text-text-muted">
-        A strategist reads it by hand before anything is sent, which is why it takes about 48 hours
-        rather than arriving instantly. You will get five to ten format recipes, each with why it
-        is growing in your niche and how we would make it yours.
+        A strategist reads it by hand before anything is sent, which is why it arrives{' '}
+        {FREE_SCAN_TURNAROUND} rather than instantly. You will get {FREE_SCAN_DELIVERABLE}.
       </p>
       <p className="m-0 max-w-[62ch] rounded-md border border-border bg-surface-subtle p-4 text-meta text-text-muted">
         <strong className="font-semibold text-text">While this is a prototype:</strong> your

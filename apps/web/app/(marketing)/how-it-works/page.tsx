@@ -73,9 +73,9 @@ const PHASES: readonly Phase[] = [
     lead: 'Before anything is made, we find out what is actually working where you are.',
     steps: [
       'You describe your niche in your own words and name up to three accounts you admire.',
-      'Trend Scout reads the platforms’ own trend tools, ad libraries and public APIs, and a strategist reviews up to thirty examples by hand.',
-      'Everything is ranked by views per follower over 30 days, not by follower count.',
-      'You get five to ten format recipes, each with why it is growing and how we would make it yours.',
+      'Trend Scout reads public pages — the platforms’ public trend and ad-library pages and public posts — and a strategist reviews what it found by hand.',
+      'What we saw is kept apart from general guidance, and a number we could not check is left out rather than estimated.',
+      'The free scan is a one-page PDF with up to three format opportunities, one complete recipe and one recommendation. The $79 report goes further: three formats, each with a ready-to-film brief.',
     ],
     agents: 'Trend Scout',
   },
@@ -186,10 +186,9 @@ function ScanVisual() {
     <Card className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="eyebrow">One recipe, of five to ten</span>
+          <span className="eyebrow">A sample recipe</span>
           <h3 className="m-0 font-heading text-subtitle text-text">{recipe.format}</h3>
         </div>
-        <span className="machine shrink-0 text-mono text-success">{recipe.growthLabel}</span>
       </div>
 
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -208,8 +207,8 @@ function ScanVisual() {
 
       <p className="m-0 text-meta text-text-muted">{recipe.whyItWorks}</p>
       <p className="m-0 border-t border-border pt-3 text-caption text-text-muted">
-        <span className="machine">{recipe.viewsPerFollower}×</span> views per follower in this
-        niche · sample data from a fictional demo account
+        Sample recipe from a fictional demo account. In a real scan, each format links to the
+        public posts that show it.
       </p>
     </Card>
   )

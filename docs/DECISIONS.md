@@ -12847,3 +12847,51 @@ section — "it is as long as needed". So length is answered with navigation.
   chips conflict with D38's no-industry rule (an e2e test enforces it), quotes
   need sourced research rather than invention, and the operating entity is not
   formed yet.
+
+## D177 — the free scan page describes the free scan
+
+**18 December 2026.** Owner review of `/niche-scan`. The page promised a
+different product from the one master v1.2 §2.1 defines.
+
+### Changed
+
+1. **The deliverable.** "Five to ten recipes … you pick which ones we remake"
+   became the teaser §2.1 defines: a one-page PDF with up to three format
+   opportunities tied to evidence, one complete sample recipe and one
+   recommendation. One constant, `FREE_SCAN_DELIVERABLE`, feeds the page, the
+   form's thank-you and the scan steps shared with the home page. Banned
+   phrase `scan-volume` keeps "five to ten recipes" out.
+2. **No ranking the scan does not measure.** "We rank by views per follower"
+   became "We keep what we saw apart from advice" — §9 and D164 omit
+   comparative rankings the scan cannot substantiate. The sample recipe cards
+   lose their "+340%" and "3.2x views per follower" figures on `/niche-scan`
+   and `/how-it-works`; the Trend Scout's metric line follows.
+3. **Sources as built.** "The platforms' own trend tools, ad libraries and
+   APIs" is 12 §1's allow-list, not what `research.ts` does today (web search
+   over public pages, then a strategist). The copy now says public pages,
+   including the platforms' public trend and ad-library pages.
+4. **Turnaround: within three business days.** Vlad asked for the choice best
+   for retention and revenue. Delivery is manual, so a promise that is always
+   kept beats a faster one sometimes missed; and the gap to the $79 report's
+   24–48h makes speed part of what the report buys. `FREE_SCAN_TURNAROUND`.
+   Shorten it when delivery is automated.
+5. **The page closes on the $79 report, not the $750 pilot.** `PageCtaContent`
+   gains `step: 'pilot' | 'report'`; only `/niche-scan` sets `report`, and a
+   test pins that. The pilot moves to the secondary button.
+6. **Hero caption** "Three accounts the scan has been run for" sat under
+   AI-generated frames. Now "AI-generated samples, not accounts we have
+   scanned".
+7. **"Start your free scan"** in the hero, anchored to the form.
+
+### Flagged, not changed
+
+- **`/niche-scan/sample` is a different report** — fit scores, views per
+  follower, five recipes — from the $79 report the master defines and
+  `components/report` renders. It is labelled invented throughout, but it
+  teaches the wrong expectation. Replace it with the real renderer on a
+  synthetic fixture, or with SPIK's real report (labelled "our own business")
+  once #103 passes. Not linked from the page until then; the thank-you still
+  links it.
+- The product tour's description of the studio's Niche Scan screen still
+  says "scored by views per follower". That describes the studio UI, which
+  has its own owner.
