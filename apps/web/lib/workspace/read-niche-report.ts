@@ -14,6 +14,8 @@
  *   three it got is explicit rather than inferred from an empty array.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 import { createSupabaseServerClient } from '@/lib/supabase/server-client'
 
 import {
@@ -84,7 +86,7 @@ function asLengthList(value: unknown): readonly LengthFinding[] {
   return parseLengths(value)
 }
 
-interface ReportRow {
+export interface ReportRow {
   readonly id: string
   readonly niche: string
   readonly status: string
@@ -123,7 +125,7 @@ export interface NicheReportResult {
 }
 
 /** The columns both reads select. One list, so they cannot diverge. */
-const REPORT_COLUMNS =
+export const REPORT_COLUMNS =
   'id, niche, status, created_at, completed_at, error, top_formats, top_hooks, topics, lengths, posting_patterns, sources_used, first_videos'
 
 export async function readLatestNicheReport(): Promise<NicheReportResult | null> {
@@ -187,8 +189,10 @@ export async function readNicheReportById(id: string): Promise<NicheReportResult
  * "the latest" go through one parser. Two parsers for one row is how a field
  * starts rendering differently depending on which link you followed.
  */
-async function hydrate(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+export async function hydrate(
+  // Any client with read access: the signed-in user's, or the service client
+  // the public showcase reads with (D180).
+  supabase: Pick<SupabaseClient, 'from'>,
   row: ReportRow,
 ): Promise<NicheReportResult | null> {
   const trendsResult = await supabase

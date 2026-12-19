@@ -77,9 +77,20 @@ export interface ReportDocumentProps {
   readonly view: ReportView
   readonly snapshot: ReportSnapshot
   readonly timeZone: string | null
+  /**
+   * `h2` when the report is embedded in a page that already has its `h1` —
+   * the public showcase (D180). The studio's report page is the report, so
+   * it keeps the default.
+   */
+  readonly coverHeadingLevel?: 'h1' | 'h2'
 }
 
-export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps) {
+export function ReportDocument({
+  view,
+  snapshot,
+  timeZone,
+  coverHeadingLevel = 'h1',
+}: ReportDocumentProps) {
   const omissions = materialOmissions(view)
 
   return (
@@ -94,7 +105,12 @@ export function ReportDocument({ view, snapshot, timeZone }: ReportDocumentProps
       ) : null}
 
       {view.cover.state === 'rendered' ? (
-        <Cover data={view.cover.data} isSample={snapshot.isSample} timeZone={timeZone} />
+        <Cover
+          data={view.cover.data}
+          headingLevel={coverHeadingLevel}
+          isSample={snapshot.isSample}
+          timeZone={timeZone}
+        />
       ) : null}
 
       {/* RQ-16, and deliberately *before* the research counts: a business
@@ -222,11 +238,14 @@ function Cover({
   data,
   isSample,
   timeZone,
+  headingLevel,
 }: {
   readonly data: CoverData
   readonly isSample: boolean
   readonly timeZone: string | null
+  readonly headingLevel: 'h1' | 'h2'
 }) {
+  const Heading = headingLevel
   // Two ways there is no date: the scan never completed (`null`), or the
   // stored string will not parse (`formatReportDate` returns null). Both print
   // as absent rather than as today, which would date the research to the page
@@ -236,7 +255,7 @@ function Cover({
   return (
     <header className="space-y-3">
       <Eyebrow>Niche Scan</Eyebrow>
-      <h1 className="m-0 font-serif text-display text-text">{data.niche}</h1>
+      <Heading className="m-0 font-serif text-display text-text">{data.niche}</Heading>
       {/* Print-hidden, because `PrintCover` has already said all of it on page
           one. Leaving it would repeat "Prepared for / Scanned / Report"
           immediately beneath the cover that just stated them, which is what a
