@@ -372,7 +372,7 @@ export function ScanForm() {
                 doneLabel="Sent"
                 onSettled={() => setState('sent')}
               >
-                Get my free Niche Scan
+                Get my free shortlist
               </SubmitMorph>
             ) : (
               <Button type="submit" variant="gold" className="press">

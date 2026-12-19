@@ -103,20 +103,21 @@ export interface PricingTier {
 export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: 'teaser',
-    name: 'Free teaser',
+    name: 'Niche Shortlist',
     price: 'Free',
     priceUsd: 0,
     priceKind: 'free',
     days: 0,
     period: 'one page',
     summary:
-      'A one-page look at what we found in your niche. We ask for an email, and nothing else.',
+      'Three formats growing in your niche, each with the public post that shows it, and our pick of where to start. We ask for an email, and nothing else.',
     bestFor: 'Anyone deciding whether the research is worth paying for.',
     includes: [
       'A one-page branded PDF — no watermark, no expiry',
-      'Three evidence-backed format opportunities, where the evidence supports three',
-      'One complete sample recipe',
-      'One recommendation written for your account',
+      'Up to three formats growing in your niche, each linked to a public post that shows it',
+      'Our pick of which one to start with, and why',
+      'One sample recipe, so you can see what a full brief looks like',
+      'Within three business days',
     ],
     postsInPeriod: null,
     isSuggested: false,
@@ -196,6 +197,8 @@ function tierById(id: string): PricingTier {
 }
 
 /** The report, as the rung the guarantee and the Pilot credit both refer to. */
+export const TEASER_TIER = tierById('teaser')
+
 export const REPORT_TIER = tierById('report')
 
 /** The pilot, as the rung the credit is applied against. */

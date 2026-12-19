@@ -45,7 +45,7 @@ const CONTENT: AudiencePageContent = {
       id: 'new',
       title: 'You are starting from zero',
       body: 'No audience yet and nothing to cut up. What works here is not volume but shape: three repeatable series, posted on schedule, until the account has a reason to be followed. The $79 report is where this starts: it finds the three series and writes a brief you could film this week.',
-      plan: 'Free teaser → Report',
+      plan: 'Niche Shortlist → Report',
       inputMix: 'Mostly created + phone clips',
       postsPerWeek: [7, 14],
     },

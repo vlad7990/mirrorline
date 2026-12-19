@@ -136,5 +136,5 @@ test('the header no longer invents a number of pilot places', async ({ page }) =
   await page.goto('/')
 
   await expect(page.getByText(/places this month/)).toHaveCount(0)
-  await expect(page.getByText(/the Niche Scan is free/)).toBeVisible()
+  await expect(page.getByText(/the Niche Shortlist is free/)).toBeVisible()
 })

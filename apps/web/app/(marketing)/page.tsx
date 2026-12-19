@@ -171,8 +171,8 @@ export default function LandingPage() {
           <AudiencePicker />
           <AudiencePickerStatus />
           <p className="m-0 max-w-[62ch] text-meta text-on-ink-muted">
-            Whichever you pick, the first step is the same and it is free: a Niche Scan of what is
-            actually growing where you are.
+            Whichever you pick, the first step is the same and it is free: a Niche Shortlist of what
+            is actually growing where you are.
           </p>
         </div>
       </Section>
