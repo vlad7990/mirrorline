@@ -54,7 +54,7 @@ export const PROBLEM_CARDS: readonly ProblemCard[] = [
     title: '“I was still being charged after I cancelled.”',
     body: 'Credits that expire, pricing by the source minute, and files that left with the account.',
     answer:
-      'One flat price, cancel in one click, no credits anywhere, and you can export every file — including after you leave.',
+      'One flat price, cancel in one click, no prepaid credits to burn down, and you can export every file — including after you leave.',
   },
   {
     id: 'treadmill',
@@ -62,7 +62,7 @@ export const PROBLEM_CARDS: readonly ProblemCard[] = [
     title: '“I can’t keep posting every day.”',
     body: 'The cadence is the job, and the job never stops. Miss a week and it shows.',
     answer:
-      'We post several times a day to your accounts. You spend about fifteen minutes a week approving, and one upload becomes a month of posts.',
+      'We keep the cadence for you, set by quality and your niche rather than a daily quota. You spend about fifteen minutes a week approving, and one upload becomes many videos.',
   },
   {
     id: 'no-growth',
@@ -78,7 +78,7 @@ export const PROBLEM_CARDS: readonly ProblemCard[] = [
     title: '“My reach fell off a cliff.”',
     body: 'The same posting that used to work stopped reaching anyone new.',
     answer:
-      'Platforms stopped recommending accounts that mostly post unoriginal material. Everything we make is original, and the Originality Gate checks it before it posts.',
+      'Platforms stopped recommending accounts that mostly post unoriginal material. Everything we make is original, and the Originality Gate checks it before it reaches you.',
   },
 ]
 
@@ -90,6 +90,12 @@ export interface ChangeFact {
   readonly id: string
   readonly headline: string
   readonly body: string
+  /**
+   * The platform's own statement, or the closest primary report of it. Each
+   * fact is a claim about a platform, so each one links to where the platform
+   * said it; a reader who doubts it can check in one click.
+   */
+  readonly source: { readonly label: string; readonly href: string }
 }
 
 /**
@@ -105,16 +111,28 @@ export const CHANGE_FACTS: readonly ChangeFact[] = [
     id: 'originality',
     headline: 'Originality became a ranking signal.',
     body: 'Accounts that mostly post other people’s material stopped being recommended to people who do not already follow them. It covers photos and carousels now, not only video.',
+    source: {
+      label: 'Instagram, 30 April 2026',
+      href: 'https://creators.instagram.com/blog/rewarding-original-creators-on-instagram',
+    },
   },
   {
     id: 'sends',
-    headline: 'Sends and saves outrank likes.',
-    body: 'What counts as a strong signal now is someone sending a video to a friend, saving it, or watching it to the end — not tapping a heart on the way past.',
+    headline: 'Sends now count as much as likes.',
+    body: 'Instagram names watch time, likes and sends as the signals that matter most — and sends matter more for reaching people who do not follow you yet. A video worth passing on travels further than one worth a tap.',
+    source: {
+      label: 'Adam Mosseri, via Social Media Today, January 2025',
+      href: 'https://www.socialmediatoday.com/news/instagram-shares-algorithm-2025/738034/',
+    },
   },
   {
     id: 'material-edits',
     headline: 'A crop is not a remake.',
     body: 'Watermarks, small trims and re-uploads do not make something yours. The edit has to be material, which in practice means a new script, new footage and a new voice.',
+    source: {
+      label: 'Meta, 14 July 2025',
+      href: 'https://creators.facebook.com/blog/combating-unoriginal-content',
+    },
   },
 ]
 
@@ -136,13 +154,14 @@ export const CONTRAST_ROWS: readonly ContrastRow[] = [
   {
     category: 'Clipping tools',
     before: 'You get files. Publishing, judging and measuring are still yours to do.',
-    mirrorline: 'We cut, check, schedule, post and report. You approve.',
+    mirrorline: 'We research, script, cut and check, and report back. You approve, and we post for you once each platform has approved our app.',
     problems: ['P1', 'P2'],
   },
   {
     category: 'How you are billed',
     before: 'Credits by the source minute, charges after cancelling, files tied to the account.',
-    mirrorline: 'One flat price, cancel in one click, every file exportable and yours to keep.',
+    mirrorline:
+      'One flat price, cancel in one click, no prepaid credits, every file exportable and yours to keep.',
     problems: ['P3'],
   },
   {
@@ -166,7 +185,7 @@ export const CONTRAST_ROWS: readonly ContrastRow[] = [
   {
     category: 'Doing it yourself',
     before: 'The cadence is the job, and the job burns people out.',
-    mirrorline: 'Several posts a day from us, about fifteen minutes a week from you.',
+    mirrorline: 'A steady cadence from us, set by quality; about fifteen minutes a week from you.',
     problems: ['P8'],
   },
   {

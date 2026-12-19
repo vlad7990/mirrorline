@@ -60,11 +60,20 @@ export function PlanPicker({ tiers, actions }: PlanPickerProps) {
    * marketing tree became the fallback and every page shipped empty HTML.
    * Nothing here needs to be linkable, so nothing here touches the URL.
    */
-  const initial = tiers.find((tier) => tier.isSuggested) ?? tiers[0]
-  const [selectedId, setSelectedId] = React.useState(initial?.id ?? '')
+  const selectable = tiers.filter((tier) => tier.postsInPeriod !== null)
+
+  /**
+   * Opens on the first rung that *has* a month to draw, not on the suggested
+   * one.
+   *
+   * These were the same tier until the v1.2 ladder (D160) and are not any
+   * more: the report is the suggested rung and has no volume, so seeding the
+   * month picture from `isSuggested` left the calendar empty under a label
+   * announcing it.
+   */
+  const [selectedId, setSelectedId] = React.useState(selectable[0]?.id ?? '')
 
   const selected = tiers.find((tier) => tier.id === selectedId)
-  const selectable = tiers.filter((tier) => tier.postsInPeriod !== null)
 
   return (
     <div className="flex flex-col gap-10">
@@ -155,7 +164,7 @@ export function PlanPicker({ tiers, actions }: PlanPickerProps) {
                 <div className="relative mt-auto flex flex-col gap-2 pt-2">
                   <LeadDialogButton
                     isPrimaryCta
-                    intent={tier.id === 'pilot' || tier.id === 'creator' ? 'pilot' : 'demo'}
+                    intent={tier.id === 'report' || tier.id === 'pilot' ? 'pilot' : 'demo'}
                     variant={tier.isSuggested ? 'gold' : 'secondary'}
                     size="lg"
                     fullWidth
@@ -172,34 +181,46 @@ export function PlanPicker({ tiers, actions }: PlanPickerProps) {
 
       {/* The month ---------------------------------------------------- */}
       <div className="flex flex-col gap-5">
-        <div
-          role="radiogroup"
-          aria-label="Show what a month looks like on a plan"
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="mr-1 text-meta text-text-muted">What a month looks like on</span>
-          {selectable.map((tier) => {
-            const isSelected = tier.id === selectedId
-            return (
-              <button
-                key={tier.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                onClick={() => setSelectedId(tier.id)}
-                className={cn(
-                  'min-h-touch rounded-full border px-4 py-2 text-label font-medium',
-                  'transition-colors duration-[var(--duration-dropdown)] ease-out',
-                  isSelected
-                    ? 'border-gold bg-gold-soft text-on-gold-soft'
-                    : 'border-border text-text-muted hover:border-border-strong hover:text-text',
-                )}
-              >
-                {tier.name}
-              </button>
-            )
-          })}
-        </div>
+        {/*
+          One rung with a volume means no choice to offer, and a radiogroup of
+          one is a control that cannot do anything. Under the v1.2 ladder
+          (D160) only the Pilot has a count — the retainer's cadence is agreed
+          per client — so the picture is announced rather than selected.
+        */}
+        {selectable.length < 2 ? (
+          <span className="text-meta text-text-muted">
+            What the two weeks look like on {selected?.name ?? 'the pilot'}
+          </span>
+        ) : (
+          <div
+            role="radiogroup"
+            aria-label="Show what a month looks like on a plan"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <span className="mr-1 text-meta text-text-muted">What a month looks like on</span>
+            {selectable.map((tier) => {
+              const isSelected = tier.id === selectedId
+              return (
+                <button
+                  key={tier.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => setSelectedId(tier.id)}
+                  className={cn(
+                    'min-h-touch rounded-full border px-4 py-2 text-label font-medium',
+                    'transition-colors duration-[var(--duration-dropdown)] ease-out',
+                    isSelected
+                      ? 'border-gold bg-gold-soft text-on-gold-soft'
+                      : 'border-border text-text-muted hover:border-border-strong hover:text-text',
+                  )}
+                >
+                  {tier.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {selected ? <MonthPreview tier={selected} /> : null}
       </div>

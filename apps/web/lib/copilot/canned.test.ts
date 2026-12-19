@@ -383,16 +383,16 @@ describe('every canned answer is labelled a sample', () => {
 })
 
 describe('two questions in one message', () => {
-  // Found in review: "guarantee 10k followers? and how much is Creator?"
+  // Found in review: "guarantee 10k followers? and how much is Pilot?"
   // answered the first half and silently dropped the second. A bot that
   // answers the comfortable half of a question and ignores the rest reads as
   // evasion, which is the opposite of what §3.2's refusals are for.
-  const MIXED = 'Can you guarantee 10,000 followers? And how much is Creator?'
+  const MIXED = 'Can you guarantee 10,000 followers? And how much is Pilot?'
 
   test('splits on a question mark, and on "and" only when a question follows', () => {
     expect(questionParts(MIXED)).toEqual([
       'Can you guarantee 10,000 followers',
-      'And how much is Creator',
+      'And how much is Pilot',
     ])
 
     // "leads and bookings" is one question. Splitting it would leave two
@@ -411,7 +411,7 @@ describe('two questions in one message', () => {
 
     // And the second half is answered rather than dropped.
     expect(answer.text).toContain('On the other half of your question')
-    expect(answer.text).toContain('Creator')
+    expect(answer.text).toContain('Pilot')
     expect(answer.citations.some((citation) => citation.href === '/pricing')).toBe(true)
   })
 
