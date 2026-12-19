@@ -127,8 +127,9 @@ export const PAGE_CTAS = {
   'niche-scan-sample': {
     title: 'That was somebody else’s niche.',
     accent: 'Yours takes a minute.',
-    lead: 'Every figure above is invented, because it belongs to an account that does not exist. The scan we run for you reads your real niche and costs nothing:',
-    next: { href: '/niche-scan', label: 'Start the scan' },
+    lead: 'Everything above is sample data, because it belongs to an account that does not exist. Your shortlist reads your real niche and costs nothing; when it looks right, the next step is:',
+    step: 'report',
+    next: { href: '/niche-scan', label: 'Get your free shortlist' },
   },
   agents: {
     title: 'Seven agents, one loop,',

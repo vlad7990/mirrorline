@@ -172,9 +172,9 @@ const ALL_ROUTES: readonly RouteEntry[] = [
   {
     path: '/niche-scan/sample',
     slug: 'niche-scan-sample',
-    name: 'Sample Niche Scan',
+    name: 'Sample Niche Shortlist and report',
     area: 'marketing',
-    h1: 'What a scan',
+    h1: 'What you actually get',
   },
   {
     path: '/faq',

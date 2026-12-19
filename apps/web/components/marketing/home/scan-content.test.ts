@@ -34,9 +34,10 @@ describe('the free scan', () => {
     expect(copy).not.toMatch(/five to ten/)
   })
 
-  test('the scan page closes on the $79 report, every other page on the pilot', () => {
+  test('the scan pages close on the $79 report, every other page on the pilot', () => {
+    const reportPages = new Set(['niche-scan', 'niche-scan-sample'])
     for (const [key, cta] of Object.entries(PAGE_CTAS) as [string, PageCtaContent][]) {
-      expect(cta.step ?? 'pilot', key).toBe(key === 'niche-scan' ? 'report' : 'pilot')
+      expect(cta.step ?? 'pilot', key).toBe(reportPages.has(key) ? 'report' : 'pilot')
     }
   })
 })
