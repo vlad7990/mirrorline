@@ -256,6 +256,11 @@ export interface FirstVideosRequest {
    * agent has somewhere legitimate to point when the niche is thin.
    */
   readonly sources?: readonly ReportSource[]
+  /**
+   * What the client said about earlier ideas, as one prompt block (D190), or
+   * null. Optional: with none the prompt is exactly what it was before.
+   */
+  readonly feedback?: string | null
   readonly client: Anthropic
   readonly supabase: Parameters<typeof recordRun>[0]
   readonly env: EnvLike
@@ -385,6 +390,7 @@ export function userPrompt(
   formats: readonly FormatFinding[],
   examples: readonly TrendExample[],
   sources: readonly ReportSource[],
+  feedback: string | null = null,
 ): string {
   const recipes = formats
     .map(
@@ -425,7 +431,7 @@ Formats working in this niche right now:
 ${recipes}
 
 ${evidenceBlock}
-
+${feedback ? `\n${feedback}\n` : ''}
 Write ${IDEAS_REQUESTED} video ideas this client could film this week, each built on one of those formats. Use a different format for each idea where you can.`
 }
 
@@ -439,6 +445,7 @@ Write ${IDEAS_REQUESTED} video ideas this client could film this week, each buil
  */
 export async function writeFirstVideos(request: FirstVideosRequest): Promise<FirstVideosOutcome> {
   const { workspaceId, niche, profile, formats, examples, client, supabase, env, now } = request
+  const feedback = request.feedback ?? null
   const sources = request.sources ?? []
 
   const facts = profileFacts(profile, niche)
@@ -457,7 +464,7 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
 
   const firstTurn: Anthropic.MessageParam = {
     role: 'user',
-    content: userPrompt(niche, profile, usable, examples, sources),
+    content: userPrompt(niche, profile, usable, examples, sources, feedback),
   }
 
   let promptTokens: number
