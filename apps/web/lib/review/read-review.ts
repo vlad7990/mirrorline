@@ -14,11 +14,13 @@ import type { RenderSummary } from '@/lib/video/types'
 import { REPORT_COLUMNS, hydrate, type ReportRow } from '@/lib/workspace/read-niche-report'
 import { readPostsNeedingReview } from '@/lib/workspace/read-review-posts'
 
+import { reasonLabel, tallyReasons } from './decline-reasons'
 import {
   evidenceFor,
   ideaFor,
   toReviewIdea,
   type DecidedItem,
+  type LearningSummary,
   type ReviewCheck,
   type ReviewClip,
   type ReviewIdea,
@@ -30,6 +32,8 @@ export interface ReviewData {
   readonly clips: readonly ReviewClip[] | null
   readonly posts: readonly ReviewPostItem[] | null
   readonly decided: readonly DecidedItem[]
+  /** D189: what the client has told the agents; null when it could not be read. */
+  readonly learning: LearningSummary | null
   /** Approvals since local midnight (UTC midnight when the zone is unknown). */
   readonly clearedToday: number
 }
@@ -126,15 +130,34 @@ async function readClips(): Promise<readonly ReviewClip[] | null> {
   }
 }
 
-async function readDecided(): Promise<readonly DecidedItem[]> {
+interface FeedbackRow {
+  readonly draft_id: string
+  readonly reasons: readonly string[]
+  readonly note: string | null
+  readonly created_at: string
+}
+
+async function readFeedback(): Promise<readonly FeedbackRow[] | null> {
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase
+    .from('draft_feedback')
+    .select('draft_id, reasons, note, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200)
+  return error ? null : ((data ?? []) as FeedbackRow[])
+}
+
+async function readDecided(feedback: readonly FeedbackRow[]): Promise<readonly DecidedItem[]> {
   const supabase = await createSupabaseServerClient()
   const { data, error } = await supabase
     .from('drafts')
     .select('id, title, status, body, approved_at, created_at')
     .in('status', ['approved', 'rejected', 'blocked'])
     .order('created_at', { ascending: false })
-    .limit(DECIDED_SHOWN * 2)
+    .limit(DECIDED_SHOWN * 3)
   if (error) return []
+
+  const byDraft = new Map(feedback.map((row) => [row.draft_id, row]))
 
   type Row = {
     id: string
@@ -145,19 +168,47 @@ async function readDecided(): Promise<readonly DecidedItem[]> {
     created_at: string
   }
   return ((data ?? []) as Row[])
-    .map(
-      (row): DecidedItem => ({
+    .map((row): DecidedItem => {
+      const mine = byDraft.get(row.id)
+      if (row.status === 'approved') {
+        return { id: row.id, title: row.title, outcome: 'approved', reason: null, at: row.approved_at ?? row.created_at }
+      }
+      if (mine) {
+        const said = [...mine.reasons.map(reasonLabel), ...(mine.note ? [`“${mine.note}”`] : [])]
+        return { id: row.id, title: row.title, outcome: 'declined', reason: said.join(' · ') || null, at: mine.created_at }
+      }
+      return {
         id: row.id,
         title: row.title,
-        outcome:
-          row.status === 'approved' ? 'approved' : row.status === 'rejected' ? 'declined' : 'refused',
-        // A rejected or blocked draft stores the agent's reason as its body.
-        reason: row.status === 'approved' ? null : (row.body?.split('\n')[0] ?? null),
-        at: row.approved_at ?? row.created_at,
-      }),
-    )
+        outcome: row.status === 'rejected' ? 'set-aside' : 'refused',
+        // An agent-rejected or blocked draft stores the agent's reason as its body.
+        reason: row.body?.split('\n')[0] ?? null,
+        at: row.created_at,
+      }
+    })
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, DECIDED_SHOWN)
+}
+
+async function countApproved(): Promise<number> {
+  const supabase = await createSupabaseServerClient()
+  const { count, error } = await supabase
+    .from('drafts')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'approved')
+  return error ? 0 : (count ?? 0)
+}
+
+const NOTES_SHOWN = 3
+
+function learningFrom(feedback: readonly FeedbackRow[] | null, approved: number): LearningSummary | null {
+  if (feedback === null) return null
+  return {
+    approved,
+    declined: feedback.length,
+    reasons: tallyReasons(feedback),
+    notes: feedback.flatMap((row) => (row.note ? [row.note] : [])).slice(0, NOTES_SHOWN),
+  }
 }
 
 async function countClearedToday(now: Date): Promise<number> {
@@ -173,7 +224,8 @@ async function countClearedToday(now: Date): Promise<number> {
 }
 
 export async function readReviewData(now: Date = new Date()): Promise<ReviewData> {
-  const [ideas, clips, posts, decided, clearedToday] = await Promise.all([
+  const feedback = await readFeedback().catch(() => null)
+  const [ideas, clips, posts, decided, clearedToday, approved] = await Promise.all([
     readIdeas().catch(() => null),
     readClips(),
     readPostsNeedingReview().then(
@@ -188,8 +240,16 @@ export async function readReviewData(now: Date = new Date()): Promise<ReviewData
           }),
         ) ?? null,
     ),
-    readDecided(),
+    readDecided(feedback ?? []),
     countClearedToday(now),
+    countApproved(),
   ])
-  return { ideas, clips, posts, decided, clearedToday }
+  return {
+    ideas,
+    clips,
+    posts,
+    decided,
+    clearedToday,
+    learning: learningFrom(feedback, approved),
+  }
 }

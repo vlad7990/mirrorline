@@ -70,8 +70,12 @@ export type ReviewItem = ReviewIdea | ReviewClip | ReviewPostItem
 export interface DecidedItem {
   readonly id: string
   readonly title: string
-  readonly outcome: 'approved' | 'declined' | 'refused'
-  /** Why it was declined or refused, when the row says. */
+  /**
+   * `declined` is the client's own "no" (D189); `set-aside` is an agent's
+   * (a refused fact check); `refused` is the Originality Gate.
+   */
+  readonly outcome: 'approved' | 'declined' | 'set-aside' | 'refused'
+  /** Why, when the row says: the client's reasons, or the agent's. */
   readonly reason: string | null
   readonly at: string
 }
@@ -89,4 +93,13 @@ export function countsByKind(items: readonly ReviewItem[]): Record<ReviewKind, n
 export function clearedShare(cleared: number, waiting: number): number {
   const total = cleared + waiting
   return total === 0 ? 1 : cleared / total
+}
+
+/** What the client has told the agents so far (D189). */
+export interface LearningSummary {
+  readonly approved: number
+  readonly declined: number
+  readonly reasons: readonly { readonly key: string; readonly label: string; readonly count: number }[]
+  /** The client's own notes, newest first. */
+  readonly notes: readonly string[]
 }
