@@ -11,6 +11,8 @@
  */
 
 import { cn } from '@mirrorline/ui'
+import type { CSSProperties } from 'react'
+
 
 import { KpiCard } from '@/components/kpi/kpi-card'
 import { type Kpi } from '@/components/kpi/kpi-types'
@@ -35,6 +37,8 @@ export interface KpiGridProps {
    * new screen will be reading.
    */
   readonly animateValues?: boolean
+  /** Draw each sparkline once on arrival (D184, Home). */
+  readonly animateSeries?: boolean
   readonly className?: string
 }
 
@@ -49,14 +53,19 @@ export function KpiGrid({
   columns = 3,
   now = SAMPLE_NOW,
   animateValues = false,
+  animateSeries = false,
   className,
 }: KpiGridProps) {
   if (kpis.length === 0) return null
 
   return (
     <ul className={cn('m-0 grid list-none grid-cols-1 gap-4 p-0', COLUMN_CLASS[columns], className)}>
-      {kpis.map((kpi) => (
-        <li key={kpi.definition.key} className="min-w-0">
+      {kpis.map((kpi, index) => (
+        <li
+          key={kpi.definition.key}
+          className={cn('min-w-0', animateSeries && 'log-in stagger')}
+          style={animateSeries ? ({ '--index': index } as CSSProperties) : undefined}
+        >
           <KpiCard
             kpi={kpi}
             now={now}
@@ -65,6 +74,7 @@ export function KpiGrid({
             // while they are winning.
             goodDirection={LOWER_IS_BETTER.has(kpi.definition.key) ? 'down' : 'up'}
             animateValue={animateValues}
+            animateSeries={animateSeries}
           />
         </li>
       ))}

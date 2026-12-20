@@ -16,63 +16,17 @@
  * screen's one.
  */
 
-import { Card, LogoMark, StatusChip, ViewerPanel } from '@mirrorline/ui'
+import { Card, LogoMark } from '@mirrorline/ui'
 import Link from 'next/link'
 
-import { AGENT_FEED_LINES, LEARNING_LOOP, TODAY_POSTS, postPlatformLine } from './home-data'
+import { AGENT_FEED_LINES, LEARNING_LOOP } from './home-data'
 
 /** The low-emphasis card link: deep coral on light, the lighter coral on dark. */
 const CARD_LINK_CLASSES =
   'text-label text-primary underline-offset-4 hover:underline dark:text-accent'
 
-/* -------------------------------------------------------------------------- */
-/* Today                                                                       */
-/* -------------------------------------------------------------------------- */
-
-/** DESIGN.md "Shapes": "tiny thumbnails and log rows 4px". */
-const THUMB_CLASSES = 'h-12 w-[27px] rounded-sm'
-
-export function TodayCard() {
-  return (
-    <Card as="section" aria-labelledby="today-heading" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="today-heading" className="m-0 font-heading text-title text-text">
-          Today
-        </h2>
-        <Link href="/app/calendar" className={CARD_LINK_CLASSES}>
-          Open calendar
-        </Link>
-      </div>
-
-      <ol className="m-0 flex list-none flex-col p-0">
-        {TODAY_POSTS.map((post) => (
-          <li
-            key={post.id}
-            className="flex flex-wrap items-center gap-3 border-t border-border py-2"
-          >
-            {/* The slot the Publisher will post in, so it is measured. */}
-            <span className="machine w-[70px] shrink-0 text-label text-text">{post.timeLabel}</span>
-            {/* The frame stands in for the video still; the title beside it
-                carries the meaning, so it is hidden from assistive tech.
-                DESIGN.md "Colors — Viewer": a 9:16 frame sits on the lightbox
-                in both themes, so even at this size it gets its mat rather
-                than borrowing the card's surface. */}
-            <ViewerPanel aria-hidden="true" flush className="shrink-0">
-              <span className={THUMB_CLASSES} style={{ backgroundColor: post.thumbnailColor }} />
-            </ViewerPanel>
-            <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
-              <span className="text-label font-medium text-text">{post.title}</span>
-              <span className="text-caption font-normal text-text-muted">
-                {postPlatformLine(post)}
-              </span>
-            </span>
-            <StatusChip status={post.status} className="shrink-0" />
-          </li>
-        ))}
-      </ol>
-    </Card>
-  )
-}
+/* Today moved to `today-card.tsx` (D184), as a client component with a
+   format filter and the real stills. */
 
 /* -------------------------------------------------------------------------- */
 /* Agent activity                                                              */

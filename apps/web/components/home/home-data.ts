@@ -8,7 +8,7 @@
  */
 
 import type { AgentLogEntry, Cut, ScheduledPost } from '@mirrorline/mock'
-import { agentFeed, cuts, metrics, todaySchedule, workspace } from '@mirrorline/mock'
+import { agentFeed, cuts, metrics, todaySchedule } from '@mirrorline/mock'
 import type { Status } from '@mirrorline/ui'
 
 /*
@@ -98,16 +98,7 @@ export const NEEDS_YOU_ITEMS: readonly NeedsItem[] = [
   ),
 ]
 
-/* -------------------------------------------------------------------------- */
-/* Today                                                                       */
-/* -------------------------------------------------------------------------- */
-
-export const TODAY_POSTS: readonly ScheduledPost[] = todaySchedule
-
-/** "Instagram · AI scenes labelled" — non-negotiable 4, said in the list. */
-export function postPlatformLine(post: ScheduledPost): string {
-  return post.hasAiScenes ? `${post.platformLabel} · AI scenes labelled` : post.platformLabel
-}
+/* Today lives in `home-today.ts` since D184. */
 
 /* -------------------------------------------------------------------------- */
 /* Agent activity                                                              */
@@ -164,18 +155,28 @@ export const LEARNING_LOOP = {
 /* Page header                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function countTodayPosts(...statuses: readonly ScheduledPost['status'][]): number {
-  return todaySchedule.filter((post) => statuses.includes(post.status)).length
+/**
+ * D184: the header is about the person signed in, not the fixture's owner.
+ * It used to read "Good morning, Maya" with the demo's fixed date and the
+ * fixtures' counts, on every account. Now: their first name, or none; and a
+ * line about their own review queue, from the same read as the sidebar.
+ */
+export function homeTitle(firstName: string | null): string {
+  return firstName ? `Welcome back, ${firstName}` : 'Welcome back'
 }
 
-const publishedToday = countTodayPosts('published', 'published-private')
-const stillToGoToday = todaySchedule.length - publishedToday
-const cutsNeedingYou = cuts.filter((cut) => cut.compliance !== 'passed').length
-const firstName = workspace.ownerName.split(' ')[0] ?? workspace.ownerName
+export function homeSubline(reviewCount: number | null): string {
+  if (reviewCount === null) return 'Here is your day at a glance.'
+  if (reviewCount === 0) return 'Nothing is waiting on you right now.'
+  return reviewCount === 1
+    ? 'One thing is waiting for your review.'
+    : `${reviewCount} things are waiting for your review.`
+}
 
-export const HOME_HEADER = {
-  /** The demo's fixed today, written the way a person says it. */
-  eyebrow: 'Monday, 9 November',
-  title: `Good morning, ${firstName}`,
-  subline: `${publishedToday} posts are out, ${stillToGoToday} more go today. ${cutsNeedingYou} cuts need your eye.`,
-} as const
+/** "Vlad" from "Vlad Breygin"; null for an email or nothing. */
+export function firstNameOf(name: string | null | undefined): string | null {
+  const trimmed = name?.trim() ?? ''
+  if (trimmed === '' || trimmed.includes('@')) return null
+  const first = trimmed.split(/\s+/)[0] ?? ''
+  return first === '' ? null : first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()
+}

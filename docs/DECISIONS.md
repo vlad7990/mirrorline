@@ -13132,3 +13132,37 @@ page instead of claiming a tier.
 
 **Left for Vlad.** This touches auth (the sign-out entry point), so it is one
 of D114's five exceptions and is not auto-merged.
+
+## D184 — Home shows videos, both formats and some motion, and Milo is himself in the studio
+
+**Date:** 20 December 2026 · **Owner:** Vlad (asked for each change in chat)
+
+**What changed.**
+
+- **The studio launcher is Milo.** The studio used a text pill reading "Ask
+  Milo". It now uses the website's launcher, with the same face, dock and AI
+  chip, plus the ⌘K hint beside the label. It is one assistant on both sides
+  of sign-in.
+- **Today shows videos instead of colour swatches.** Shorts show as 9:16
+  stills and the long-form episode as a 16:9 still. The stills are the
+  marketing site's own frames of one fictional presenter, so non-negotiable 1
+  holds.
+- **Today has a format filter: All, Shorts, Long-form.** The day now includes
+  the long-form episode the Long-form YouTube add-on (09 §11) publishes. Its
+  line carries the private-until-approved caveat.
+- **The header greets the person signed in.** It shows their first name with
+  the date in their own time zone. The second line counts their own review
+  queue. Before this it read "Good morning, Maya" with the fixtures' date and
+  counts on every account.
+- **The sample is labelled.** Everything below the header is still the demo
+  account's, so a Sample data label sits above it (non-negotiable 7).
+- **Motion.** Vlad asked for Home's arrival to move, which reverses PR5's
+  default of a still studio for this one screen. The motion is:
+  - the cards and KPI tiles arrive in a short stagger;
+  - the goal bar grows once and the sparklines draw once;
+  - the next post out has a slow pulse;
+  - a still lifts and shows a play mark when its row is pointed at.
+
+  The KPI figures still do not count up (PR4's rule for a screen you land on
+  and stay on), and the other studio screens keep the still default. All of it
+  is off under reduced motion.

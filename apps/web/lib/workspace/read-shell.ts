@@ -7,6 +7,8 @@
  * to print live in `lib/studio/shell.ts`, which is tested without a network.
  */
 
+import { cache } from 'react'
+
 import { getCurrentUser, createSupabaseServerClient } from '@/lib/supabase/server-client'
 import {
   connectionSummary,
@@ -42,7 +44,11 @@ async function readLatestNiche(): Promise<string | null> {
   return typeof niche === 'string' ? niche : null
 }
 
-export async function readShellFacts(): Promise<ShellFacts> {
+/**
+ * Wrapped in React's `cache`, so the layout and a page that both ask (Home's
+ * header reads the review count, D184) share one set of queries per request.
+ */
+export const readShellFacts = cache(async function readShellFacts(): Promise<ShellFacts> {
   const [workspace, profile, niche, drafts, posts, accountRows, user] = await Promise.all([
     getOwnedWorkspace(),
     readClientProfile(),
@@ -71,4 +77,4 @@ export async function readShellFacts(): Promise<ShellFacts> {
             email: user.email ?? null,
           }),
   }
-}
+})
