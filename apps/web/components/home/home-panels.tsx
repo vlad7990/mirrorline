@@ -19,6 +19,8 @@
 import { Card, LogoMark } from '@mirrorline/ui'
 import Link from 'next/link'
 
+import { SampleDataLabel } from '@/components/marketing/primitives'
+
 import { AGENT_FEED_LINES, LEARNING_LOOP } from './home-data'
 
 /** The low-emphasis card link: deep coral on light, the lighter coral on dark. */
@@ -36,9 +38,13 @@ export function AgentActivityCard() {
   return (
     <Card as="section" aria-labelledby="agent-activity-heading" className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="agent-activity-heading" className="m-0 font-heading text-title text-text">
-          Agent activity
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="agent-activity-heading" className="m-0 font-heading text-title text-text">
+            Agent activity
+          </h2>
+          {/* D186: the sample account's log, until this one's agents run. */}
+          <SampleDataLabel />
+        </div>
         <Link href="/app/agents" className={CARD_LINK_CLASSES}>
           All agents
         </Link>
@@ -95,6 +101,8 @@ export function LearningLoopCard() {
             clears 4.5:1 and is already the learning loop's colour. */}
         <span className="text-caption font-semibold uppercase tracking-[0.06em] text-accent">
           {LEARNING_LOOP.eyebrow}
+          {/* D186: in words, on ink, where the light badge would not read. */}
+          {' · Sample data'}
         </span>
       </div>
       <h2 id="learning-loop-heading" className="m-0 font-heading text-title text-on-ink">

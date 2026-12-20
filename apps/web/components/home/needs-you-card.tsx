@@ -15,6 +15,8 @@ import { Button, Card, StatusChip, Toast } from '@mirrorline/ui'
 import Link from 'next/link'
 import * as React from 'react'
 
+import { SampleDataLabel } from '@/components/marketing/primitives'
+
 import { NEEDS_YOU_ITEMS, type NeedsItem } from './home-data'
 
 /** How long the confirmation stays before it gets out of the way. */
@@ -24,7 +26,16 @@ function itemCountLabel(count: number): string {
   return count === 1 ? '1 item' : `${count} items`
 }
 
-export function NeedsYouCard() {
+/**
+ * D186: `liveItems` is this account's own queue — drafts and posts waiting on
+ * a person — and each opens the Review screen. Without it the card shows the
+ * sample account's queue, labelled.
+ */
+export function NeedsYouCard({
+  liveItems = null,
+}: {
+  readonly liveItems?: readonly { readonly id: string; readonly text: string }[] | null
+} = {}) {
   const [approvedIds, setApprovedIds] = React.useState<readonly string[]>([])
   const [toastTitle, setToastTitle] = React.useState<string | null>(null)
   /** Counts approvals rather than holding a boolean, so each one re-fires. */
@@ -39,7 +50,18 @@ export function NeedsYouCard() {
     headingRef.current?.focus()
   }, [approvalCount])
 
-  const items = NEEDS_YOU_ITEMS.filter((item) => !approvedIds.includes(item.id))
+  const source: readonly NeedsItem[] =
+    liveItems === null
+      ? NEEDS_YOU_ITEMS
+      : liveItems.map((item) => ({
+          id: item.id,
+          status: 'needs-review',
+          text: item.text,
+          actionLabel: 'Review',
+          kind: 'link',
+          href: '/app/review',
+        }))
+  const items = source.filter((item) => !approvedIds.includes(item.id))
 
   function handleApprove(item: NeedsItem): void {
     // A new array, never a push: the previous list stays exactly as it was.
@@ -59,6 +81,7 @@ export function NeedsYouCard() {
         >
           Needs you
         </h2>
+        {liveItems === null ? <SampleDataLabel className="mr-auto" /> : null}
         <span className="text-meta text-text-muted">{itemCountLabel(items.length)}</span>
       </div>
 

@@ -13166,3 +13166,48 @@ of D114's five exceptions and is not auto-merged.
   The KPI figures still do not count up (PR4's rule for a screen you land on
   and stay on), and the other studio screens keep the still default. All of it
   is off under reduced motion.
+
+## D186 — Home shows this account's own day, a setup checklist, and branded clips
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved all five suggestions, and
+asked for clips to be branded)
+
+**What changed.**
+
+- **Real data per card.** `lib/home/read-home.ts` reads, as the signed-in
+  user, this account's uploads, posts, drafts, renders and week.
+  - Once the account has any upload, post or draft of its own, these cards
+    show its real data, empty when there is none: Needs you, Today, This week
+    and From your long videos.
+  - Before that, those cards show the sample account.
+  - A card showing sample data carries the Sample data label itself, so a
+    mixed screen is never ambiguous. The goal and KPIs, Agent activity and the
+    Learning loop stay sample, labelled, until the Performance Analyst and the
+    agents have this account's numbers.
+  - A real post never borrows a sample still. With no poster of its own, it
+    shows an empty frame with its origin icon.
+- **Get set up.** Five steps, each ticked from the account's own rows:
+  1. profile;
+  2. Niche Scan;
+  3. three accounts connected;
+  4. an upload;
+  5. an approved post.
+
+  Nothing is ticked by a click. The card disappears once all five are done.
+- **This week.** A seven-day strip with a bar per day, linking to the
+  Calendar.
+- **From your long videos.** For each recent upload: its 16:9 still, how many
+  clips came out of it, how many passed, need review or were blocked, and how
+  many are on the calendar.
+- **Best video this week.** Sample only. No per-post metrics exist until the
+  Publisher posts, so a live account sees the empty state, not the sample's
+  winner.
+- **Clips are branded.** Every video carries its origin, on the frame and in
+  words:
+  - **Clip**: gold, with scissors, and "From Episode 47". Cut from the
+    client's own long video.
+  - **Remake**: a new short from a trending format.
+  - **Full episode**: the long upload itself.
+
+  The line from one long video to its many shorts is visible wherever the
+  video appears.
