@@ -334,6 +334,38 @@ export function domainOf(url: string): string {
  * domain and tagged `guide`: the honest reading of "a link we kept but cannot
  * describe" is the weaker of the two claims, never the stronger one.
  */
+/**
+ * True when the url is one individual post or video on a platform we read
+ * formats from, or a page of a platform's own trend tool — not a profile, a
+ * hashtag page, a search page or an article.
+ */
+export function isPostUrl(url: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  const host = parsed.hostname.replace(/^(www\.|m\.|vm\.)/, '')
+  const path = parsed.pathname
+
+  // The platforms' own trend tools (12 §1's allow-list) show real posts and
+  // ads, so a page there counts as evidence the way a post does.
+  if (host === 'tiktok.com' && path.startsWith('/business/creativecenter')) return true
+  if (host === 'facebook.com' && path.startsWith('/ads/library')) return true
+
+  if (host === 'tiktok.com') return /^\/@[^/]+\/(video|photo)\/\d+/.test(path)
+  if (host === 'instagram.com') return /^\/(p|reel|reels|tv)\/[^/]+/.test(path)
+  if (host === 'youtube.com') {
+    return /^\/shorts\/[^/]+/.test(path) || (path === '/watch' && parsed.searchParams.has('v'))
+  }
+  if (host === 'youtu.be') return /^\/[^/]+/.test(path)
+  if (host === 'facebook.com' || host === 'fb.watch') {
+    return /\/(videos|reel|watch|posts)\b/.test(path) || host === 'fb.watch'
+  }
+  return false
+}
+
 export function parseSource(value: unknown): ReportSource | null {
   if (typeof value === 'string') {
     const url = value.trim()
@@ -350,7 +382,13 @@ export function parseSource(value: unknown): ReportSource | null {
 
   const domain = domainOf(url)
   const kindRaw = str(row.kind, 20)?.toLowerCase()
-  const kind = SOURCE_KINDS.find((entry) => entry === kindRaw) ?? 'guide'
+  const claimed = SOURCE_KINDS.find((entry) => entry === kindRaw) ?? 'guide'
+  // A `post` must be a post (D182). SPIK's first report listed a Seattle
+  // Times article and three Instagram *profile* pages as posts — a profile
+  // shows an account exists, not that a format is working. Anything that is
+  // not an individual post or video on a platform takes the weaker claim,
+  // which is this function's rule for every link it cannot vouch for.
+  const kind = claimed === 'post' && !isPostUrl(url) ? 'guide' : claimed
 
   return {
     // A missing title is the domain rather than "Untitled": the domain is a

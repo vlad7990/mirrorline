@@ -12988,3 +12988,32 @@ report page; no model call.
 
 `youtube-claims.test.ts` allow-lists the component: it names YouTube as a
 place the *evidence* was posted, the opposite direction to publishing.
+
+## D182 — a post is a post, and a brief states no absolutes
+
+**19 December 2026.** The two scan-side findings from the `/app/trends`
+review (D181), split out because they touch files `pnpm eval:scan` covers
+(`report.ts`, `scripts/first-videos.ts`) and so cannot merge without an eval
+run (D134).
+
+1. **Source kind.** SPIK's report listed a Seattle Times article and three
+   Instagram profile pages as `post` — the kind that means "a public post we
+   read a format off", i.e. evidence. `parseSource` now keeps `post` only for
+   an individual post or video (`isPostUrl`: TikTok `/@x/video/…`, Instagram
+   `/p|reel|tv/…`, YouTube `/shorts/…` or `/watch?v=`, youtu.be, Facebook
+   video/reel/post paths) or a page of a platform's own trend tool (TikTok
+   Creative Center, Meta Ad Library — 12 §1's allow-list). Anything else takes
+   the weaker claim, `guide`, which is the function's existing rule for links
+   it cannot vouch for. It runs on read, so stored reports — SPIK's included —
+   relabel without a migration.
+2. **Absolute claims.** SPIK's brief 2 was titled "Three ABS Codes That
+   **Always** Mean the Module". Rule 6 of `SCRIPT_SYSTEM` now names absolutes
+   ("always", "every time", "100%", "guaranteed") about a diagnosis, repair,
+   result or outcome, and `screenIdeas` refuses an idea that states one in its
+   title, hook or beats (`absoluteClaimIn`) — a third rule beside originality
+   and fact grounding, with the reason shown in the studio. "Never" is
+   excluded on purpose: it is how a business states its own policy.
+
+**Not merged until `pnpm eval:scan` passes on preview** (~$5, D134). The
+refusal rule can cost a brief, so the eval's brief count is the number to
+watch.
