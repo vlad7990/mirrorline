@@ -13374,3 +13374,29 @@ the answers are kept with the account.
 **The gate.** This changes `first-videos.ts` and `scan.ts`, so D134's
 `pnpm eval:scan` runs on this branch before merge. Its summary goes in the
 pull request.
+
+## D191 — After "Approve to film", and whose history counts
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved items 1, 2 and 5 of the Review list)
+
+**What changed.**
+
+- **Ready to film.** Approved ideas with no clip made from them yet, on
+  Review (with the opening line and a fold-out shot list) and on Home (titles
+  only). Each has "Upload footage", which opens Upload with that idea already
+  picked through `?idea=`. An id that is not an approved idea is ignored.
+  - `VIDEO_ENABLED` is off in production today, so the upload panel does not
+    exist there.
+  - In that state the card says to film it and keep the file, and does not
+    link to a screen that would not have the idea on it.
+- **History is scoped to the business's niche.** A workspace can change who
+  it is: SPIK's first approval was a dog trainer's "The UPS Truck Test".
+  - Decisions now count when the idea came from a scan of the same niche as
+    the workspace's latest scan. During a scan, that is the scan running now.
+  - This applies both to what the script agent reads (`client-feedback.ts`)
+    and to the "What you've told the agents" card, so the two always agree.
+  - A reworded niche starts a fresh history, which is the safer of the two
+    mistakes.
+- **The eval gate.** `client-feedback.ts` is not one of D134's gated files,
+  and the change only narrows which history is read. The eval cases have no
+  history, so their prompts are unchanged.

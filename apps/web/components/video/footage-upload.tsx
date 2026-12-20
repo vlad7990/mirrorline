@@ -58,14 +58,24 @@ export interface FootageUploadProps {
     readonly rightsConfirmed: boolean
   }) => Promise<CreateUploadOutcome>
   readonly startRender: (assetId: string, draftId: string) => Promise<StartRenderOutcome>
+  /** The idea to start on, from `?idea=` (D191). */
+  readonly initialDraftId?: string | null
 }
 
 type Phase = 'idle' | 'uploading' | 'starting' | 'queued'
 
 const gigabytes = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)}GB`
 
-export function FootageUpload({ ideas, createUpload, startRender }: FootageUploadProps) {
-  const [draftId, setDraftId] = React.useState(ideas[0]?.draftId ?? '')
+export function FootageUpload({
+  ideas,
+  createUpload,
+  startRender,
+  initialDraftId = null,
+}: FootageUploadProps) {
+  // D191: arriving from Review's "Upload your footage" picks that idea. An
+  // id that is not one of the approved ideas is ignored, never trusted.
+  const preselected = ideas.find((idea) => idea.draftId === initialDraftId)?.draftId
+  const [draftId, setDraftId] = React.useState(preselected ?? ideas[0]?.draftId ?? '')
   const [rightsHolder, setRightsHolder] = React.useState('')
   const [rightsConfirmed, setRightsConfirmed] = React.useState(false)
   const [file, setFile] = React.useState<File | null>(null)

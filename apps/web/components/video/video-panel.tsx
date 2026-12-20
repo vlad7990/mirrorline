@@ -41,9 +41,16 @@ export interface VideoPanelProps {
   }) => Promise<CreateUploadOutcome>
   readonly startRender: (assetId: string, draftId: string) => Promise<StartRenderOutcome>
   readonly approve: (renderId: string) => Promise<ApproveDraftResult>
+  /** From `?idea=` (D191): the approved idea to start the upload on. */
+  readonly initialDraftId?: string | null
 }
 
-export async function VideoPanel({ createUpload, startRender, approve }: VideoPanelProps) {
+export async function VideoPanel({
+  createUpload,
+  startRender,
+  approve,
+  initialDraftId = null,
+}: VideoPanelProps) {
   // Both reads at once: neither depends on the other, and the screen is
   // useless until both have answered.
   const [ideas, renders] = await Promise.all([readApprovedIdeas(), readRenders()])
@@ -61,7 +68,12 @@ export async function VideoPanel({ createUpload, startRender, approve }: VideoPa
       </header>
 
       <Card className="p-5">
-        <FootageUpload ideas={ideas} createUpload={createUpload} startRender={startRender} />
+        <FootageUpload
+          ideas={ideas}
+          createUpload={createUpload}
+          startRender={startRender}
+          initialDraftId={initialDraftId}
+        />
       </Card>
 
       {renders.length === 0 ? (

@@ -38,35 +38,62 @@ describe('feedbackBrief (D190)', () => {
 })
 
 describe('readClientFeedback', () => {
-  test('filters by workspace and joins titles', async () => {
+  function fake(tables: Record<string, unknown[][]>) {
     const calls: string[] = []
-    const table = (name: string, rows: unknown[]) => {
-      const q: Record<string, unknown> = {}
-      for (const m of ['select', 'order', 'limit', 'in']) q[m] = () => q
-      q.eq = (col: string, val: string) => {
-        calls.push(`${name}.${col}=${val}`)
-        return q
-      }
-      q.then = (resolve: (v: unknown) => void) => resolve({ data: rows, error: null })
-      return q
-    }
-    let draftsCalls = 0
+    const seen: Record<string, number> = {}
     const supabase = {
       from: (name: string) => {
-        if (name === 'draft_feedback') {
-          return table(name, [{ draft_id: 'd1', reasons: ['off-brand'], note: null }])
+        const n = seen[name] ?? 0
+        seen[name] = n + 1
+        const rows = tables[name]?.[n] ?? []
+        const q: Record<string, unknown> = {}
+        for (const m of ['select', 'order', 'limit']) q[m] = () => q
+        q.eq = (col: string, val: string) => {
+          calls.push(`${name}.${col}=${val}`)
+          return q
         }
-        draftsCalls += 1
-        return draftsCalls === 1
-          ? table(name, [{ title: 'Approved one' }])
-          : table(name, [{ id: 'd1', title: 'Declined one' }])
+        q.in = (col: string, vals: string[]) => {
+          calls.push(`${name}.${col} in ${vals.join(',')}`)
+          return q
+        }
+        q.then = (resolve: (v: unknown) => void) => resolve({ data: rows, error: null })
+        return q
       },
     }
+    return { supabase, calls }
+  }
+
+  test('reads only this niche’s decisions, scoped to the workspace (D191)', async () => {
+    const { supabase, calls } = fake({
+      niche_reports: [
+        [
+          { id: 'r-spik', niche: 'ECU repair in South Florida' },
+          { id: 'r-dogs', niche: 'independent dog trainers' },
+        ],
+      ],
+      drafts: [
+        [{ id: 'd1' }], // in scope
+        [{ title: 'Approved one' }], // approved, in scope
+        [{ id: 'd1', title: 'Declined one' }], // titles
+      ],
+      draft_feedback: [
+        [
+          { draft_id: 'd1', reasons: ['off-brand'], note: null },
+          { draft_id: 'd-dogs', reasons: ['cannot-film'], note: null },
+        ],
+      ],
+    })
     const feedback = await readClientFeedback(supabase, 'w1')
     expect(feedback).toEqual({
       declined: [{ title: 'Declined one', reasons: ['off-brand'], note: null }],
       approvedTitles: ['Approved one'],
     })
-    expect(calls.filter((c) => c.endsWith('workspace_id=w1'))).toHaveLength(3)
+    expect(calls).toContain('drafts.report_id in r-spik')
+    expect(calls.filter((c) => c.endsWith('workspace_id=w1')).length).toBeGreaterThanOrEqual(4)
+  })
+
+  test('no scan yet means no history', async () => {
+    const { supabase } = fake({ niche_reports: [[]] })
+    expect(await readClientFeedback(supabase, 'w1')).toBeNull()
   })
 })
