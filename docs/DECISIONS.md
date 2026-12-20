@@ -12989,6 +12989,46 @@ report page; no model call.
 `youtube-claims.test.ts` allow-lists the component: it names YouTube as a
 place the *evidence* was posted, the opposite direction to publishing.
 
+## D181 — the Niche Scan studio page shows the account's own truth
+
+**19 December 2026.** Owner review of `/app/trends` after SPIK's first real
+scan. Vlad: "fix all of what you have suggested."
+
+1. **The sidebar showed the demo fixture to every account** — "Maya Torres
+   Coaching · Growth plan" and "Posts this month 63 of 90", for a real
+   business that has posted nothing, on a plan the v1.2 ladder retired. The
+   studio layout now reads the profile's brand name, then the workspace's
+   name, then "Your workspace". The plan line says "Workspace" until a plan
+   is recorded. The usage meter is removed until the Publisher exists
+   (`usage-meter.tsx` is kept for then).
+2. **One business per account, said where people look.** Workspace
+   switching is not built, and running a scan replaces the profile — the dog
+   trainer's was replaced to run SPIK's. Vlad's interim choice: one account
+   per paying client. The switcher's menu now says so, and no longer lists
+   the three invented brands or links to `/app/portfolio`, which renders
+   them; `nav-items.test.ts` records why portfolio is unlinked.
+3. **The shortlist is reachable**: "Open the free shortlist" beside "Open the
+   full report" on `/app/trends`, at the top of the report page, and a link
+   back from the shortlist. All `prefetch={false}` (D166).
+4. **Fit is words, not "Fit 9/10" and a bar.** The studio now uses the
+   report's own `FIT_BAND_LABEL` / `fitBand`, so both say "Suits this
+   business well" and neither looks like a measurement (D164).
+5. **The niche box keeps what was typed.** It was uncontrolled with the
+   previous report's niche as `defaultValue`; React resets uncontrolled
+   fields after an action, so a scan for "ECU repair in South Florida" ran
+   under a box reading "independent dog trainers".
+6. **"Approve" is "Approve to film"**, and the confirmation and section note
+   say approving schedules and posts nothing.
+7. **Example cards**: no "Hook: unstated" line; the source note shortened to
+   how it was found, the full note in the tooltip and the database.
+
+Checked and dropped: the "duplicate h2" was the print-only cover
+(`hidden print:block`), invisible to assistive technology on screen.
+
+Deferred to a separate PR, because they change the scan and the Compliance
+step and so need `pnpm eval:scan` (D134): sources mislabelled as posts (an
+article and three Instagram profiles), and absolute words ("always") in a
+brief's technical claim.
 ## D182 — a post is a post, and a brief states no absolutes
 
 **19 December 2026.** The two scan-side findings from the `/app/trends`

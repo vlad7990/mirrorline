@@ -23,7 +23,7 @@
  * false no matter what the database stored.
  */
 
-import { Card, Eyebrow, LogoWordmark, ProgressBar, StoryboardFrames } from '@mirrorline/ui'
+import { Card, Eyebrow, LogoWordmark, StoryboardFrames } from '@mirrorline/ui'
 import { ExternalLink } from 'lucide-react'
 
 // The one way the "Sample data" label gets drawn, per its own header: "so it
@@ -36,12 +36,12 @@ import { SampleDataLabel } from '@/components/marketing/primitives'
 // being read as evidence a format performs. Rendering here is unchanged.
 import { SourceList } from '@/components/report/source-list'
 import { PrintButton } from '@/components/studio/print-button'
+import { isStatedHook, shortSourceNote } from '@/components/trends/example-card'
 import { FirstVideos } from '@/components/trends/first-videos'
 import { storyboardFromBeats } from '@/components/trends/trend-beats'
 import type { WithheldIdea } from '@/lib/drafts/withheld'
 import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
 import {
-  FIT_MAX,
   rankExamples,
   type Claim,
   type ClaimBasis,
@@ -53,7 +53,12 @@ import { AI_NOTE } from '@/lib/report/print-notes'
 // The report's own evidence classification, imported rather than reimplemented.
 // A second one living in this component would be a second answer to what this
 // document may claim, and the two would drift.
-import { evidenceStanding, reportTitle } from '@/lib/report/view-model'
+import {
+  FIT_BAND_LABEL,
+  evidenceStanding,
+  fitBand,
+  reportTitle,
+} from '@/lib/report/view-model'
 import { formatReportDate } from '@/lib/workspace/timezone'
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -279,40 +284,26 @@ function ListCard({ title, items }: { title: string; items: readonly Claim[] }) 
  */
 function FormatCard({ format }: { format: FormatFinding }) {
   const isScored = format.fit > 0
-  const fitLabel = `Fit for this account: ${format.fit} out of ${FIT_MAX}`
 
   return (
     <Card className="flex flex-col gap-3 p-5">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-body font-medium text-text">{format.name}</h3>
         {/*
-          A fit of 0 means the scan did not score it, not that it scored badly
-          — so it reads as unscored rather than as a zero. The scale is printed
-          beside the number, because "Fit 9" alone was read against a 100-point
-          bar for a week and looked like a terrible match.
+          Words, not "Fit 9/10" and a bar (D181). The report says "Suits this
+          business well" and explains that it is a judgement, not a measure of
+          views (D164); a number with a progress bar in the studio read as the
+          very measurement the report disclaims. Same bands, same labels, so
+          the studio and the document a client receives say one thing.
+          A fit of 0 means the scan did not judge it, so it says so.
         */}
         <span className="shrink-0 text-meta text-text-muted">
-          {isScored ? (
-            <>
-              Fit <span className="machine text-text">{format.fit}</span>/{FIT_MAX}
-            </>
-          ) : (
-            'Not scored'
-          )}
+          {isScored ? FIT_BAND_LABEL[fitBand(format.fit)] : 'Not judged'}
         </span>
       </div>
 
-      {isScored ? (
-        <ProgressBar
-          value={format.fit}
-          max={FIT_MAX}
-          label={fitLabel}
-          valueText={`${format.fit} out of ${FIT_MAX}`}
-        />
-      ) : null}
-
       {/*
-        The sentence behind the number (P1.7). A bare "Fit 9" is an opinion
+        The sentence behind the judgement (P1.7). A bare label is an opinion
         with no argument attached; this one names something from the client's
         own profile, which also makes it checkable when it is wrong.
       */}
@@ -411,10 +402,14 @@ function ExampleRow({ example }: { example: TrendExample }) {
             <dd className="inline">{example.lengthSeconds}s</dd>
           </div>
         )}
-        <div>
-          <dt className="inline">Hook: </dt>
-          <dd className="inline">{example.hookType}</dd>
-        </div>
+        {/* Absent rather than "Hook: unstated" on every card (D181): a field
+            that says nothing was found, five times over, is noise. */}
+        {isStatedHook(example.hookType) ? (
+          <div>
+            <dt className="inline">Hook: </dt>
+            <dd className="inline">{example.hookType}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
@@ -432,7 +427,12 @@ function ExampleRow({ example }: { example: TrendExample }) {
           <ExternalLink aria-hidden="true" className="size-3" />
         </a>
         {/* The audit record, on the screen rather than only in the table. */}
-        <span className="text-text-muted">Source: {example.sourceNote}</span>
+        {/* The audit record stays on screen, shortened (D181): the search
+            query the scan typed is kept in full in the tooltip and the stored
+            row, not printed under every card. */}
+        <span className="text-text-muted" title={example.sourceNote}>
+          Source: {shortSourceNote(example.sourceNote)}
+        </span>
       </div>
     </li>
   )
@@ -638,3 +638,4 @@ export function NicheReportPanel({
     </section>
   )
 }
+

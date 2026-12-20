@@ -14,6 +14,7 @@
 
 import { EmptyState } from '@mirrorline/ui'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { ShortlistDocument } from '@/components/shortlist/shortlist-document'
@@ -61,7 +62,14 @@ export default async function ShortlistPage({
 
   return (
     <div className="mx-auto flex max-w-[56rem] flex-col gap-4">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-4 print:hidden">
+        <Link
+          className="text-meta font-medium text-accent"
+          href={`/app/report/${reportId}`}
+          prefetch={false}
+        >
+          ← The full report
+        </Link>
         <PrintButton />
       </div>
       <div data-print-region>

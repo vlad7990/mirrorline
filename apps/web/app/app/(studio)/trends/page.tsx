@@ -211,6 +211,19 @@ export default async function TrendsPage() {
               >
                 Open the full report →
               </Link>
+              <span aria-hidden="true" className="px-2 text-text-muted">
+                ·
+              </span>
+              {/* The free teaser for the same scan (D179, D181). It had a route
+                  and no link — the D166 mistake again. No model call behind
+                  it, but the same no-prefetch rule: it is force-dynamic. */}
+              <Link
+                className="text-body font-medium text-accent"
+                href={`/app/report/${reportResult.report.id}/shortlist`}
+                prefetch={false}
+              >
+                Open the free shortlist →
+              </Link>
             </p>
           )}
           <NicheReportPanel
