@@ -1246,3 +1246,10 @@ html[data-studio-drawer-open='true'] .milo-dock {
     animation: mirrorline-log-in var(--duration-dropdown) var(--ease-out) both;
   }
 }
+
+/* D192: the Undo bar slides in once. */
+@media (prefers-reduced-motion: no-preference) {
+  .review-undo {
+    animation: mirrorline-log-in var(--duration-dropdown) var(--ease-out) both;
+  }
+}

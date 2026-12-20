@@ -3,7 +3,11 @@ import type { Metadata } from 'next'
 import { Brain, CheckCircle2, CircleSlash, ShieldAlert, ThumbsDown } from 'lucide-react'
 
 import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
-import { declineDraft } from '@/app/app/(studio)/review/review-actions'
+import {
+  declineDraft,
+  reviseDraftTitle,
+  undoDecision,
+} from '@/app/app/(studio)/review/review-actions'
 import { approveRenderAction } from '@/app/app/(studio)/upload/video-actions'
 import { ReadyToFilmCard } from '@/components/review/ready-to-film-card'
 import { ReviewBoard } from '@/components/review/review-board'
@@ -73,6 +77,8 @@ export default async function ReviewPage() {
         approveIdea={approveDraft}
         approveClip={approveRenderAction}
         declineIdea={declineDraft}
+        undoDecision={undoDecision}
+        reviseTitle={reviseDraftTitle}
       />
 
       <ReadyToFilmCard items={data.readyToFilm} canUpload={isVideoEnabled()} />
