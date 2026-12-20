@@ -47,3 +47,24 @@ export async function readReportDrafts(reportId: string): Promise<readonly Draft
     .map((row) => parseDraft(row))
     .filter((draft): draft is DraftSummary => draft !== null)
 }
+
+/**
+ * Every draft in this workspace still waiting on a person, across reports
+ * (D183) — what the Review screen lists and the sidebar counts. Same three
+ * states as above: null is a failed read, never "nothing waiting".
+ */
+export async function readDraftsNeedingReview(): Promise<readonly DraftSummary[] | null> {
+  const supabase = await createSupabaseServerClient()
+
+  const { data, error } = await supabase
+    .from('drafts')
+    .select(DRAFT_COLUMNS)
+    .eq('status', 'needs-review')
+    .order('created_at', { ascending: true })
+
+  if (error) return null
+
+  return (data ?? [])
+    .map((row) => parseDraft(row))
+    .filter((draft): draft is DraftSummary => draft !== null)
+}

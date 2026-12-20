@@ -14,7 +14,7 @@
  * prevented from hydrating at all.
  */
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { onlyProject } from './helpers/project-gate'
 
@@ -46,8 +46,16 @@ import {
 
 onlyProject('chromium', 'The theme contract is viewport-independent.')
 
-/** The sidebar switch is the only visible one on Home. */
+/** The sidebar's switch is on Home, inside the account menu since D183. */
 const SWITCH_PAGE = '/app/home'
+
+/** The theme radios live in the sidebar's account menu, closed by default. */
+async function openAccountMenu(page: Page): Promise<void> {
+  await page
+    .getByRole('complementary', { name: 'Workspace' })
+    .getByRole('button', { name: /Account menu/ })
+    .click()
+}
 
 test('light keeps .dark off <html>', async ({ page }) => {
   await page.goto(SWITCH_PAGE)
@@ -55,6 +63,7 @@ test('light keeps .dark off <html>', async ({ page }) => {
   await page.reload()
 
   await expectResolvedTheme(page, 'light')
+  await openAccountMenu(page)
   await expect(page.getByRole('radio', { name: 'Light' })).toBeChecked()
 })
 
@@ -64,6 +73,7 @@ test('dark puts .dark on <html>', async ({ page }) => {
   await page.reload()
 
   await expectResolvedTheme(page, 'dark')
+  await openAccountMenu(page)
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
 })
 
@@ -73,6 +83,7 @@ test('system follows prefers-color-scheme in both directions', async ({ page }) 
   await setStoredTheme(page, 'system')
   await page.reload()
 
+  await openAccountMenu(page)
   await expect(page.getByRole('radio', { name: 'System' })).toBeChecked()
   await expectResolvedTheme(page, 'dark')
 
@@ -86,6 +97,7 @@ test('system follows prefers-color-scheme in both directions', async ({ page }) 
 test('the choice survives a reload and a navigation', async ({ page }) => {
   await page.goto(SWITCH_PAGE)
   await expectResolvedTheme(page, 'light')
+  await openAccountMenu(page)
 
   // Keyboard, not a click: the radios are `sr-only` and the visible segment is
   // their label, so the hit target for the input itself is covered. Space on a
@@ -100,6 +112,7 @@ test('the choice survives a reload and a navigation', async ({ page }) => {
 
   await page.reload()
   await expectResolvedTheme(page, 'dark')
+  await openAccountMenu(page)
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
 
   // A different route, a different layout: the preference still applies.

@@ -2,8 +2,7 @@ import { MobileNav } from '@/components/shell/mobile-nav'
 import { Sidebar } from '@/components/shell/sidebar'
 import { StudioCopilot } from '@/components/studio/copilot/studio-copilot'
 import { ScheduleMovesProvider } from '@/lib/studio/schedule-moves-context'
-import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
-import { readClientProfile } from '@/lib/workspace/read-client-profile'
+import { readShellFacts } from '@/lib/workspace/read-shell'
 
 /**
  * The studio shell: every signed-in screen under /app except onboarding, which
@@ -30,21 +29,10 @@ import { readClientProfile } from '@/lib/workspace/read-client-profile'
  * the page; that no longer means the move did.
  */
 
-/**
- * The name the sidebar shows (D181): the business's own name from its
- * profile, then the workspace's name, then a neutral label. Never the demo
- * fixture's, which every account used to see.
- */
-async function readWorkspaceName(): Promise<string> {
-  const [workspace, profile] = await Promise.all([getOwnedWorkspace(), readClientProfile()])
-  const brand = profile.brandName?.trim()
-  if (brand) return brand
-  const named = workspace?.name?.trim()
-  return named ? named : 'Your workspace'
-}
-
 export default async function StudioLayout({ children }: { children: React.ReactNode }) {
-  const workspaceName = await readWorkspaceName()
+  // One read for the whole frame (D183): name, niche, review count,
+  // connections and the signed-in person. Each part fails on its own.
+  const facts = await readShellFacts()
   return (
     <ScheduleMovesProvider>
       {/* `studio-shell` is the hook the page-title serif hangs off (D122). It
@@ -54,10 +42,10 @@ export default async function StudioLayout({ children }: { children: React.React
         {/* The wrapper owns the responsive display, so the sidebar's own
             `flex` and a `hidden` utility never fight over one element. */}
         <div className="fixed inset-y-0 left-0 z-20 hidden lg:block">
-          <Sidebar workspaceName={workspaceName} />
+          <Sidebar facts={facts} />
         </div>
 
-        <MobileNav workspaceName={workspaceName} />
+        <MobileNav facts={facts} />
 
         {/* tabIndex -1: Safari scrolls to a skip-link target without moving
             focus, so the next Tab would start again from the top of the page. */}

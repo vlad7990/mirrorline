@@ -283,7 +283,12 @@ test('the whole demo path holds up', async ({ browser }) => {
 
   /* --- 6. Upload and multiply ------------------------------------------- */
 
-  await openFromSidebar(page, 'Upload')
+  // Upload is the sidebar's button rather than a nav item since D183.
+  const upload = page
+    .getByRole('complementary', { name: 'Workspace' })
+    .getByRole('link', { name: 'New upload', exact: true })
+  await upload.click()
+  await expect(upload).toHaveAttribute('aria-current', 'page')
   await expect(heading(page, 'One video, 12 posts')).toBeVisible()
 
   const summary = page.getByRole('status').filter({ hasText: 'cuts ready' })

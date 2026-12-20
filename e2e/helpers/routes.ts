@@ -309,6 +309,14 @@ const ALL_ROUTES: readonly RouteEntry[] = [
     h1: 'Good morning, Maya',
   },
   {
+    // D183: the queue the compliance gate fills, now a sidebar item.
+    path: '/app/review',
+    slug: 'app-review',
+    name: 'Review',
+    area: 'studio',
+    h1: 'Waiting for you',
+  },
+  {
     path: '/app/upload',
     slug: 'app-upload',
     name: 'Upload and multiply',

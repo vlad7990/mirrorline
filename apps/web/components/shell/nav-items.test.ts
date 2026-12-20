@@ -36,6 +36,8 @@ const SIDEBAR_ITEM_LIMIT = 8
  * where it is reached from, or do not ship it.
  */
 const REACHED_FROM: readonly (readonly [string, readonly string[]])[] = [
+  // D183: the sidebar's button, plus Home's "New upload".
+  ['/app/upload', ['./sidebar-sections.tsx', '../../app/app/(studio)/home/page.tsx']],
   // A Results tab, plus Home's goal card.
   ['/app/goals', ['../../app/app/(studio)/home/page.tsx', '../../lib/studio/results-tabs.ts']],
   // A Results tab, plus Connected accounts in Settings.
@@ -55,10 +57,10 @@ describe('the studio sidebar', () => {
     expect(NAV_ITEMS).toHaveLength(SIDEBAR_ITEM_LIMIT)
   })
 
-  test('is the eight DESIGN.md names, with Trends renamed by 16 §5', () => {
+  test('is the eight names: DESIGN.md, Trends renamed by 16 §5, Upload swapped for Review by D183', () => {
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
       'Home',
-      'Upload',
+      'Review',
       'Niche Scan',
       'Calendar',
       'Results',
@@ -120,5 +122,26 @@ describe('the active nav item', () => {
     expect(agents).toBeDefined()
     expect(isNavItemActive(agents!, '/app/agents-archive')).toBe(false)
     expect(isNavItemActive(agents!, '/app/agents/trend-scout')).toBe(true)
+  })
+})
+
+describe('the groups (D183)', () => {
+  test('put the six daily screens first and the two setup screens last', () => {
+    expect(NAV_ITEMS.map((item) => item.group)).toEqual([
+      'work',
+      'work',
+      'work',
+      'work',
+      'work',
+      'work',
+      'setup',
+      'setup',
+    ])
+  })
+
+  test('give only Review the waiting count', () => {
+    expect(NAV_ITEMS.filter((item) => item.showsReviewCount).map((item) => item.href)).toEqual([
+      '/app/review',
+    ])
   })
 })

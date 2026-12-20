@@ -35,6 +35,7 @@
 
 import * as React from 'react'
 
+import { OPEN_STUDIO_COPILOT_EVENT } from '@/components/shell/copilot-event'
 import { StudioCopilotPanel } from '@/components/studio/copilot/studio-copilot-panel'
 import type { CopilotMode } from '@/lib/copilot/canned'
 import { STUDIO_COPILOT_COPY } from '@/lib/copilot/studio-copilot-copy'
@@ -93,6 +94,18 @@ export function StudioCopilot() {
 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  /**
+   * The sidebar's "Help and Milo" (D183) opens the same panel ⌘K does. An
+   * event rather than a context, because the sidebar and the panel are
+   * siblings in the layout and this is the only thing either needs of the
+   * other.
+   */
+  React.useEffect(() => {
+    const onOpen = () => setIsOpen(true)
+    window.addEventListener(OPEN_STUDIO_COPILOT_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_STUDIO_COPILOT_EVENT, onOpen)
   }, [])
 
   /** The mode comes from the server or not at all (§4). Asked on first open. */

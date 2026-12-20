@@ -62,6 +62,8 @@ export interface DraftDecisionsProps {
   /** Null means the read failed, which is **not** the same as no drafts. */
   readonly drafts: readonly DraftSummary[] | null
   readonly onApprove: (draftId: string) => Promise<ApproveDraftResult>
+  /** Replaces the scan-specific intro where the list is not one scan's (D183). */
+  readonly description?: string
 }
 
 interface RowProps {
@@ -146,7 +148,7 @@ function DraftRow({ draft, onApprove }: RowProps) {
   )
 }
 
-export function DraftDecisions({ drafts, onApprove }: DraftDecisionsProps) {
+export function DraftDecisions({ drafts, onApprove, description }: DraftDecisionsProps) {
   // Three states, kept apart for the reason `read-drafts.ts` gives: a failed
   // read rendering as "no drafts" would hide a blocked one, and this is the
   // screen that exists in order not to hide them.
@@ -176,9 +178,8 @@ export function DraftDecisions({ drafts, onApprove }: DraftDecisionsProps) {
       </div>
 
       <p className="m-0 text-caption text-text-muted">
-        Every draft this scan wrote, including the ones the gate refused. Approving a draft marks it
-        ready for you to film; it does not schedule or post anything (D181). Nothing can be approved
-        without a passing verdict — the refusal is in the database, not in this screen.
+        {description ??
+          'Every draft this scan wrote, including the ones the gate refused. Approving a draft marks it ready for you to film; it does not schedule or post anything (D181). Nothing can be approved without a passing verdict — the refusal is in the database, not in this screen.'}
       </p>
 
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
