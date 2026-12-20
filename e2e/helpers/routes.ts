@@ -306,7 +306,16 @@ const ALL_ROUTES: readonly RouteEntry[] = [
     slug: 'app-home',
     name: 'Studio home',
     area: 'studio',
-    h1: 'Good morning, Maya',
+    // D184: the person signed in, not the fixture's owner.
+    h1: /^Welcome back/,
+  },
+  {
+    // D183: the queue the compliance gate fills, now a sidebar item.
+    path: '/app/review',
+    slug: 'app-review',
+    name: 'Review',
+    area: 'studio',
+    h1: 'Waiting for you',
   },
   {
     path: '/app/upload',

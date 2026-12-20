@@ -13090,3 +13090,79 @@ run (D134).
 **Not merged until `pnpm eval:scan` passes on preview** (~$5, D134). The
 refusal rule can cost a brief, so the eval's brief count is the number to
 watch.
+
+## D183 — the studio sidebar: Review in, Upload as a button, a real footer
+
+**Date:** 19 December 2026 · **Owner:** Vlad (approved the mockup in chat)
+
+**What changed.**
+
+- **Review is a nav item, and Upload is a button.** The compliance gate's queue
+  (drafts and scheduled posts with `status = 'needs-review'`) had no home in
+  the frame. It now has `/app/review`, which lists both: drafts are approved
+  in place through the same `approve_draft` action as Niche Scan, and posts
+  link to the Calendar, where the review sheet already lives. Upload is an
+  action rather than a place, and Home already led with it as "New upload", so
+  it became the gold button under the workspace switcher. The nav stays at
+  eight items.
+- **A waiting count on Review.** It comes from two head-only count queries as
+  the signed-in user, with RLS doing the scoping. A failed read hides the
+  badge. It never shows 0.
+- **Icons and two groups.** The nav uses lucide icons, hidden from screen
+  readers, and has two labelled lists: Work (Home, Review, Niche Scan,
+  Calendar, Results, Agents) and Setup (Brand kit, Settings). One sliding
+  marker serves both lists, so the lists themselves stay unpositioned.
+- **The switcher's second line** shows the niche of the latest scan, then the
+  service area, then "Workspace". It never shows a plan, because none is
+  recorded (D181).
+- **A footer that says something:**
+  - How many of Instagram, TikTok and YouTube are connected, with a status
+    dot. It links to Settings → Connected accounts and is hidden on a failed
+    read.
+  - "Help and Milo", which opens the same co-pilot as ⌘K through a window
+    event.
+  - An account menu: name and email, Settings and billing, Plans and pricing,
+    the theme switch (moved here from the footer) and **Sign out**. Before
+    this, the `signOut` server action existed but nothing in the studio
+    called it.
+
+**Why the plan line in the mockup is not shipped.** The mockup read "Free ·
+upgrade". No account has a plan recorded, so the menu links to the pricing
+page instead of claiming a tier.
+
+**Left for Vlad.** This touches auth (the sign-out entry point), so it is one
+of D114's five exceptions and is not auto-merged.
+
+## D184 — Home shows videos, both formats and some motion, and Milo is himself in the studio
+
+**Date:** 20 December 2026 · **Owner:** Vlad (asked for each change in chat)
+
+**What changed.**
+
+- **The studio launcher is Milo.** The studio used a text pill reading "Ask
+  Milo". It now uses the website's launcher, with the same face, dock and AI
+  chip, plus the ⌘K hint beside the label. It is one assistant on both sides
+  of sign-in.
+- **Today shows videos instead of colour swatches.** Shorts show as 9:16
+  stills and the long-form episode as a 16:9 still. The stills are the
+  marketing site's own frames of one fictional presenter, so non-negotiable 1
+  holds.
+- **Today has a format filter: All, Shorts, Long-form.** The day now includes
+  the long-form episode the Long-form YouTube add-on (09 §11) publishes. Its
+  line carries the private-until-approved caveat.
+- **The header greets the person signed in.** It shows their first name with
+  the date in their own time zone. The second line counts their own review
+  queue. Before this it read "Good morning, Maya" with the fixtures' date and
+  counts on every account.
+- **The sample is labelled.** Everything below the header is still the demo
+  account's, so a Sample data label sits above it (non-negotiable 7).
+- **Motion.** Vlad asked for Home's arrival to move, which reverses PR5's
+  default of a still studio for this one screen. The motion is:
+  - the cards and KPI tiles arrive in a short stagger;
+  - the goal bar grows once and the sparklines draw once;
+  - the next post out has a slow pulse;
+  - a still lifts and shows a play mark when its row is pointed at.
+
+  The KPI figures still do not count up (PR4's rule for a screen you land on
+  and stay on), and the other studio screens keep the still default. All of it
+  is off under reduced motion.

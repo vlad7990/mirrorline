@@ -48,9 +48,14 @@ export interface WorkspaceSwitcherProps {
    * Torres Coaching · Growth plan" for every account, real ones included.
    */
   readonly name: string
+  /**
+   * The second line (D183): the niche the latest scan covered, then the
+   * service area, then "Workspace". Never a plan — none is recorded (D181).
+   */
+  readonly subtitle?: string
 }
 
-export function WorkspaceSwitcher({ name }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({ name, subtitle = 'Workspace' }: WorkspaceSwitcherProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -100,7 +105,7 @@ export function WorkspaceSwitcher({ name }: WorkspaceSwitcherProps) {
           <span className="truncate text-caption font-semibold text-text">{name}</span>
           {/* No plan line (D181). The fixture's "Growth plan" named a tier the
               v1.2 ladder retired, and no account has a plan recorded yet. */}
-          <span className="truncate text-caption font-normal text-text-muted">Workspace</span>
+          <span className="truncate text-caption font-normal text-text-muted">{subtitle}</span>
         </span>
         <ChevronDownIcon size={CHEVRON_SIZE} className="shrink-0 text-text-muted" />
       </button>

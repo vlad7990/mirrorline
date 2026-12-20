@@ -73,7 +73,12 @@ export async function approveDraft(draftId: unknown): Promise<ApproveDraftResult
 
   // Only on a real change. Revalidating after a refusal would re-render the
   // screen to show exactly what it already showed.
-  if (result.status === 'approved') revalidatePath('/app/trends')
+  // The layout too (D183): the sidebar's Review count and the Review screen
+  // both read the queue this just shortened.
+  if (result.status === 'approved') {
+    revalidatePath('/app/trends')
+    revalidatePath('/app', 'layout')
+  }
 
   return result
 }

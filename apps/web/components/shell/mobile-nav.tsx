@@ -5,8 +5,10 @@ import Link from 'next/link'
 import { LogoWordmark } from '@mirrorline/ui'
 
 import { CloseIcon, MenuIcon } from '@/components/icons'
+import type { ShellFacts } from '@/lib/studio/shell'
+
+import { SidebarFooter, UploadButton } from './sidebar-sections'
 import { StudioNav } from './studio-nav'
-import { ThemeSwitch } from './theme-switch'
 import { WorkspaceSwitcher } from './workspace-switcher'
 
 /**
@@ -24,7 +26,7 @@ import { WorkspaceSwitcher } from './workspace-switcher'
 const LOGO_SIZE = 24
 const ICON_SIZE = 22
 
-export function MobileNav({ workspaceName }: { readonly workspaceName: string }) {
+export function MobileNav({ facts }: { readonly facts: ShellFacts }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [isOpen, setIsOpen] = useState(false)
 
@@ -87,18 +89,16 @@ export function MobileNav({ workspaceName }: { readonly workspaceName: string })
             </button>
           </div>
 
-          <WorkspaceSwitcher name={workspaceName} />
+          <WorkspaceSwitcher name={facts.workspaceName} subtitle={facts.workspaceSubtitle} />
 
-          <StudioNav onNavigate={close} />
+          <UploadButton onNavigate={close} />
+
+          <StudioNav onNavigate={close} reviewCount={facts.reviewCount} />
 
           <div className="flex-1" />
 
-          <div className="flex flex-col gap-4">
-            <ThemeSwitch />
-            {/* No usage meter (D181): it showed the demo fixture's "63 of 90
-                posts" to accounts that have posted nothing. It returns when the
-                Publisher does. */}
-          </div>
+          {/* The same footer as the sidebar (D183). */}
+          <SidebarFooter facts={facts} onNavigate={close} />
         </div>
       </dialog>
     </header>

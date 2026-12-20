@@ -83,7 +83,7 @@ export function ConnectedAccountsCard({
   const [handles, setHandles] = useState<Record<string, string>>({})
 
   return (
-    <Card as="section" className="flex flex-col gap-3">
+    <Card as="section" id="connected-accounts" className="flex scroll-mt-24 flex-col gap-3">
       <h2 className="m-0 font-heading text-subtitle text-text">Connected accounts</h2>
 
       <ul className="m-0 flex list-none flex-col p-0">

@@ -223,10 +223,10 @@ test('the whole demo path holds up', async ({ browser }) => {
   // sequential round trips to a remote Postgres before it redirects. The
   // five-second default is a budget for a page transition, not for a write.
   await expect(page).toHaveURL(/\/app\/home$/, { timeout: 20_000 })
-  await expect(heading(page, 'Good morning, Maya')).toBeVisible()
-  await expect(
-    page.getByText('3 posts are out, 3 more go today. 3 cuts need your eye.'),
-  ).toBeVisible()
+  // D184: the header greets the account, and its line is the real review
+  // queue; the sample cards below it say so.
+  await expect(heading(page, /^Welcome back/)).toBeVisible()
+  await expect(page.getByText('Sample data').first()).toBeVisible()
 
   // 16 §5 replaced the four activity tiles with the goal bar and the three
   // KPI cards. The assertion follows: what Home now promises is a goal and its
@@ -283,7 +283,12 @@ test('the whole demo path holds up', async ({ browser }) => {
 
   /* --- 6. Upload and multiply ------------------------------------------- */
 
-  await openFromSidebar(page, 'Upload')
+  // Upload is the sidebar's button rather than a nav item since D183.
+  const upload = page
+    .getByRole('complementary', { name: 'Workspace' })
+    .getByRole('link', { name: 'New upload', exact: true })
+  await upload.click()
+  await expect(upload).toHaveAttribute('aria-current', 'page')
   await expect(heading(page, 'One video, 12 posts')).toBeVisible()
 
   const summary = page.getByRole('status').filter({ hasText: 'cuts ready' })

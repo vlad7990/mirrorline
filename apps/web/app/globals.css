@@ -1135,3 +1135,12 @@
 h2[id$='-heading'] {
   scroll-margin-top: 9rem;
 }
+
+/* D184: `.log-in` (packages/ui) fades a row in by 4px and is not itself
+   gated on reduced motion. Home now uses it for its whole arrival, so the
+   reader who asked for less motion gets the page as it is, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .log-in {
+    animation: none;
+  }
+}

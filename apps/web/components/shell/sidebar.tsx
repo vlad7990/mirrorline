@@ -3,8 +3,10 @@
 import Link from 'next/link'
 import { LogoWordmark } from '@mirrorline/ui'
 
+import type { ShellFacts } from '@/lib/studio/shell'
+
+import { SidebarFooter, UploadButton } from './sidebar-sections'
 import { StudioNav } from './studio-nav'
-import { ThemeSwitch } from './theme-switch'
 import { WorkspaceSwitcher } from './workspace-switcher'
 
 /**
@@ -13,8 +15,10 @@ import { WorkspaceSwitcher } from './workspace-switcher'
  * DESIGN.md "Layout": "a fixed 240px left sidebar ... Sidebar contents, in
  * order: logo, workspace switcher, navigation, usage meter at the bottom."
  *
- * The theme switch sits just above the usage meter. DESIGN.md asks for a full
- * dark mode, and the sidebar is the only shell surface on every studio page.
+ * D183 keeps that order and fills it in: the Upload button under the
+ * switcher, the nav in two groups with icons and a Review count, and a footer
+ * of connection status, help and the account menu (which holds the theme
+ * switch and sign out).
  *
  * ## Ink, like the site's own chrome (D122)
  *
@@ -35,22 +39,16 @@ import { WorkspaceSwitcher } from './workspace-switcher'
 
 const LOGO_SIZE = 26
 
-export function Sidebar({
-  className,
-  workspaceName,
-}: {
-  className?: string
-  readonly workspaceName: string
-}) {
+export function Sidebar({ className, facts }: { className?: string; readonly facts: ShellFacts }) {
   return (
-    // A landmark, not a bare <div>: the wordmark, the workspace switcher, the
-    // theme radios and the usage meter all sit outside <main>, and content that
-    // belongs to no landmark is content a screen-reader user cannot jump to.
-    // The <nav aria-label="Studio"> stays nested inside it.
+    // A landmark, not a bare <div>: the wordmark, the workspace switcher and
+    // the account menu all sit outside <main>, and content that belongs to no
+    // landmark is content a screen-reader user cannot jump to. The
+    // <nav aria-label="Studio"> stays nested inside it.
     <aside
       aria-label="Workspace"
       className={[
-        'band-ink chrome-ink flex h-full w-sidebar flex-col gap-3.5 border-r border-border bg-background px-4 py-6',
+        'band-ink chrome-ink flex h-full w-sidebar flex-col gap-3.5 overflow-y-auto border-r border-border bg-background px-4 py-6',
         className ?? '',
       ].join(' ')}
     >
@@ -59,19 +57,18 @@ export function Sidebar({
         <LogoWordmark size={LOGO_SIZE} markClassName="text-gold-bright" />
       </Link>
 
-      <WorkspaceSwitcher name={workspaceName} />
+      <WorkspaceSwitcher name={facts.workspaceName} subtitle={facts.workspaceSubtitle} />
 
-      <StudioNav />
+      <UploadButton />
+
+      <StudioNav reviewCount={facts.reviewCount} />
 
       {/* Pushes the footer to the bottom of a full-height sidebar. */}
       <div className="flex-1" />
 
-      <div className="flex flex-col gap-4">
-        <ThemeSwitch />
-        {/* No usage meter (D181): it showed the demo fixture's "63 of 90
-            posts" to accounts that have posted nothing. It returns when the
-            Publisher does. */}
-      </div>
+      {/* D183: connection status, help and the account menu, which now holds
+          the theme switch. No usage meter (D181) until the Publisher posts. */}
+      <SidebarFooter facts={facts} />
     </aside>
   )
 }

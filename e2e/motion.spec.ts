@@ -727,7 +727,7 @@ test('the goal bar and sparklines move on the marketing preview only', async ({ 
   }
 })
 
-test('the studio keeps its bars and sparklines still', async ({ page }) => {
+test('Home draws its bars and sparklines once, and the rest of the studio stays still', async ({ page }) => {
   // The opt-in half of the two props above. PR4 is the marketing preview;
   // whether a dashboard someone works in all day should redraw itself on every
   // scroll is PR5's question, and a default-on prop would have answered it
@@ -738,9 +738,16 @@ test('the studio keeps its bars and sparklines still', async ({ page }) => {
   // this anchor both assertions below pass on an empty document, which is
   // exactly what a slow first compile serves — a test that reports "no bars"
   // because it found no page.
-  await expect(page.getByRole('heading', { level: 1, name: 'Good morning, Maya' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^Welcome back/ })).toBeVisible()
 
-  expect(await page.locator('.bar-grow').count()).toBe(0)
+  // D184 answered PR5's question for Home, and only for Home: Vlad asked for
+  // its arrival to move, so the goal bar grows and the sparklines draw, once.
+  // The other studio screens keep the default, which is still.
+  expect(await page.locator('.bar-grow').count()).toBeGreaterThan(0)
+  expect(await page.locator('.draw-line').count()).toBeGreaterThan(0)
+
+  await page.goto('/app/goals')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect(await page.locator('.draw-line').count()).toBe(0)
 })
 
@@ -983,7 +990,7 @@ test('the Results tabs count their figures and `/app/home` does not', async ({ p
   await page.goto('/app/home')
   // Same anchor as above, for the opposite reason: "no counting figures" is
   // true of a correct home page and of no page at all.
-  await expect(page.getByRole('heading', { level: 1, name: 'Good morning, Maya' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^Welcome back/ })).toBeVisible()
   expect(await page.locator('.count-figure').count()).toBe(0)
 })
 

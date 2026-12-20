@@ -35,8 +35,11 @@
 
 import * as React from 'react'
 
+import { MiloAvatar } from '@/components/mascot/milo-avatar'
+import { OPEN_STUDIO_COPILOT_EVENT } from '@/components/shell/copilot-event'
 import { StudioCopilotPanel } from '@/components/studio/copilot/studio-copilot-panel'
 import type { CopilotMode } from '@/lib/copilot/canned'
+import { AI_TAG } from '@/lib/copilot/site-copilot-copy'
 import { STUDIO_COPILOT_COPY } from '@/lib/copilot/studio-copilot-copy'
 import { readCopilotMode, streamCopilotAnswer } from '@/lib/copilot/stream'
 import {
@@ -93,6 +96,18 @@ export function StudioCopilot() {
 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  /**
+   * The sidebar's "Help and Milo" (D183) opens the same panel ⌘K does. An
+   * event rather than a context, because the sidebar and the panel are
+   * siblings in the layout and this is the only thing either needs of the
+   * other.
+   */
+  React.useEffect(() => {
+    const onOpen = () => setIsOpen(true)
+    window.addEventListener(OPEN_STUDIO_COPILOT_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_STUDIO_COPILOT_EVENT, onOpen)
   }, [])
 
   /** The mode comes from the server or not at all (§4). Asked on first open. */
@@ -263,32 +278,36 @@ export function StudioCopilot() {
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setIsOpen(true)}
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        aria-label={STUDIO_COPILOT_COPY.launcherAria}
-        className={[
-          'fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full print:hidden',
-          'border border-gold-500/60 bg-ink-900/95 px-4 py-2.5 text-label text-on-ink-900',
-          // `--shadow-float`, not a literal: D122's no-raw-colour test.
-          'shadow-float backdrop-blur hover:border-gold-500',
-          'sm:bottom-7 sm:right-7',
-          isOpen ? 'hidden' : '',
-        ].join(' ')}
-      >
-        {STUDIO_COPILOT_COPY.launcherLabel}
-        {/* The shortcut is on the trigger's face so it is discoverable. A
-            shortcut nobody is told about is a shortcut nobody uses. */}
-        <kbd
-          aria-hidden="true"
-          className="rounded border border-ink-line px-1.5 py-0.5 text-[0.65rem] text-on-ink-muted"
+      {/* D184: the studio's launcher is Milo himself, as on the website — the
+          same dock, the same face, the same AI chip — instead of a text pill.
+          One assistant should look like one assistant on both sides of
+          sign-in. The ⌘K hint rides in the label beside him, which is shown
+          from `lg` up, where the shortcut is a thing a keyboard has. */}
+      <div className="milo-dock print:hidden" data-milo-dock="true">
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          aria-label={STUDIO_COPILOT_COPY.launcherAria}
+          data-milo-launcher="true"
+          hidden={isOpen}
+          className="milo-launcher"
         >
-          {STUDIO_COPILOT_COPY.shortcutHint}
-        </kbd>
-      </button>
+          <span aria-hidden="true" className="milo-launcher-face">
+            <MiloAvatar responsive state={miloState} className="milo-launcher-image" />
+            <span className="milo-launcher-tag">{AI_TAG}</span>
+          </span>
+          <span aria-hidden="true" className="milo-launcher-label">
+            {STUDIO_COPILOT_COPY.launcherLabel}
+            {/* The shortcut is on the trigger's face so it is discoverable. */}
+            <kbd className="ml-2 font-sans text-[0.65rem] text-on-ink-muted">
+              {STUDIO_COPILOT_COPY.shortcutHint}
+            </kbd>
+          </span>
+        </button>
+      </div>
 
       {isOpen ? (
         <StudioCopilotPanel

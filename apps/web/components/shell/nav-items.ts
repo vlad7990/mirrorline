@@ -29,9 +29,41 @@
  * coverage. Only the sidebar shortcut is gone.
  */
 
+import {
+  CalendarDays,
+  ChartLine,
+  House,
+  ListChecks,
+  type LucideIcon,
+  Palette,
+  Radar,
+  Bot,
+  Settings,
+} from 'lucide-react'
+
+/**
+ * Two groups (D183): the work someone does every day, and the setup they touch
+ * once and come back to rarely. A label between them is the cheapest way to
+ * make eight items scan as two short lists.
+ */
+export type NavGroup = 'work' | 'setup'
+
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
+  work: 'Work',
+  setup: 'Setup',
+}
+
 export interface NavItem {
   readonly href: string
   readonly label: string
+  readonly group: NavGroup
+  /** Decoration: the label is the accessible name, so the icon is hidden. */
+  readonly icon: LucideIcon
+  /**
+   * Shows the shell's waiting count beside the label. Only Review sets it —
+   * one badge in the frame reads as "this needs you"; several read as noise.
+   */
+  readonly showsReviewCount?: boolean
   /**
    * Other routes this item should light up for.
    *
@@ -43,16 +75,41 @@ export interface NavItem {
   readonly alsoActiveFor?: readonly string[]
 }
 
+/**
+ * **D183: Upload became the sidebar's button and Review took its slot.**
+ * Upload is an action rather than a place, and Home already led with it as
+ * "New upload"; as a nav item it was the eighth entry doing a button's job.
+ * Review is the queue the compliance gate fills — every video waits there for
+ * a person before it can be scheduled — and it had no place in the frame at
+ * all. Still eight.
+ */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: '/app/home', label: 'Home' },
-  { href: '/app/upload', label: 'Upload' },
-  { href: '/app/trends', label: 'Niche Scan' },
-  { href: '/app/calendar', label: 'Calendar' },
-  { href: '/app/results', label: 'Results', alsoActiveFor: ['/app/goals', '/app/accounts'] },
-  { href: '/app/agents', label: 'Agents' },
-  { href: '/app/brand-kit', label: 'Brand kit' },
-  { href: '/app/settings', label: 'Settings' },
+  { href: '/app/home', label: 'Home', group: 'work', icon: House },
+  {
+    href: '/app/review',
+    label: 'Review',
+    group: 'work',
+    icon: ListChecks,
+    showsReviewCount: true,
+  },
+  { href: '/app/trends', label: 'Niche Scan', group: 'work', icon: Radar },
+  { href: '/app/calendar', label: 'Calendar', group: 'work', icon: CalendarDays },
+  {
+    href: '/app/results',
+    label: 'Results',
+    group: 'work',
+    icon: ChartLine,
+    alsoActiveFor: ['/app/goals', '/app/accounts'],
+  },
+  { href: '/app/agents', label: 'Agents', group: 'work', icon: Bot },
+  { href: '/app/brand-kit', label: 'Brand kit', group: 'setup', icon: Palette },
+  { href: '/app/settings', label: 'Settings', group: 'setup', icon: Settings },
 ]
+
+/** The items of one group, in sidebar order. */
+export function navItemsIn(group: NavGroup): readonly NavItem[] {
+  return NAV_ITEMS.filter((item) => item.group === group)
+}
 
 /**
  * True when `pathname` is this item's route, a page nested under it, or one of
