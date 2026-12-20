@@ -34,6 +34,21 @@ async function countNeedingReview(table: 'drafts' | 'scheduled_posts'): Promise<
   return error ? null : (count ?? 0)
 }
 
+/**
+ * Clips the gate has finished with that no person has approved yet (D188):
+ * the Review screen's third kind of item.
+ */
+async function countClipsWaiting(): Promise<number | null> {
+  const supabase = await createSupabaseServerClient()
+  const { count, error } = await supabase
+    .from('renders')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'ready')
+    .is('approved_at', null)
+    .not('compliance', 'is', null)
+  return error ? null : (count ?? 0)
+}
+
 /** The niche the latest scan covered — one column, not the whole report. */
 async function readLatestNiche(): Promise<string | null> {
   const supabase = await createSupabaseServerClient()
@@ -89,12 +104,13 @@ async function signedImageUrl(
 }
 
 export const readShellFacts = cache(async function readShellFacts(): Promise<ShellFacts> {
-  const [workspace, profile, niche, drafts, posts, accountRows, user] = await Promise.all([
+  const [workspace, profile, niche, drafts, posts, clips, accountRows, user] = await Promise.all([
     getOwnedWorkspace(),
     readClientProfile(),
     readLatestNiche(),
     countNeedingReview('drafts'),
     countNeedingReview('scheduled_posts'),
+    countClipsWaiting(),
     readSocialAccountRows(),
     getCurrentUser(),
   ])
@@ -120,7 +136,8 @@ export const readShellFacts = cache(async function readShellFacts(): Promise<She
     // set the logo (`workspaces_update_owner`).
     canEditLogo: workspace !== null,
     workspaceSubtitle: workspaceSubtitle(niche, profile.serviceArea),
-    reviewCount: drafts === null || posts === null ? null : drafts + posts,
+    reviewCount:
+      drafts === null || posts === null ? null : drafts + posts + (clips ?? 0),
     connections: connectionSummary(accountRows),
     user:
       user === null
