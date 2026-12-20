@@ -22,7 +22,10 @@ import {
 import { TodayCard } from '@/components/home/today-card'
 import { NeedsYouCard } from '@/components/home/needs-you-card'
 import { AlertsBoard } from '@/components/studio/alerts-board'
+import { ReadyToFilmCard } from '@/components/review/ready-to-film-card'
 import { readHomeData } from '@/lib/home/read-home'
+import { readReadyToFilmList } from '@/lib/review/read-review'
+import { isVideoEnabled } from '@/lib/video/feature-flag'
 import { readRaisedAlerts } from '@/lib/workspace/read-results'
 import { readShellFacts } from '@/lib/workspace/read-shell'
 
@@ -64,10 +67,11 @@ export default async function HomePage() {
    * `null` (the read failed) and `[]` (a quiet week) both render nothing. An
    * alert bar exists to say something needs doing, and neither case does.
    */
-  const [alerts, shell, home] = await Promise.all([
+  const [alerts, shell, home, readyToFilm] = await Promise.all([
     readRaisedAlerts(),
     readShellFacts(),
     readHomeData(),
+    readReadyToFilmList().catch(() => []),
   ])
 
   /**
@@ -111,6 +115,8 @@ export default async function HomePage() {
           style={{ '--index': 1 } as CSSProperties}
         >
           <NeedsYouCard liveItems={live ? home.needsYou : null} />
+          {/* D191: approved and waiting for a camera. Real only; absent when empty. */}
+          <ReadyToFilmCard items={readyToFilm} canUpload={isVideoEnabled()} compact />
           <TodayCard videos={live ? home.today : SAMPLE_TODAY_VIDEOS} isSample={!live} />
           <EpisodesCard episodes={live ? home.episodes : SAMPLE_EPISODES} isSample={!live} />
         </div>

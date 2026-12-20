@@ -103,3 +103,12 @@ export interface LearningSummary {
   /** The client's own notes, newest first. */
   readonly notes: readonly string[]
 }
+
+/** An approved idea nobody has filmed yet (D191). */
+export interface ReadyToFilm {
+  readonly id: string
+  readonly title: string
+  readonly hook: string | null
+  readonly footage: readonly string[]
+  readonly approvedAt: string | null
+}

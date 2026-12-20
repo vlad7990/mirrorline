@@ -18,6 +18,7 @@
  */
 
 import { reasonLabel, tallyReasons } from '../review/decline-reasons'
+import { readScopedReportIds } from '../review/feedback-scope'
 
 export interface DeclinedIdea {
   readonly title: string
@@ -84,28 +85,42 @@ export async function readClientFeedback(
   workspaceId: string,
 ): Promise<ClientFeedback | null> {
   try {
+    // D191: only decisions about ideas from this business's own niche.
+    const scope = await readScopedReportIds(supabase, workspaceId)
+    if (scope === null || scope.length === 0) return null
+    const inScope = await supabase
+      .from('drafts')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .in('report_id', [...scope])
+    if (inScope.error) return null
+    const scopedIds = new Set(((inScope.data ?? []) as { id: string }[]).map((row) => row.id))
+
     const [feedback, approved] = await Promise.all([
       supabase
         .from('draft_feedback')
         .select('draft_id, reasons, note, created_at')
         .eq('workspace_id', workspaceId)
         .order('created_at', { ascending: false })
-        .limit(FEEDBACK_LIMITS.declined),
+        .limit(FEEDBACK_LIMITS.declined * 5),
       supabase
         .from('drafts')
         .select('title, approved_at')
         .eq('workspace_id', workspaceId)
+        .in('report_id', [...scope])
         .eq('status', 'approved')
         .order('approved_at', { ascending: false })
         .limit(FEEDBACK_LIMITS.approved),
     ])
     if (feedback.error || approved.error) return null
 
-    const rows = (feedback.data ?? []) as {
-      draft_id: string
-      reasons: string[]
-      note: string | null
-    }[]
+    const rows = (
+      (feedback.data ?? []) as {
+        draft_id: string
+        reasons: string[]
+        note: string | null
+      }[]
+    ).filter((row) => scopedIds.has(row.draft_id))
     const ids = rows.map((row) => row.draft_id)
     const titles =
       ids.length === 0

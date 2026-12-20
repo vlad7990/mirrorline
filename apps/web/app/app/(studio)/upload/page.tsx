@@ -54,6 +54,7 @@ export default async function UploadPage({ searchParams }: UploadPageProps) {
           createUpload={createFootageUploadAction}
           startRender={startRenderAction}
           approve={approveRenderAction}
+          initialDraftId={typeof params.idea === 'string' ? params.idea : null}
         />
       )}
       <UploadScreen state={parseDemoState(params[DEMO_STATE_PARAM])} />

@@ -5,10 +5,12 @@ import { Brain, CheckCircle2, CircleSlash, ShieldAlert, ThumbsDown } from 'lucid
 import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
 import { declineDraft } from '@/app/app/(studio)/review/review-actions'
 import { approveRenderAction } from '@/app/app/(studio)/upload/video-actions'
+import { ReadyToFilmCard } from '@/components/review/ready-to-film-card'
 import { ReviewBoard } from '@/components/review/review-board'
 import { relativeTime } from '@/lib/home/agent-activity'
 import { readReviewData } from '@/lib/review/read-review'
 import type { DecidedItem, LearningSummary, ReviewItem } from '@/lib/review/review-model'
+import { isVideoEnabled } from '@/lib/video/feature-flag'
 
 /**
  * Review: everything waiting on a person, in one place (D183, D188).
@@ -72,6 +74,8 @@ export default async function ReviewPage() {
         approveClip={approveRenderAction}
         declineIdea={declineDraft}
       />
+
+      <ReadyToFilmCard items={data.readyToFilm} canUpload={isVideoEnabled()} />
 
       {data.learning ? <LearningCard learning={data.learning} /> : null}
 
