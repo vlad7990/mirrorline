@@ -89,6 +89,15 @@ export interface RunScanFormProps {
 export function RunScanForm({ defaultNiche, action, isScanRunning = false }: RunScanFormProps) {
   const [state, formAction, isSubmitting] = React.useActionState(action, IDLE_SCAN_STATE)
 
+  /*
+   * Controlled, so the box keeps what was typed (D181). React resets an
+   * uncontrolled form to its `defaultValue` after an action, and the default
+   * here is the *previous* report's niche — so the owner watched a scan for
+   * "ECU repair in South Florida" run under a box reading "independent dog
+   * trainers", and could reasonably have paid for a second scan to fix it.
+   */
+  const [niche, setNiche] = React.useState(defaultNiche)
+
   const inputId = 'niche-to-scan'
   const messageId = `${inputId}-message`
   const isError = state.status === 'failed'
@@ -126,7 +135,8 @@ export function RunScanForm({ defaultNiche, action, isScanRunning = false }: Run
             name="niche"
             type="text"
             maxLength={120}
-            defaultValue={defaultNiche}
+            value={niche}
+            onChange={(event) => setNiche(event.target.value)}
             placeholder="e.g. independent dog trainers"
             disabled={isBusy}
             aria-invalid={isError || undefined}
