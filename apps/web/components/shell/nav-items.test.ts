@@ -39,7 +39,7 @@ const REACHED_FROM: readonly (readonly [string, readonly string[]])[] = [
   // D183: the sidebar's button, plus Home's "New upload".
   ['/app/upload', ['./sidebar-sections.tsx', '../../app/app/(studio)/home/page.tsx']],
   // A Results tab, plus Home's goal card.
-  ['/app/goals', ['../../app/app/(studio)/home/page.tsx', '../../lib/studio/results-tabs.ts']],
+  ['/app/goals', ['../home/home-cards.tsx', '../../lib/studio/results-tabs.ts']],
   // A Results tab, plus Connected accounts in Settings.
   ['/app/accounts', ['../settings/connected-accounts-card.tsx', '../../lib/studio/results-tabs.ts']],
   // `/app/portfolio` is deliberately absent (D181). It was reached from the

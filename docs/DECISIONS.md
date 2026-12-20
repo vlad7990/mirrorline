@@ -13244,3 +13244,34 @@ asked for clips to be branded)
 
   The line from one long video to its many shorts is visible wherever the
   video appears.
+
+## D187 — Home's last sample cards go real, and the page clears Milo
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved the list in chat)
+
+**What changed.**
+
+- **Your goal is this account's own goal.**
+  - It shows the outcome in the client's own words, from onboarding.
+  - The first key result is the bar, and up to three key results are tiles,
+    each with its pace and its basis.
+  - With a goal but no key results yet, the card says that targets come next.
+  - With no goal on a live account, it offers "Set your goal".
+  - Only an account with nothing at all still sees the labelled sample.
+  - The sample's "52 of 120 leads" no longer appears to a real client.
+- **Agent activity is read back from this account's own rows.** Each line is
+  something that happened:
+  - a scan run (Trend Scout);
+  - an idea written (Remake Producer) or refused at the Originality Gate
+    (Compliance);
+  - a clip cut, with its compliance verdict (Multiplier);
+  - an upload or an approval (You).
+
+  Lines are newest first, with relative times. No cost is shown, because
+  none is recorded per event.
+- **The Learning loop says what it will do.** On a live account it shows
+  "Learning starts after your first week of posts" instead of the sample's
+  winner, because no per-post metrics exist until the Publisher posts.
+- **Milo no longer covers the last row.** The studio's `<main>` has bottom
+  padding (`pb-28`, `lg:pb-32`), so the end of any screen scrolls clear of
+  the launcher.

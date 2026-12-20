@@ -232,12 +232,12 @@ test('the whole demo path holds up', async ({ browser }) => {
   // KPI cards. The assertion follows: what Home now promises is a goal and its
   // headline measurements, not a view count.
   const goal = page.getByRole('region', { name: 'Your goal', exact: true })
-  await expect(goal).toContainText('Get more customers from short video')
-  await expect(goal).toContainText('52 of 120 leads')
-  await expect(goal).toContainText('Sends per 1,000 reach')
-  await expect(goal).toContainText('Net new followers')
-  // 15 §1: a target is a proposal with a stated basis, never a promise.
-  await expect(goal).toContainText('Target 10 · 14-day baseline')
+  // D187: onboarding just wrote this account's goal, so Home shows it — the
+  // outcome in their own words — and not the sample's "52 of 120 leads".
+  await expect(goal).toContainText('Ten qualified enquiries a month from people who already trust me')
+  await expect(goal).not.toContainText('52 of 120 leads')
+  // 15 §1: targets are proposals, and this account has none yet.
+  await expect(goal).toContainText('Targets come next')
 
   /*
    * A fresh workspace has no alerts, so the region is absent (B2.4).

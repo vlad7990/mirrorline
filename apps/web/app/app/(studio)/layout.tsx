@@ -49,7 +49,13 @@ export default async function StudioLayout({ children }: { children: React.React
 
         {/* tabIndex -1: Safari scrolls to a skip-link target without moving
             focus, so the next Tab would start again from the top of the page. */}
-        <main id="main" tabIndex={-1} className="min-w-0 px-[18px] py-6 sm:px-8 lg:px-10 lg:py-8">
+        {/* D187: the bottom padding clears Milo, who floats in the bottom-right
+            corner — the last row of any screen could sit under him. */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-w-0 px-[18px] pt-6 pb-28 sm:px-8 lg:px-10 lg:pt-8 lg:pb-32"
+        >
           {children}
         </main>
 

@@ -24,13 +24,27 @@ import {
   shortEpisodeName,
   weekStripFrom,
 } from '@/components/home/home-today'
+import type { AgentFeedLine } from '@/components/home/home-data'
 import { YOUTUBE_PRIVATE_UNTIL_APPROVED } from '@/lib/copy/platform-limits'
 import { readDraftsNeedingReview } from '@/lib/drafts/read-drafts'
+import {
+  assetEvents,
+  draftEvents,
+  renderEvents,
+  scanEvents,
+  toFeedLines,
+  type AssetRow as ActivityAssetRow,
+  type DraftRow,
+  type RenderRow,
+  type ScanRow,
+} from '@/lib/home/agent-activity'
 import { buildChecklist, type ChecklistStep } from '@/lib/home/checklist'
+import type { GoalCascade } from '@/lib/studio/cascade'
 import { createSupabaseServerClient } from '@/lib/supabase/server-client'
 import { readRenders } from '@/lib/video/read-renders'
 import type { RenderSummary } from '@/lib/video/types'
 import { readClientProfile } from '@/lib/workspace/read-client-profile'
+import { readGoalCascade } from '@/lib/workspace/read-goal-cascade'
 import { readPostsNeedingReview } from '@/lib/workspace/read-review-posts'
 import { readShellFacts } from '@/lib/workspace/read-shell'
 import { readWeekSchedule } from '@/lib/workspace/read-week-schedule'
@@ -50,6 +64,10 @@ export interface HomeData {
   readonly week: readonly WeekStripDay[]
   readonly weekHasPosts: boolean
   readonly episodes: readonly EpisodeSummary[]
+  /** D187: this account's own agent log, newest first; empty if nothing yet. */
+  readonly activity: readonly AgentFeedLine[]
+  /** D187: this account's goal, or null when none is set (or the read failed). */
+  readonly goal: GoalCascade | null
 }
 
 const APPROVED_STATUSES = ['scheduled', 'published', 'published-private']
@@ -139,7 +157,58 @@ export function liveTodayVideo(
   }
 }
 
-export async function readHomeData(): Promise<HomeData> {
+const ACTIVITY_LINES = 6
+
+/** One table's recent rows, or none. Every read here is best effort. */
+async function recent<Row>(
+  table: 'niche_reports' | 'drafts' | 'renders' | 'video_assets',
+  columns: string,
+  limit: number,
+): Promise<readonly Row[]> {
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase
+    .from(table)
+    .select(columns)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  return error ? [] : ((data ?? []) as unknown as Row[])
+}
+
+async function readActivity(now: Date): Promise<readonly AgentFeedLine[]> {
+  const [scans, drafts, renders, assets] = await Promise.all([
+    recent<ScanRow>('niche_reports', 'id, niche, status, created_at', ACTIVITY_LINES),
+    recent<DraftRow>(
+      'drafts',
+      'id, title, status, originality_outcome, created_at, approved_at',
+      ACTIVITY_LINES * 2,
+    ),
+    recent<Omit<RenderRow, 'verdict'> & { compliance: unknown }>(
+      'renders',
+      'id, title, status, compliance, created_at',
+      ACTIVITY_LINES * 2,
+    ),
+    recent<ActivityAssetRow>('video_assets', 'id, original_name, created_at', ACTIVITY_LINES),
+  ])
+
+  const renderRows: RenderRow[] = renders.map((row) => {
+    const compliance = row.compliance as { verdict?: unknown } | null
+    return {
+      id: row.id,
+      title: row.title,
+      status: row.status,
+      verdict: typeof compliance?.verdict === 'string' ? compliance.verdict : null,
+      created_at: row.created_at,
+    }
+  })
+
+  return toFeedLines(
+    [...scanEvents(scans), ...draftEvents(drafts), ...renderEvents(renderRows), ...assetEvents(assets)],
+    now,
+    ACTIVITY_LINES,
+  )
+}
+
+export async function readHomeData(now: Date = new Date()): Promise<HomeData> {
   const [
     shell,
     profile,
@@ -153,6 +222,8 @@ export async function readHomeData(): Promise<HomeData> {
     assets,
     pendingDrafts,
     pendingPosts,
+    activity,
+    goal,
   ] = await Promise.all([
     readShellFacts(),
     readClientProfile(),
@@ -166,6 +237,8 @@ export async function readHomeData(): Promise<HomeData> {
     readRecentAssets(),
     readDraftsNeedingReview(),
     readPostsNeedingReview(),
+    readActivity(now),
+    readGoalCascade(now).catch(() => null),
   ])
 
   const checklist = buildChecklist({
@@ -236,5 +309,7 @@ export async function readHomeData(): Promise<HomeData> {
     week: weekStrip,
     weekHasPosts: (week?.posts.length ?? 0) > 0,
     episodes,
+    activity,
+    goal,
   }
 }

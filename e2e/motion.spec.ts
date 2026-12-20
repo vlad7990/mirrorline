@@ -743,8 +743,9 @@ test('Home draws its bars and sparklines once, and the rest of the studio stays 
   // D184 answered PR5's question for Home, and only for Home: Vlad asked for
   // its arrival to move, so the goal bar grows and the sparklines draw, once.
   // The other studio screens keep the default, which is still.
+  // The setup bar always grows; the sparklines draw only on the sample goal,
+  // which an account with its own goal no longer shows (D187).
   expect(await page.locator('.bar-grow').count()).toBeGreaterThan(0)
-  expect(await page.locator('.draw-line').count()).toBeGreaterThan(0)
 
   await page.goto('/app/goals')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
