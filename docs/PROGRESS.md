@@ -10042,3 +10042,21 @@ Geist Serif display headings, format cards with a fit meter, and an honest
 reason. The one cosmetic nit is the e2e uniqueness suffix leaking into the
 client-facing headline (`independent dog trainers mx4wace6pjpl`, twice) — a
 fixture artefact, in #79's file, deliberately left alone.
+
+## 20 December 2026 — what a user can now do (studio frame and Home)
+
+**Live in production since #113 merged:**
+- **Sidebar**: grouped nav with icons, Review with a waiting count, a gold "New upload" button, connection status, "Help and Milo", and an account menu with Settings, Plans and pricing, Theme and **Sign out**.
+- **Review**: `/app/review` lists video ideas waiting for approval (approve in place) and posts that need a check.
+- **Home**:
+  - greets the signed-in person with the date in their own time zone, and gives their real review count;
+  - Today shows video stills, shorts and the long-form episode, with a format filter and arrival motion.
+- **Milo** is the same avatar launcher as on the website.
+
+**Waiting:**
+- **#114** — profile photo and business logo uploads. It carries a migration.
+- **#115** — Home cards switch to real data per card, the Get set up checklist, This week, From your long videos, Best video, and Clip / Remake / Full episode branding. Stacked on #114.
+
+### Needs Vlad
+1. **Add the `migrate-production` label to #114.** That label is the whole procedure: it migrates production, then merges. Do not press Merge.
+2. After #114 merges, #115 retargets to `main`, and Claude merges it when its checks are green. It has no migration of its own.

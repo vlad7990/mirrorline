@@ -6,6 +6,13 @@ import Link from 'next/link'
 import { firstNameOf, homeSubline, homeTitle } from '@/components/home/home-data'
 import { AgentActivityCard, LearningLoopCard } from '@/components/home/home-panels'
 import { LocalDate } from '@/components/home/local-date'
+import { BestVideoCard, EpisodesCard, SetupChecklistCard, WeekStripCard } from '@/components/home/home-cards'
+import {
+  SAMPLE_BEST_VIDEO,
+  SAMPLE_EPISODES,
+  SAMPLE_TODAY_VIDEOS,
+  SAMPLE_WEEK_STRIP,
+} from '@/components/home/home-today'
 import { TodayCard } from '@/components/home/today-card'
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import { NeedsYouCard } from '@/components/home/needs-you-card'
@@ -13,6 +20,7 @@ import { GoalProgress } from '@/components/kpi/goal-progress'
 import { SAMPLE_GOAL, SAMPLE_HEADLINE_KPIS } from '@/components/kpi/sample-dashboard'
 import { AlertsBoard } from '@/components/studio/alerts-board'
 import { KpiGrid } from '@/components/studio/kpi-grid'
+import { readHomeData } from '@/lib/home/read-home'
 import { readRaisedAlerts } from '@/lib/workspace/read-results'
 import { readShellFacts } from '@/lib/workspace/read-shell'
 
@@ -54,7 +62,19 @@ export default async function HomePage() {
    * `null` (the read failed) and `[]` (a quiet week) both render nothing. An
    * alert bar exists to say something needs doing, and neither case does.
    */
-  const [alerts, shell] = await Promise.all([readRaisedAlerts(), readShellFacts()])
+  const [alerts, shell, home] = await Promise.all([
+    readRaisedAlerts(),
+    readShellFacts(),
+    readHomeData(),
+  ])
+
+  /**
+   * D186: once this account has an upload, a post or a draft of its own, each
+   * card shows the real thing — empty if it is empty. Until then the cards show
+   * the sample account. Either way a card that is sample says so on itself,
+   * so a mixed screen is never ambiguous.
+   */
+  const live = home.isLive
 
   return (
     // DESIGN.md: studio surfaces tighten up relative to marketing. 24px rather
@@ -73,14 +93,11 @@ export default async function HomePage() {
 
       <AlertsBoard alerts={alerts ?? []} />
 
-      {/* D184: everything below the header is the demo account's until this
-          one's videos post — non-negotiable 7, said once, above it all. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <SampleDataLabel />
-        <p className="m-0 text-caption text-text-muted">
-          The cards below show a sample account until your first videos go out.
-        </p>
-      </div>
+      {/* Real from the first visit: every step is ticked from this
+          account's own rows. Gone once all five are done. */}
+      <SetupChecklistCard steps={home.checklist} />
+
+      <WeekStripCard days={live ? home.week : SAMPLE_WEEK_STRIP} isSample={!live} />
 
       <Card
         as="section"
@@ -89,9 +106,14 @@ export default async function HomePage() {
         style={{ '--index': 0 } as CSSProperties}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="home-goal" className="m-0 font-heading text-title text-text">
-            Your goal
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="home-goal" className="m-0 font-heading text-title text-text">
+              Your goal
+            </h2>
+            {/* The goal and KPIs stay the sample account's until the
+                Performance Analyst has a week of this account's numbers. */}
+            <SampleDataLabel />
+          </div>
           <Link
             href="/app/goals"
             className="text-label text-primary underline underline-offset-4 dark:text-accent"
@@ -110,8 +132,9 @@ export default async function HomePage() {
           className="log-in stagger flex min-w-0 flex-col gap-5"
           style={{ '--index': 1 } as CSSProperties}
         >
-          <NeedsYouCard />
-          <TodayCard />
+          <NeedsYouCard liveItems={live ? home.needsYou : null} />
+          <TodayCard videos={live ? home.today : SAMPLE_TODAY_VIDEOS} isSample={!live} />
+          <EpisodesCard episodes={live ? home.episodes : SAMPLE_EPISODES} isSample={!live} />
         </div>
 
         {/* A labelled `section` — a `region` — rather than an `aside`. These
@@ -125,6 +148,9 @@ export default async function HomePage() {
           className="log-in stagger flex min-w-0 flex-col gap-5"
           style={{ '--index': 2 } as CSSProperties}
         >
+          {/* No per-post metrics exist until the Publisher posts, so a live
+              account sees the empty state rather than the sample's winner. */}
+          <BestVideoCard video={live ? null : SAMPLE_BEST_VIDEO} isSample={!live} />
           <AgentActivityCard />
           <LearningLoopCard />
         </section>

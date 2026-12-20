@@ -1,19 +1,20 @@
 'use client'
 
 import { Card, StatusChip } from '@mirrorline/ui'
-import Image from 'next/image'
 import Link from 'next/link'
 import { type CSSProperties, useState } from 'react'
-import { Play } from 'lucide-react'
+
+import { SampleDataLabel } from '@/components/marketing/primitives'
 
 import {
   FORMAT_LABEL,
-  TODAY_VIDEOS,
+  ORIGIN_TAG,
   countByFormat,
   nextUpId,
   type TodayVideo,
   type VideoFormat,
 } from './home-today'
+import { VideoStill } from './video-still'
 
 /**
  * Today, as the videos themselves (D184).
@@ -40,23 +41,35 @@ const FILTERS: readonly { readonly key: Filter; readonly label: string }[] = [
 const CARD_LINK_CLASSES =
   'text-label font-medium text-primary underline-offset-4 hover:underline dark:text-accent'
 
-export function TodayCard() {
+export function TodayCard({
+  videos,
+  isSample,
+}: {
+  readonly videos: readonly TodayVideo[]
+  /** Labels the card when it is the sample account's day (D186). */
+  readonly isSample: boolean
+}) {
   const [filter, setFilter] = useState<Filter>('all')
-  const counts = countByFormat(TODAY_VIDEOS)
-  const nextId = nextUpId(TODAY_VIDEOS)
-  const shown = filter === 'all' ? TODAY_VIDEOS : TODAY_VIDEOS.filter((v) => v.format === filter)
+  const counts = countByFormat(videos)
+  const nextId = nextUpId(videos)
+  const shown = filter === 'all' ? videos : videos.filter((v) => v.format === filter)
 
-  const countFor = (key: Filter) => (key === 'all' ? TODAY_VIDEOS.length : counts[key])
+  const countFor = (key: Filter) => (key === 'all' ? videos.length : counts[key])
 
   return (
     <Card as="section" aria-labelledby="today-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 id="today-heading" className="m-0 font-heading text-title text-text">
-            Today
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="today-heading" className="m-0 font-heading text-title text-text">
+              Today
+            </h2>
+            {isSample ? <SampleDataLabel /> : null}
+          </div>
           <p className="m-0 text-caption text-text-muted">
-            {counts.short} shorts · {counts.long} long-form
+            {videos.length === 0
+              ? 'Nothing goes out today.'
+              : `${counts.short} shorts · ${counts.long} long-form`}
           </p>
         </div>
 
@@ -91,11 +104,20 @@ export function TodayCard() {
 
       {/* `key` on the filter, so a new filter replays the arrival rather
           than leaving the survivors where they were. */}
-      <ol key={filter} className="m-0 flex list-none flex-col p-0">
-        {shown.map((video, index) => (
-          <TodayRow key={video.id} video={video} index={index} isNext={video.id === nextId} />
-        ))}
-      </ol>
+      {videos.length === 0 ? (
+        <p className="m-0 border-t border-border pt-3 text-body text-text-muted">
+          Approved posts land here on the day they go out.{' '}
+          <Link href="/app/review" className={CARD_LINK_CLASSES}>
+            See what is waiting for review
+          </Link>
+        </p>
+      ) : (
+        <ol key={filter} className="m-0 flex list-none flex-col p-0">
+          {shown.map((video, index) => (
+            <TodayRow key={video.id} video={video} index={index} isNext={video.id === nextId} />
+          ))}
+        </ol>
+      )}
     </Card>
   )
 }
@@ -128,7 +150,13 @@ function TodayRow({
         ) : null}
       </span>
 
-      <VideoStill video={video} />
+      <VideoStill
+        posterSrc={video.posterSrc}
+        format={video.format}
+        origin={video.origin}
+        durationLabel={video.durationLabel}
+        hasAiScenes={video.hasAiScenes}
+      />
 
       <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
         {/* A stretched link: the whole row opens the day in the calendar,
@@ -139,48 +167,25 @@ function TodayRow({
         >
           {video.title}
         </Link>
-        <span className="text-caption font-normal text-text-muted">
-          {FORMAT_LABEL[video.format]} · {video.platformLine}
+        <span className="flex flex-wrap items-center gap-x-1.5 text-caption font-normal text-text-muted">
+          {/* The origin, in words beside the mark on the frame (D186). */}
+          <span
+            className={
+              video.origin === 'clip'
+                ? 'font-semibold text-primary dark:text-accent'
+                : 'font-semibold text-text'
+            }
+          >
+            {ORIGIN_TAG[video.origin]}
+          </span>
+          {video.originDetail ? <span>· {video.originDetail}</span> : null}
+          <span>
+            · {FORMAT_LABEL[video.format]} · {video.platformLine}
+          </span>
         </span>
       </span>
 
       <StatusChip status={video.status} className="relative shrink-0" />
     </li>
-  )
-}
-
-/** The frame the post goes out with, in its own shape. Decoration: the title
- *  beside it carries the meaning, so it is hidden from assistive tech. */
-function VideoStill({ video }: { readonly video: TodayVideo }) {
-  const isLong = video.format === 'long'
-  return (
-    <span
-      aria-hidden="true"
-      className={[
-        'relative block shrink-0 overflow-hidden rounded-md bg-ink-900 ring-1 ring-border',
-        isLong ? 'h-14 w-[100px]' : 'h-14 w-8',
-      ].join(' ')}
-    >
-      <Image
-        src={video.posterSrc}
-        alt=""
-        fill
-        sizes={isLong ? '100px' : '32px'}
-        className="object-cover transition-transform duration-300 ease-out motion-safe:group-hover:scale-110"
-      />
-      <span className="absolute inset-0 flex items-center justify-center bg-ink-900/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-        <Play size={isLong ? 16 : 12} className="fill-current text-on-ink-900" />
-      </span>
-      {video.hasAiScenes ? (
-        <span className="absolute top-0.5 left-0.5 rounded-sm bg-ink-900/85 px-1 text-[0.55rem] leading-3 font-bold text-gold-bright">
-          AI
-        </span>
-      ) : null}
-      {isLong && video.durationLabel ? (
-        <span className="machine absolute right-1 bottom-1 rounded-sm bg-ink-900/85 px-1 text-[0.6rem] leading-3.5 text-on-ink-900">
-          {video.durationLabel}
-        </span>
-      ) : null}
-    </span>
   )
 }
