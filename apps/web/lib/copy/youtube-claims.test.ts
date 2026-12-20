@@ -60,6 +60,8 @@ const NOT_A_POSTING_CLAIM: Readonly<Record<string, string>> = {
   'workspace/review-posts.ts':
     'The Review screen\'s copy of that same label map (D183): it names the row a waiting post sits in and promises nothing about it going out — the post is waiting precisely because nothing has been published.',
   'workspace/review-posts.test.ts': 'Tests that label map, and has to quote it to do so.',
+  'review/review-board.tsx':
+    'Names YouTube in a label lookup for where a *source example* was posted — "See a real example on YouTube" links to somebody else\'s public post the Niche Scan kept as evidence. A source we read from, the opposite direction to a destination we publish to (D188).',
   'copy/youtube-claims.test.ts': 'This file, which names the claim in order to search for it.',
   'niche-scan/report.test.ts':
     'Quotes "YouTube Data API search" because that is one of the Niche Scan\'s allowed sources (12 §1), and uses the word "post" because the thing it validates is a link to one. A source we read a format *from* is the opposite direction to a destination we publish *to*.',

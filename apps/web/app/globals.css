@@ -1239,3 +1239,10 @@ html[data-studio-drawer-open='true'] .milo-dock {
     display: none;
   }
 }
+
+/* D189: the decline panel opens in place of the approve row. */
+@media (prefers-reduced-motion: no-preference) {
+  .review-decline {
+    animation: mirrorline-log-in var(--duration-dropdown) var(--ease-out) both;
+  }
+}

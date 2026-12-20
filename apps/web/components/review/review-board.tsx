@@ -4,7 +4,7 @@ import { Button, Card, StatusChip } from '@mirrorline/ui'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -16,9 +16,12 @@ import {
   Lightbulb,
   Scissors,
   Sparkles,
+  ThumbsDown,
 } from 'lucide-react'
 
+import type { DeclineDraftResult } from '@/app/app/(studio)/review/review-actions'
 import type { ApproveDraftResult } from '@/lib/drafts/approve-reply'
+import { DECLINE_REASONS, MAX_NOTE, type DeclineReason } from '@/lib/review/decline-reasons'
 import {
   KIND_LABEL,
   clearedShare,
@@ -45,24 +48,27 @@ import {
  */
 
 type Filter = 'all' | ReviewKind
-type Phase = 'idle' | 'approving' | 'approved' | 'leaving'
+type Phase = 'idle' | 'approving' | 'approved' | 'declining' | 'declined' | 'leaving'
 
 const FILTERS: readonly Filter[] = ['all', 'idea', 'clip', 'post']
 const APPROVED_HOLD_MS = 900
 const LEAVE_MS = 320
 
 type Approve = (id: string) => Promise<ApproveDraftResult>
+type Decline = (id: string, reasons: readonly string[], note: string) => Promise<DeclineDraftResult>
 
 export function ReviewBoard({
   items: initialItems,
   clearedToday: initialCleared,
   approveIdea,
   approveClip,
+  declineIdea,
 }: {
   readonly items: readonly ReviewItem[]
   readonly clearedToday: number
   readonly approveIdea: Approve
   readonly approveClip: Approve
+  readonly declineIdea: Decline
 }) {
   const router = useRouter()
   const [items, setItems] = useState<readonly ReviewItem[]>(initialItems)
@@ -71,10 +77,26 @@ export function ReviewBoard({
   const [phases, setPhases] = useState<Readonly<Record<string, Phase>>>({})
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
   const [announcement, setAnnouncement] = useState('')
+  const [declineOpen, setDeclineOpen] = useState<string | null>(null)
   const listRef = useRef<HTMLOListElement>(null)
 
   const counts = countsByKind(items)
   const shown = filter === 'all' ? items : items.filter((item) => item.kind === filter)
+
+  // The card shows its outcome for a beat, then folds shut (D188).
+  const leave = useCallback(
+    (id: string) => {
+      window.setTimeout(() => {
+        setPhases((p) => ({ ...p, [id]: 'leaving' }))
+        window.setTimeout(() => {
+          setItems((list) => list.filter((entry) => entry.id !== id))
+          // The sidebar count and Home read the same queue.
+          router.refresh()
+        }, LEAVE_MS)
+      }, APPROVED_HOLD_MS)
+    },
+    [router],
+  )
 
   const approve = useCallback(
     async (item: ReviewIdea | ReviewClip) => {
@@ -96,16 +118,30 @@ export function ReviewBoard({
       setPhases((p) => ({ ...p, [item.id]: 'approved' }))
       setAnnouncement(`Approved “${item.title}”.`)
       setCleared((c) => c + 1)
-      window.setTimeout(() => {
-        setPhases((p) => ({ ...p, [item.id]: 'leaving' }))
-        window.setTimeout(() => {
-          setItems((list) => list.filter((entry) => entry.id !== item.id))
-          // The sidebar count and Home read the same queue.
-          router.refresh()
-        }, LEAVE_MS)
-      }, APPROVED_HOLD_MS)
+      leave(item.id)
     },
-    [approveClip, approveIdea, phases, router],
+    [approveClip, approveIdea, leave, phases],
+  )
+
+  const decline = useCallback(
+    async (item: ReviewIdea, reasons: readonly DeclineReason[], note: string) => {
+      setPhases((p) => ({ ...p, [item.id]: 'declining' }))
+      setErrors((e) => ({ ...e, [item.id]: '' }))
+      const result = await declineIdea(item.id, reasons, note)
+      if (result.status !== 'declined') {
+        setPhases((p) => ({ ...p, [item.id]: 'idle' }))
+        setErrors((e) => ({
+          ...e,
+          [item.id]: result.status === 'refused' ? result.reason : result.message,
+        }))
+        return
+      }
+      setDeclineOpen(null)
+      setPhases((p) => ({ ...p, [item.id]: 'declined' }))
+      setAnnouncement(`Declined “${item.title}”. Your reasons are saved for the agents.`)
+      leave(item.id)
+    },
+    [declineIdea, leave],
   )
 
   // J / K move between cards; A approves the one in focus.
@@ -126,6 +162,14 @@ export function ReviewBoard({
           key === 'j' ? Math.min(cards.length - 1, index + 1) : Math.max(0, index === -1 ? 0 : index - 1)
         cards[next]?.focus()
         cards[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      }
+      if (key === 'd' && index !== -1) {
+        const id = cards[index]?.dataset.reviewCard
+        const item = items.find((entry) => entry.id === id)
+        if (item?.kind === 'idea') {
+          event.preventDefault()
+          setDeclineOpen(item.id)
+        }
       }
       if (key === 'a' && index !== -1) {
         const id = cards[index]?.dataset.reviewCard
@@ -164,7 +208,8 @@ export function ReviewBoard({
             <Keyboard aria-hidden="true" size={14} />
             <kbd className="machine rounded border border-border px-1">J</kbd>
             <kbd className="machine rounded border border-border px-1">K</kbd> to move,
-            <kbd className="machine rounded border border-border px-1">A</kbd> to approve
+            <kbd className="machine rounded border border-border px-1">A</kbd> to approve,
+            <kbd className="machine rounded border border-border px-1">D</kbd> to decline
           </p>
         </div>
         <div
@@ -228,6 +273,9 @@ export function ReviewBoard({
                     phase={phases[item.id] ?? 'idle'}
                     error={errors[item.id] || null}
                     onApprove={() => void approve(item)}
+                    isDeclineOpen={declineOpen === item.id}
+                    onToggleDecline={(open) => setDeclineOpen(open ? item.id : null)}
+                    onDecline={(reasons, note) => void decline(item, reasons, note)}
                   />
                 ) : item.kind === 'clip' ? (
                   <ClipCard
@@ -249,6 +297,17 @@ export function ReviewBoard({
 }
 
 /* -------------------------------------------------------------------------- */
+
+const PLATFORM_NAMES: Readonly<Record<string, string>> = {
+  tiktok: 'TikTok',
+  instagram: 'Instagram',
+  youtube: 'YouTube',
+  facebook: 'Facebook',
+}
+
+function platformName(platform: string): string {
+  return PLATFORM_NAMES[platform.toLowerCase()] ?? platform
+}
 
 const TONE_ICON: Record<CheckTone, typeof Check> = {
   pass: CheckCircle2,
@@ -310,15 +369,29 @@ function CardShell({
       className="relative flex flex-col gap-4 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
     >
       {children}
-      {phase === 'approved' || phase === 'leaving' ? (
+      {phase === 'approved' || phase === 'declined' || phase === 'leaving' ? (
         <div
           aria-hidden="true"
           className="review-approved absolute inset-0 flex items-center justify-center gap-3 bg-surface/90"
         >
-          <span className="review-approved__ring inline-flex size-12 items-center justify-center rounded-full bg-gold-gradient text-ink-900">
-            <Check size={26} strokeWidth={3} />
-          </span>
-          <span className="font-heading text-title text-text">Approved</span>
+          {phase === 'declined' ? (
+            <>
+              <span className="review-approved__ring inline-flex size-12 items-center justify-center rounded-full border-2 border-border-strong text-text-muted">
+                <ThumbsDown size={22} strokeWidth={2.5} />
+              </span>
+              <span className="flex flex-col">
+                <span className="font-heading text-title text-text">Declined</span>
+                <span className="text-caption text-text-muted">Noted for the agents</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="review-approved__ring inline-flex size-12 items-center justify-center rounded-full bg-gold-gradient text-ink-900">
+                <Check size={26} strokeWidth={3} />
+              </span>
+              <span className="font-heading text-title text-text">Approved</span>
+            </>
+          )}
         </div>
       ) : null}
     </Card>
@@ -331,12 +404,14 @@ function ApproveRow({
   label,
   onApprove,
   note,
+  secondary = null,
 }: {
   readonly phase: Phase
   readonly error: string | null
   readonly label: string
   readonly onApprove: () => void
   readonly note: string
+  readonly secondary?: React.ReactNode
 }) {
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-3">
@@ -345,6 +420,7 @@ function ApproveRow({
           <Check aria-hidden="true" size={16} />
           {phase === 'approving' ? 'Approving…' : label}
         </Button>
+        {secondary}
         <span className="text-caption text-text-muted">{note}</span>
       </div>
       {error ? (
@@ -361,11 +437,17 @@ function IdeaCard({
   phase,
   error,
   onApprove,
+  isDeclineOpen,
+  onToggleDecline,
+  onDecline,
 }: {
   readonly idea: ReviewIdea
   readonly phase: Phase
   readonly error: string | null
   readonly onApprove: () => void
+  readonly isDeclineOpen: boolean
+  readonly onToggleDecline: (open: boolean) => void
+  readonly onDecline: (reasons: readonly DeclineReason[], note: string) => void
 }) {
   return (
     <CardShell id={idea.id} phase={phase} label={`Video idea: ${idea.title}`}>
@@ -403,7 +485,7 @@ function IdeaCard({
               <h4 className="m-0 text-caption font-semibold text-text-muted">The beats</h4>
               <ol className="m-0 flex list-none flex-col gap-2 p-0">
                 {idea.beats.map((beat, index) => (
-                  <li key={`${beat.label}-${index}`} className="flex gap-2.5 text-label text-text">
+                  <li key={`${beat.label}-${index}`} className="flex gap-2.5 text-label font-normal text-text">
                     <span className="machine inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[0.65rem] text-text-muted">
                       {index + 1}
                     </span>
@@ -445,7 +527,8 @@ function IdeaCard({
               rel="noreferrer noopener"
               className="inline-flex items-center gap-1 text-caption font-medium text-primary underline-offset-4 hover:underline dark:text-accent"
             >
-              See a real example{idea.evidence.examplePlatform ? ` on ${idea.evidence.examplePlatform}` : ''}
+              See a real example
+              {idea.evidence.examplePlatform ? ` on ${platformName(idea.evidence.examplePlatform)}` : ''}
               <ArrowUpRight aria-hidden="true" size={13} />
             </a>
           ) : null}
@@ -454,14 +537,112 @@ function IdeaCard({
 
       <Checks checks={idea.checks} />
 
-      <ApproveRow
-        phase={phase}
-        error={error}
-        label="Approve to film"
-        note="Marks it ready to film. Nothing is posted."
-        onApprove={onApprove}
-      />
+      {isDeclineOpen ? (
+        <DeclinePanel
+          busy={phase === 'declining'}
+          suggested={idea.claimWarning ? 'claim-too-strong' : null}
+          error={error}
+          onCancel={() => onToggleDecline(false)}
+          onSubmit={onDecline}
+        />
+      ) : (
+        <ApproveRow
+          phase={phase}
+          error={error}
+          label="Approve to film"
+          note="Marks it ready to film. Nothing is posted."
+          onApprove={onApprove}
+          secondary={
+            <Button variant="secondary" onClick={() => onToggleDecline(true)} disabled={phase !== 'idle'}>
+              <ThumbsDown aria-hidden="true" size={16} />
+              Not for me
+            </Button>
+          }
+        />
+      )}
     </CardShell>
+  )
+}
+
+/**
+ * The "no", with its "why" (D189). One tap per reason, an optional note in
+ * the client's words, and the reason the claim check found pre-selected when
+ * there is one — it is the likeliest answer, not a decision made for them.
+ */
+function DeclinePanel({
+  busy,
+  suggested,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  readonly busy: boolean
+  readonly suggested: DeclineReason | null
+  readonly error: string | null
+  readonly onCancel: () => void
+  readonly onSubmit: (reasons: readonly DeclineReason[], note: string) => void
+}) {
+  const [picked, setPicked] = useState<readonly DeclineReason[]>(suggested ? [suggested] : [])
+  const [note, setNote] = useState('')
+  const canSend = picked.length > 0 || note.trim() !== ''
+  const noteId = useId()
+
+  return (
+    <div className="review-decline flex flex-col gap-3 rounded-lg border border-border bg-surface-subtle p-4">
+      <p className="m-0 text-label font-semibold text-text">Why not this one?</p>
+      <p className="m-0 -mt-2 text-caption text-text-muted">
+        Your answer is kept with your account so the agents learn what fits you.
+      </p>
+      <div role="group" aria-label="Reasons" className="flex flex-wrap gap-2">
+        {DECLINE_REASONS.map((reason) => {
+          const on = picked.includes(reason.key)
+          return (
+            <button
+              key={reason.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                setPicked((list) => (on ? list.filter((k) => k !== reason.key) : [...list, reason.key]))
+              }
+              className={[
+                'press inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors',
+                on
+                  ? 'border-gold-500 bg-accent-soft text-text'
+                  : 'border-border bg-surface text-text-muted hover:border-border-strong hover:text-text',
+              ].join(' ')}
+            >
+              {on ? <Check aria-hidden="true" size={13} strokeWidth={3} /> : null}
+              {reason.label}
+            </button>
+          )
+        })}
+      </div>
+      <label htmlFor={noteId} className="text-caption font-medium text-text-muted">
+        Anything else? (optional)
+      </label>
+      <textarea
+        id={noteId}
+        value={note}
+        maxLength={MAX_NOTE}
+        rows={2}
+        onChange={(event) => setNote(event.target.value)}
+        placeholder="e.g. We don’t do ABS pumps, only modules."
+        className="w-full rounded-md border border-border bg-surface px-3 py-2 text-label text-text"
+      />
+      {error ? (
+        <p role="alert" className="m-0 text-caption text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <Button variant="primary" disabled={!canSend || busy} onClick={() => onSubmit(picked, note)}>
+          {busy ? 'Saving…' : 'Decline idea'}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </div>
   )
 }
 

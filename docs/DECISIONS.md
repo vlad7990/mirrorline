@@ -13314,3 +13314,37 @@ asked for clips to be branded)
 **Not in this change.** Decline and ask-for-changes with reasons, and a
 "What the agents learned" panel, need a feedback table, so they come in their
 own migration pull request.
+
+## D189 — The client can say no, and the "why" is kept for the agents
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved part 2 of the Review plan)
+
+**What changed.**
+
+- **"Not for me" on every idea.** It opens a panel with six one-tap reasons:
+  Not my audience, Claim too strong, Can't film this, Off-brand, Done it
+  before, Just not interested. There's an optional note of up to 500
+  characters.
+  - When the claim check found an absolute, "Claim too strong" is
+    pre-selected. It's the likeliest answer, and the client can untick it.
+  - A declined card shows "Declined · Noted for the agents" and folds away.
+  - Keyboard: D opens the panel.
+- **Migration `20261220180000_draft_feedback` (additive).**
+  - A `draft_feedback` table: members can read it, nobody can write to it
+    directly.
+  - A `decline_draft(draft_id, reasons, note)` function, shaped like
+    `approve_draft`: security definer, membership checked inside, one
+    sentence for "not found" and "not yours", idempotent.
+  - The function moves the draft to `rejected`, a status the table already
+    had, and records the reasons.
+  - The database refuses a "no" with neither a reason nor a note, and any
+    reason outside the list.
+- **"What you've told the agents".** Ideas approved and declined, reasons by
+  frequency, and the latest notes in the client's own words.
+- **Recently decided** now separates "You declined" (with the client's
+  reasons) from "Set aside by an agent".
+
+**Not yet.** Feeding these reasons into the next Niche Scan's script prompt
+changes the script agent, so D134's scan eval must run before it merges. It
+comes as its own pull request. Until then the copy says only what is true:
+the answers are kept with the account.

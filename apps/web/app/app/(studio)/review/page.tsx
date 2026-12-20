@@ -1,13 +1,14 @@
 import { AlertBar, Card, PageHeader } from '@mirrorline/ui'
 import type { Metadata } from 'next'
-import { CheckCircle2, CircleSlash, ShieldAlert } from 'lucide-react'
+import { Brain, CheckCircle2, CircleSlash, ShieldAlert, ThumbsDown } from 'lucide-react'
 
 import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
+import { declineDraft } from '@/app/app/(studio)/review/review-actions'
 import { approveRenderAction } from '@/app/app/(studio)/upload/video-actions'
 import { ReviewBoard } from '@/components/review/review-board'
 import { relativeTime } from '@/lib/home/agent-activity'
 import { readReviewData } from '@/lib/review/read-review'
-import type { DecidedItem, ReviewItem } from '@/lib/review/review-model'
+import type { DecidedItem, LearningSummary, ReviewItem } from '@/lib/review/review-model'
 
 /**
  * Review: everything waiting on a person, in one place (D183, D188).
@@ -30,7 +31,8 @@ const OUTCOME: Record<
   { readonly label: string; readonly icon: typeof CheckCircle2; readonly tone: string }
 > = {
   approved: { label: 'Approved', icon: CheckCircle2, tone: 'text-success' },
-  declined: { label: 'Set aside by an agent', icon: CircleSlash, tone: 'text-text-muted' },
+  declined: { label: 'You declined', icon: ThumbsDown, tone: 'text-text-muted' },
+  'set-aside': { label: 'Set aside by an agent', icon: CircleSlash, tone: 'text-text-muted' },
   refused: { label: 'Refused at the Originality Gate', icon: ShieldAlert, tone: 'text-warning' },
 }
 
@@ -68,7 +70,10 @@ export default async function ReviewPage() {
         clearedToday={data.clearedToday}
         approveIdea={approveDraft}
         approveClip={approveRenderAction}
+        declineIdea={declineDraft}
       />
+
+      {data.learning ? <LearningCard learning={data.learning} /> : null}
 
       {data.decided.length > 0 ? (
         <Card as="section" aria-labelledby="decided-heading" className="flex flex-col gap-3">
@@ -104,5 +109,81 @@ export default async function ReviewPage() {
         </Card>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * What the client has told the agents (D189): every yes and every no with its
+ * reasons, kept with the account. This card shows it back, so the client can
+ * see their own taste taking shape — and so nobody has to wonder whether the
+ * "why" they typed went anywhere.
+ */
+function LearningCard({ learning }: { readonly learning: LearningSummary }) {
+  const total = learning.approved + learning.declined
+  return (
+    <Card as="section" aria-labelledby="learning-heading" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-0.5">
+        <h2
+          id="learning-heading"
+          className="m-0 inline-flex items-center gap-2 font-heading text-title text-text"
+        >
+          <Brain aria-hidden="true" size={20} className="text-primary dark:text-accent" />
+          What you’ve told the agents
+        </h2>
+        <p className="m-0 text-caption text-text-muted">
+          {total === 0
+            ? 'Approve or decline a few ideas and your answers collect here, so the agents learn what fits you.'
+            : 'Kept with your account, so the agents learn what fits you.'}
+        </p>
+      </div>
+
+      <dl className="m-0 grid grid-cols-2 gap-3 sm:max-w-sm">
+        <div className="flex flex-col rounded-lg border border-border p-3">
+          <dt className="text-caption text-text-muted">Ideas approved</dt>
+          <dd className="machine m-0 text-[1.5rem] font-semibold text-text">{learning.approved}</dd>
+        </div>
+        <div className="flex flex-col rounded-lg border border-border p-3">
+          <dt className="text-caption text-text-muted">Ideas declined</dt>
+          <dd className="machine m-0 text-[1.5rem] font-semibold text-text">{learning.declined}</dd>
+        </div>
+      </dl>
+
+      {learning.reasons.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="m-0 text-caption font-semibold text-text-muted">
+            Why you said no, most often first
+          </h3>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {learning.reasons.map((reason) => (
+              <li
+                key={reason.key}
+                className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-caption text-text"
+              >
+                {reason.label}
+                <span className="machine rounded-full bg-surface-subtle px-1.5 text-text-muted">
+                  {reason.count}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {learning.notes.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="m-0 text-caption font-semibold text-text-muted">In your words</h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {learning.notes.map((note) => (
+              <li
+                key={note}
+                className="border-l-2 border-gold-500 pl-3 font-heading text-label text-text italic"
+              >
+                “{note}”
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </Card>
   )
 }
