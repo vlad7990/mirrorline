@@ -39,6 +39,18 @@ export function MobileNav({ facts }: { readonly facts: ShellFacts }) {
     if (!isOpen && dialog.open) dialog.close()
   }, [isOpen])
 
+  // D187: Milo floats at z-60 and sat over the drawer's footer on a phone,
+  // covering the account menu. The drawer says it is open on <html>, and
+  // `globals.css` steps him aside until it closes.
+  useEffect(() => {
+    const root = document.documentElement
+    if (isOpen) root.dataset.studioDrawerOpen = 'true'
+    else delete root.dataset.studioDrawerOpen
+    return () => {
+      delete root.dataset.studioDrawerOpen
+    }
+  }, [isOpen])
+
   return (
     // Ink, for the same reason the sidebar is (D122): below 1024px this bar
     // *is* the studio's chrome, and a light bar over a restyled app would be

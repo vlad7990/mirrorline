@@ -122,7 +122,12 @@ export function SetupChecklistCard({ steps }: { readonly steps: readonly Checkli
                   </span>
                   <span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span>
                 </span>
-                <span className="text-caption text-text-muted">{step.detail}</span>
+                {/* A done step keeps its title and drops its explanation, so
+                    the list gets shorter as the account moves along — on a
+                    phone it stacks five deep (D187). */}
+                {step.done ? null : (
+                  <span className="text-caption text-text-muted">{step.detail}</span>
+                )}
               </Link>
             </li>
           )

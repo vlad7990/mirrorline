@@ -1144,3 +1144,9 @@ h2[id$='-heading'] {
     animation: none;
   }
 }
+
+/* D187: the studio's mobile drawer is open, so Milo steps aside rather than
+   covering its footer. */
+html[data-studio-drawer-open='true'] .milo-dock {
+  display: none;
+}
