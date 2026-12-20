@@ -89,7 +89,12 @@ export function MobileNav({ facts }: { readonly facts: ShellFacts }) {
             </button>
           </div>
 
-          <WorkspaceSwitcher name={facts.workspaceName} subtitle={facts.workspaceSubtitle} />
+          <WorkspaceSwitcher
+        name={facts.workspaceName}
+        subtitle={facts.workspaceSubtitle}
+        logoUrl={facts.workspaceLogoUrl}
+        canEditLogo={facts.canEditLogo}
+      />
 
           <UploadButton onNavigate={close} />
 

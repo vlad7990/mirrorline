@@ -17,6 +17,9 @@ import {
   type ShellFacts,
 } from '@/lib/studio/shell'
 
+import { createAgentServiceClient } from '@/lib/agents/service-client'
+import { PROFILE_IMAGES_BUCKET, isOwnPath, type ImageKind } from '@/lib/uploads/profile-images'
+
 import { readClientProfile } from './read-client-profile'
 import { getOwnedWorkspace } from './current-workspace'
 import { readSocialAccountRows } from './read-social-accounts'
@@ -48,6 +51,43 @@ async function readLatestNiche(): Promise<string | null> {
  * Wrapped in React's `cache`, so the layout and a page that both ask (Home's
  * header reads the review count, D184) share one set of queries per request.
  */
+/** The stored image path for one owner, read as the signed-in user (RLS). */
+async function readImagePath(
+  table: 'profiles' | 'workspaces',
+  column: 'avatar_path' | 'logo_path',
+  id: string,
+): Promise<string | null> {
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase.from(table).select(column).eq('id', id).maybeSingle()
+  if (error) return null
+  const value = (data as Record<string, unknown> | null)?.[column]
+  return typeof value === 'string' ? value : null
+}
+
+/** An hour is longer than any page stays open without a navigation. */
+const SIGNED_URL_SECONDS = 60 * 60
+
+/**
+ * A short-lived URL for one image (D185), or null. Only for a path inside the
+ * owner's own folder — see `isOwnPath` — and never throwing: a missing
+ * service key or a storage hiccup shows initials, not an error page.
+ */
+async function signedImageUrl(
+  kind: ImageKind,
+  ownerId: string,
+  path: string | null,
+): Promise<string | null> {
+  if (!isOwnPath(kind, ownerId, path)) return null
+  try {
+    const { data, error } = await createAgentServiceClient()
+      .storage.from(PROFILE_IMAGES_BUCKET)
+      .createSignedUrl(path, SIGNED_URL_SECONDS)
+    return error ? null : (data?.signedUrl ?? null)
+  } catch {
+    return null
+  }
+}
+
 export const readShellFacts = cache(async function readShellFacts(): Promise<ShellFacts> {
   const [workspace, profile, niche, drafts, posts, accountRows, user] = await Promise.all([
     getOwnedWorkspace(),
@@ -63,9 +103,22 @@ export const readShellFacts = cache(async function readShellFacts(): Promise<She
   const brand = profile.brandName?.trim()
   const named = workspace?.name?.trim()
 
+  const [avatarPath, logoPath] = await Promise.all([
+    user === null ? null : readImagePath('profiles', 'avatar_path', user.id),
+    workspace === null ? null : readImagePath('workspaces', 'logo_path', workspace.id),
+  ])
+  const [avatarUrl, logoUrl] = await Promise.all([
+    user === null ? null : signedImageUrl('avatar', user.id, avatarPath),
+    workspace === null ? null : signedImageUrl('logo', workspace.id, logoPath),
+  ])
+
   const metadataName = user?.user_metadata?.full_name
   return {
     workspaceName: brand || named || 'Your workspace',
+    workspaceLogoUrl: logoUrl,
+    // `getOwnedWorkspace` only answers for an owner, and only an owner may
+    // set the logo (`workspaces_update_owner`).
+    canEditLogo: workspace !== null,
     workspaceSubtitle: workspaceSubtitle(niche, profile.serviceArea),
     reviewCount: drafts === null || posts === null ? null : drafts + posts,
     connections: connectionSummary(accountRows),
@@ -75,6 +128,7 @@ export const readShellFacts = cache(async function readShellFacts(): Promise<She
         : shellUser({
             fullName: typeof metadataName === 'string' ? metadataName : null,
             email: user.email ?? null,
+            avatarUrl,
           }),
   }
 })
