@@ -12989,6 +12989,39 @@ report page; no model call.
 `youtube-claims.test.ts` allow-lists the component: it names YouTube as a
 place the *evidence* was posted, the opposite direction to publishing.
 
+## D180 — the sample page can show one real report, the owner's own, by env var
+
+**19 December 2026.** SPIK's first real Niche Scan ran on production
+(report `b3ea17ab…`, "ECU repair in South Florida"): 5 observed posts, 12
+published sources, 4 formats, 3 complete briefs. Vlad asked for it to be
+analysed and, if good, used on the site.
+
+**The analysis.** Content good: formats match SPIK's real method, the briefs
+are specific and each rests on a profile fact. One brief title overclaims
+("Three ABS Codes That Always Mean the Module") where its hook hedges. Of the
+five TikTok proof links, one was verified by hand (`@chonkycatto` — despite
+the name, an F150 ABS module repair); TikTok's login wall blocked the other
+four, so they need clicking by someone signed in. Three Instagram *profile*
+pages are labelled as posts in the source list — a scan-side labelling bug,
+logged here and not fixed in this change.
+
+**The mechanism.** `lib/report/showcase.ts` reads exactly one report by
+`SHOWCASE_REPORT_ID`, with the service client, read-only. Off unless set;
+anything but a uuid is refused before a query; a missing, unreadable or
+incomplete report returns null and the page keeps its section list (D179).
+The page renders it through `readReportView` (`isSample: false`, brand check
+off, guarantee held — D167) and `ReportDocument` with the new
+`coverHeadingLevel="h2"`, so the page keeps one `h1`. Labelled "our own
+business, not a client result"; revalidated hourly.
+
+Copying the report into the repo was rejected: the Mirrorline database is
+not reachable from this session, scraping the rendered page into a fixture
+is lossy, and a copy would drift from the stored document.
+
+**Turning it on is Vlad's step:** click the four unverified links, then set
+`SHOWCASE_REPORT_ID=b3ea17ab-23db-4d56-814e-88889893247c` in Vercel's
+production environment. Previews use the preview database, which does not
+hold the report, so the section appears only on production.
 ## D181 — the Niche Scan studio page shows the account's own truth
 
 **19 December 2026.** Owner review of `/app/trends` after SPIK's first real

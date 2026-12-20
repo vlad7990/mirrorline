@@ -27,8 +27,11 @@ import { PageHeroFrames } from '@/components/marketing/kit/page-hero-frames'
 import { PAGE_HERO_FRAMES, allocateFrames } from '@/components/marketing/kit/page-media'
 import { REPORT_TIER } from '@/components/marketing/pricing-tiers'
 import { SampleDataLabel, Section, SectionHeading } from '@/components/marketing/primitives'
+import { ReportDocument } from '@/components/report/report-document'
 import { ShortlistDocument } from '@/components/shortlist/shortlist-document'
 import { SAMPLE_REPORT } from '@/lib/niche-scan/canned'
+import { readReportView } from '@/lib/report/read-report-view'
+import { readShowcaseReport } from '@/lib/report/showcase'
 import { shortlistFromFindings } from '@/lib/shortlist/shortlist'
 
 /** Three for the wall, three for the corner card. 19 v3 §hero, D69. */
@@ -88,7 +91,29 @@ export const metadata: Metadata = {
     'What you actually get: the free Niche Shortlist, then the $79 Niche Scan report, shown for a fictional account. Everything on this page is sample data.',
 }
 
-export default function SampleScanPage() {
+/**
+ * Re-read the showcase hourly. The report is a stored document and does not
+ * change; the hour bounds how long a change to `SHOWCASE_REPORT_ID` takes to
+ * show, without a database read per page view.
+ */
+export const revalidate = 3600
+
+export default async function SampleScanPage() {
+  const showcase = await readShowcaseReport()
+  const showcaseView =
+    showcase === null
+      ? null
+      : await readReportView({
+          workspaceId: showcase.workspaceId,
+          report: showcase.report,
+          profile: showcase.profile,
+          // A real report, so not a sample — but no brand-check model call
+          // per page view, and the guarantee stays held (D167): this caller
+          // never passes `guaranteeReleased`.
+          isSample: false,
+          runBrandCheck: false,
+        })
+
   const shortlist = shortlistFromFindings({
     findings: SAMPLE_REPORT,
     preparedFor: SAMPLE_NICHE,
@@ -165,6 +190,31 @@ export default function SampleScanPage() {
           {REPORT_TIER.includes.join(' · ')}.
         </p>
       </Section>
+
+      {showcaseView === null ? null : (
+        <Section aria-labelledby="showcase-heading">
+          <SectionHeading
+            id="showcase-heading"
+            eyebrow="A real one · our own business"
+            rail
+            title={
+              <>
+                The same report, <span className="gold-phrase">for real.</span>
+              </>
+            }
+            headingClassName="text-site-h2 font-serif"
+            lead="This is an actual Niche Scan report, run for SPIK — an auto-electronics repair lab owned by one of Mirrorline's founders. It is our own business, not a client result, and it is shown exactly as the report renders, links and all."
+          />
+          <div className="mt-10 max-w-[56rem] rounded-xl border border-border bg-surface p-6 sm:p-10">
+            <ReportDocument
+              coverHeadingLevel="h2"
+              snapshot={showcaseView.snapshot}
+              timeZone={null}
+              view={showcaseView.view}
+            />
+          </div>
+        </Section>
+      )}
 
       <Section size="md" aria-labelledby="caveat-heading">
         <SectionHeading
