@@ -3,8 +3,13 @@ import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { ArrowRight, Check, Scissors } from 'lucide-react'
 
+import { GoalProgress } from '@/components/kpi/goal-progress'
+import { SAMPLE_GOAL, SAMPLE_HEADLINE_KPIS } from '@/components/kpi/sample-dashboard'
 import { SampleDataLabel } from '@/components/marketing/primitives'
+import { KpiGrid } from '@/components/studio/kpi-grid'
 import { doneCount, nextStep, type ChecklistStep } from '@/lib/home/checklist'
+import { ONBOARDING } from '@/lib/routes'
+import { PACE_LABELS, keyResultPace, type GoalCascade } from '@/lib/studio/cascade'
 
 import { type BestVideo, type EpisodeSummary, type WeekStripDay, ORIGIN_TAG } from './home-today'
 import { VideoStill } from './video-still'
@@ -336,6 +341,133 @@ export function BestVideoCard({
           </div>
         </div>
       )}
+    </Card>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Your goal (D187)                                                            */
+/* -------------------------------------------------------------------------- */
+
+const GOAL_TILES = 3
+
+/**
+ * This account's own goal when it has one: the outcome in their words, the
+ * first key result as the bar, and up to three key results as tiles. With no
+ * goal, a live account is asked to set one rather than shown somebody else's
+ * "52 of 120 leads". Only an account with nothing at all sees the sample.
+ */
+export function GoalCard({
+  goal,
+  isLive,
+}: {
+  readonly goal: GoalCascade | null
+  readonly isLive: boolean
+}) {
+  if (goal === null && isLive) return <NoGoalCard />
+  if (goal === null) return <SampleGoalCard />
+
+  const keyResults = goal.objectives.flatMap((objective) => objective.keyResults)
+  const headline = keyResults[0]
+
+  return (
+    <Card
+      as="section"
+      aria-labelledby="home-goal"
+      className="log-in stagger flex flex-col gap-6"
+      style={{ '--index': 0 } as CSSProperties}
+    >
+      <GoalHeading />
+      {headline ? (
+        <GoalProgress
+          outcome={goal.outcome}
+          current={headline.current}
+          target={headline.target}
+          unitLabel={headline.unitLabel}
+          periodElapsed={goal.periodElapsed}
+          periodLabel={goal.periodLabel}
+          animateFill
+        />
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <p className="m-0 text-label font-medium text-text">{goal.outcome}</p>
+          <p className="m-0 text-caption text-text-muted">
+            Targets come next. The Performance Analyst proposes them from your first two weeks of
+            numbers, and you can change any of them.
+          </p>
+        </div>
+      )}
+      {keyResults.length > 0 ? (
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+          {keyResults.slice(0, GOAL_TILES).map((keyResult, index) => {
+            const pace = keyResultPace(keyResult, goal.periodElapsed)
+            return (
+              <li
+                key={keyResult.id}
+                className="log-in stagger flex min-w-0 flex-col gap-2 rounded-lg border border-border p-4"
+                style={{ '--index': index + 1 } as CSSProperties}
+              >
+                <span className="text-caption text-text-muted">{keyResult.label}</span>
+                <span className="machine text-[1.75rem] leading-none font-semibold text-text">
+                  {keyResult.current === null ? '—' : NUMBER.format(keyResult.current)}
+                </span>
+                <span className="text-caption text-text-muted">
+                  {keyResult.current === null ? 'Not measured yet · ' : ''}
+                  Target {NUMBER.format(keyResult.target)} {keyResult.unitLabel}
+                </span>
+                <span className="border-t border-border pt-2 text-caption text-primary dark:text-accent">
+                  {PACE_LABELS[pace]} · {keyResult.basis}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+    </Card>
+  )
+}
+
+function GoalHeading({ isSample = false }: { readonly isSample?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-3">
+      <CardTitle id="home-goal" isSample={isSample}>
+        Your goal
+      </CardTitle>
+      <Link href="/app/goals" className={CARD_LINK}>
+        Goals and KPIs
+      </Link>
+    </div>
+  )
+}
+
+function NoGoalCard() {
+  return (
+    <Card as="section" aria-labelledby="home-goal" className="flex flex-col gap-3">
+      <GoalHeading />
+      <p className="m-0 text-body text-text-muted">
+        Say what success looks like in your own words — more calls, more bookings, more followers —
+        and the Performance Analyst proposes the targets this card tracks.
+      </p>
+      <div>
+        <Button asChild variant="secondary">
+          <Link href={ONBOARDING}>Set your goal</Link>
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
+function SampleGoalCard() {
+  return (
+    <Card
+      as="section"
+      aria-labelledby="home-goal"
+      className="log-in stagger flex flex-col gap-6"
+      style={{ '--index': 0 } as CSSProperties}
+    >
+      <GoalHeading isSample />
+      <GoalProgress {...SAMPLE_GOAL} animateFill />
+      <KpiGrid kpis={SAMPLE_HEADLINE_KPIS} columns={3} animateSeries />
     </Card>
   )
 }

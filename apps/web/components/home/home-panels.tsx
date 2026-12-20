@@ -21,7 +21,7 @@ import Link from 'next/link'
 
 import { SampleDataLabel } from '@/components/marketing/primitives'
 
-import { AGENT_FEED_LINES, LEARNING_LOOP } from './home-data'
+import { AGENT_FEED_LINES, LEARNING_LOOP, type AgentFeedLine } from './home-data'
 
 /** The low-emphasis card link: deep coral on light, the lighter coral on dark. */
 const CARD_LINK_CLASSES =
@@ -34,7 +34,19 @@ const CARD_LINK_CLASSES =
 /* Agent activity                                                              */
 /* -------------------------------------------------------------------------- */
 
-export function AgentActivityCard() {
+/**
+ * D187: `lines` is this account's own log when it has one; otherwise the
+ * sample's, labelled. A live account with nothing yet sees an empty state.
+ */
+export function AgentActivityCard({
+  lines = null,
+  isLive = false,
+}: {
+  readonly lines?: readonly AgentFeedLine[] | null
+  readonly isLive?: boolean
+} = {}) {
+  const isSample = lines === null || (lines.length === 0 && !isLive)
+  const shown = isSample ? AGENT_FEED_LINES : (lines ?? [])
   return (
     <Card as="section" aria-labelledby="agent-activity-heading" className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -43,7 +55,7 @@ export function AgentActivityCard() {
             Agent activity
           </h2>
           {/* D186: the sample account's log, until this one's agents run. */}
-          <SampleDataLabel />
+          {isSample ? <SampleDataLabel /> : null}
         </div>
         <Link href="/app/agents" className={CARD_LINK_CLASSES}>
           All agents
@@ -51,7 +63,12 @@ export function AgentActivityCard() {
       </div>
 
       <ol className="m-0 flex list-none flex-col p-0">
-        {AGENT_FEED_LINES.map((line) => (
+        {shown.length === 0 ? (
+          <li className="border-t border-border py-2 text-label text-text-muted">
+            Nothing yet. Run a Niche Scan or upload a video, and the agents’ work shows up here.
+          </li>
+        ) : null}
+        {shown.map((line) => (
           <li key={line.id} className="flex gap-2.5 border-t border-border py-2">
             {/* Decoration only: the time and the agent name are right there. */}
             <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" />
@@ -83,7 +100,37 @@ export function AgentActivityCard() {
 
 const LOOP_MARK_SIZE = 24
 
-export function LearningLoopCard() {
+/**
+ * D187: a live account sees what the loop will do, not the sample's winner.
+ * The loop learns from a week of this account's own posts, and none exist
+ * until the Publisher posts.
+ */
+export function LearningLoopCard({ isLive = false }: { readonly isLive?: boolean } = {}) {
+  if (isLive) {
+    return (
+      <Card
+        as="section"
+        tone="ink"
+        aria-labelledby="learning-loop-heading"
+        className="flex flex-col gap-2.5"
+      >
+        <div className="flex items-center gap-2.5">
+          <LogoMark size={LOOP_MARK_SIZE} />
+          <span className="text-caption font-semibold uppercase tracking-[0.06em] text-accent">
+            {LEARNING_LOOP.eyebrow}
+          </span>
+        </div>
+        <h2 id="learning-loop-heading" className="m-0 font-heading text-title text-on-ink">
+          Learning starts after your first week of posts.
+        </h2>
+        <p className="m-0 text-label font-normal text-on-ink/80">
+          Each week the Performance Analyst compares hooks, formats and times, and the next
+          week’s videos lean towards what won.
+        </p>
+      </Card>
+    )
+  }
+
   return (
     <Card
       as="section"

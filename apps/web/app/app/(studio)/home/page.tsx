@@ -1,4 +1,4 @@
-import { Button, Card, PageHeader } from '@mirrorline/ui'
+import { Button, PageHeader } from '@mirrorline/ui'
 import type { Metadata } from 'next'
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
@@ -6,7 +6,13 @@ import Link from 'next/link'
 import { firstNameOf, homeSubline, homeTitle } from '@/components/home/home-data'
 import { AgentActivityCard, LearningLoopCard } from '@/components/home/home-panels'
 import { LocalDate } from '@/components/home/local-date'
-import { BestVideoCard, EpisodesCard, SetupChecklistCard, WeekStripCard } from '@/components/home/home-cards'
+import {
+  BestVideoCard,
+  EpisodesCard,
+  GoalCard,
+  SetupChecklistCard,
+  WeekStripCard,
+} from '@/components/home/home-cards'
 import {
   SAMPLE_BEST_VIDEO,
   SAMPLE_EPISODES,
@@ -14,12 +20,8 @@ import {
   SAMPLE_WEEK_STRIP,
 } from '@/components/home/home-today'
 import { TodayCard } from '@/components/home/today-card'
-import { SampleDataLabel } from '@/components/marketing/primitives'
 import { NeedsYouCard } from '@/components/home/needs-you-card'
-import { GoalProgress } from '@/components/kpi/goal-progress'
-import { SAMPLE_GOAL, SAMPLE_HEADLINE_KPIS } from '@/components/kpi/sample-dashboard'
 import { AlertsBoard } from '@/components/studio/alerts-board'
-import { KpiGrid } from '@/components/studio/kpi-grid'
 import { readHomeData } from '@/lib/home/read-home'
 import { readRaisedAlerts } from '@/lib/workspace/read-results'
 import { readShellFacts } from '@/lib/workspace/read-shell'
@@ -99,33 +101,9 @@ export default async function HomePage() {
 
       <WeekStripCard days={live ? home.week : SAMPLE_WEEK_STRIP} isSample={!live} />
 
-      <Card
-        as="section"
-        aria-labelledby="home-goal"
-        className="log-in stagger flex flex-col gap-6"
-        style={{ '--index': 0 } as CSSProperties}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="home-goal" className="m-0 font-heading text-title text-text">
-              Your goal
-            </h2>
-            {/* The goal and KPIs stay the sample account's until the
-                Performance Analyst has a week of this account's numbers. */}
-            <SampleDataLabel />
-          </div>
-          <Link
-            href="/app/goals"
-            className="text-label text-primary underline underline-offset-4 dark:text-accent"
-          >
-            Goals and KPIs
-          </Link>
-        </div>
-
-        <GoalProgress {...SAMPLE_GOAL} animateFill />
-        {/* The three 15 §5 calls "the three most important", for this goal. */}
-        <KpiGrid kpis={SAMPLE_HEADLINE_KPIS} columns={3} animateSeries />
-      </Card>
+      {/* D187: this account's goal when set; a prompt to set one on a live
+          account; the labelled sample only for an account with nothing. */}
+      <GoalCard goal={home.goal} isLive={live} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div
@@ -151,8 +129,8 @@ export default async function HomePage() {
           {/* No per-post metrics exist until the Publisher posts, so a live
               account sees the empty state rather than the sample's winner. */}
           <BestVideoCard video={live ? null : SAMPLE_BEST_VIDEO} isSample={!live} />
-          <AgentActivityCard />
-          <LearningLoopCard />
+          <AgentActivityCard lines={home.activity.length > 0 ? home.activity : live ? [] : null} isLive={live} />
+          <LearningLoopCard isLive={live} />
         </section>
       </div>
     </div>
