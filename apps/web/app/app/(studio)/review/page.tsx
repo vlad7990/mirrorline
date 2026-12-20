@@ -1,100 +1,105 @@
-import { AlertBar, Button, Card, EmptyState, Eyebrow, PageHeader, StatusChip } from '@mirrorline/ui'
+import { AlertBar, Card, PageHeader } from '@mirrorline/ui'
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { CheckCircle2, CircleSlash, ShieldAlert } from 'lucide-react'
 
 import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
-import { DraftDecisions } from '@/components/trends/draft-decisions'
-import { readDraftsNeedingReview } from '@/lib/drafts/read-drafts'
-import { readPostsNeedingReview } from '@/lib/workspace/read-review-posts'
+import { approveRenderAction } from '@/app/app/(studio)/upload/video-actions'
+import { ReviewBoard } from '@/components/review/review-board'
+import { relativeTime } from '@/lib/home/agent-activity'
+import { readReviewData } from '@/lib/review/read-review'
+import type { DecidedItem, ReviewItem } from '@/lib/review/review-model'
 
 /**
- * Review: everything waiting on a person, in one place (D183).
+ * Review: everything waiting on a person, in one place (D183, D188).
  *
  * Non-negotiable 6 puts a gate in front of every video, and the gate's output
- * is a queue a human works through. That queue had no home: drafts waited on
- * Niche Scan, posts waited in the Calendar's review sheet, and the frame
- * counted neither. This screen lists both, and the sidebar's Review count is
- * the same two reads.
+ * is a queue a human works through. This screen is that queue: video ideas
+ * from the Niche Scan, clips cut from the client's own video, and posts they
+ * asked to check — each with what it is, why it was suggested, and what the
+ * checks found, in plain words.
  *
- * Drafts are approved here, with the same action and the same database-side
- * refusal as on Niche Scan. Posts open in the Calendar, where the review sheet
- * already lives — a second copy of that sheet would be a second place for the
- * rules to drift.
+ * Ideas and clips are approved here with the same actions and the same
+ * database-side refusals as Niche Scan and Upload. Posts open in the
+ * Calendar, where the review sheet already lives.
  */
 
 export const metadata: Metadata = { title: 'Review' }
 
-const DRAFTS_INTRO =
-  'Video ideas from your scans that passed the Originality Gate and are waiting for your yes. Approving one marks it ready to film; it does not schedule or post anything.'
+const OUTCOME: Record<
+  DecidedItem['outcome'],
+  { readonly label: string; readonly icon: typeof CheckCircle2; readonly tone: string }
+> = {
+  approved: { label: 'Approved', icon: CheckCircle2, tone: 'text-success' },
+  declined: { label: 'Set aside by an agent', icon: CircleSlash, tone: 'text-text-muted' },
+  refused: { label: 'Refused at the Originality Gate', icon: ShieldAlert, tone: 'text-warning' },
+}
 
 export default async function ReviewPage() {
-  const [drafts, posts] = await Promise.all([readDraftsNeedingReview(), readPostsNeedingReview()])
+  const now = new Date()
+  const data = await readReviewData(now)
 
-  const isEmpty = drafts !== null && posts !== null && drafts.length === 0 && posts.length === 0
+  const items: ReviewItem[] = [...(data.ideas ?? []), ...(data.clips ?? []), ...(data.posts ?? [])]
+  const failed = [
+    data.ideas === null ? 'ideas' : null,
+    data.clips === null ? 'clips' : null,
+    data.posts === null ? 'posts' : null,
+  ].filter((part): part is string => part !== null)
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Compliance · Review"
         title="Waiting for you"
-        description="Nothing is scheduled until a person says yes. These are the ideas and posts the agents have handed to you."
+        description="Nothing is filmed, scheduled or posted until a person says yes. Here is what the agents have handed you, why, and what their checks found."
       />
 
-      {isEmpty ? (
-        <EmptyState
-          title="Nothing is waiting on you"
-          description="New ideas arrive here after a Niche Scan, and new cuts after an upload."
-          action={
-            <Button asChild variant="secondary">
-              <Link href="/app/trends">Go to Niche Scan</Link>
-            </Button>
-          }
+      {failed.length > 0 ? (
+        <AlertBar
+          aria-label="Some items unavailable"
+          role="region"
+          tone="warning"
+          title={`We could not load the ${failed.join(' or ')} waiting for you.`}
+          description="This is about our request, not about your work. Reload in a moment."
         />
       ) : null}
 
-      {drafts === null ? (
-        <AlertBar
-          aria-label="Ideas unavailable"
-          role="region"
-          tone="warning"
-          title="We could not load the ideas waiting for you."
-          description="This is about our request, not about your drafts. Reload in a moment."
-        />
-      ) : (
-        <DraftDecisions drafts={drafts} onApprove={approveDraft} description={DRAFTS_INTRO} />
-      )}
+      <ReviewBoard
+        items={items}
+        clearedToday={data.clearedToday}
+        approveIdea={approveDraft}
+        approveClip={approveRenderAction}
+      />
 
-      {posts === null ? (
-        <AlertBar
-          aria-label="Posts unavailable"
-          role="region"
-          tone="warning"
-          title="We could not load the posts waiting for review."
-          description="This is about our request, not about your posts. Reload in a moment."
-        />
-      ) : posts.length > 0 ? (
-        <Card as="section" aria-labelledby="review-posts" className="flex flex-col gap-4 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Eyebrow>Calendar</Eyebrow>
-            <StatusChip status="needs-review">Needs review · {posts.length}</StatusChip>
+      {data.decided.length > 0 ? (
+        <Card as="section" aria-labelledby="decided-heading" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 id="decided-heading" className="m-0 font-heading text-title text-text">
+              Recently decided
+            </h2>
+            <p className="m-0 text-caption text-text-muted">
+              What you approved, and what the agents set aside before it reached you.
+            </p>
           </div>
-          <h2 id="review-posts" className="m-0 font-heading text-title text-text">
-            Posts to check before they go out
-          </h2>
-          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-            {posts.map((post) => (
-              <li key={post.id} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-label font-medium text-text">{post.title}</span>
-                  <span className="text-caption text-text-muted">
-                    {post.platformLabel} · {post.whenLabel}
+          <ul className="m-0 flex list-none flex-col p-0">
+            {data.decided.map((item) => {
+              const outcome = OUTCOME[item.outcome]
+              const Icon = outcome.icon
+              return (
+                <li key={item.id} className="flex gap-3 border-t border-border py-2.5">
+                  <Icon aria-hidden="true" size={16} className={`mt-0.5 shrink-0 ${outcome.tone}`} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-label font-medium text-text">{item.title}</span>
+                    <span className="text-caption text-text-muted">
+                      {outcome.label}
+                      {item.reason ? ` · ${item.reason}` : ''}
+                    </span>
                   </span>
-                </div>
-                <Button asChild variant="secondary" size="md">
-                  <Link href="/app/calendar">Review in calendar</Link>
-                </Button>
-              </li>
-            ))}
+                  <span className="machine shrink-0 text-caption text-text-muted">
+                    {relativeTime(item.at, now)}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         </Card>
       ) : null}

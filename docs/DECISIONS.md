@@ -13275,3 +13275,42 @@ asked for clips to be branded)
 - **Milo no longer covers the last row.** The studio's `<main>` has bottom
   padding (`pb-28`, `lg:pb-32`), so the end of any screen scrolls clear of
   the launcher.
+
+## D188 — Review is the queue, with the whole idea and the checks said plainly
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved part 1 of the plan in chat)
+
+**What changed.**
+
+- **One queue for three kinds of work, with filter tabs.**
+  - Video ideas from a Niche Scan.
+  - Clips the gate has finished with: approvable when they passed, shown with
+    their findings when flagged.
+  - Posts to check, which open in the Calendar.
+
+  The sidebar's Review count now includes clips waiting for a yes.
+- **Each idea shows the whole idea.** Its opening line, the beats, what to
+  film, the business fact it stands on, and why the format works in this
+  niche, with a link to a real post when the scan kept one. The data is the
+  report's own `first_videos` and `top_formats`, matched to the draft by
+  title.
+- **Checks in plain words.**
+  - "Original wording · 1% overlap with the sources, under the 30% limit"
+    replaces "1% of the phrasing is shared · limit 30% · attempt 1 of 2".
+  - The absolute-claim check (D182) now runs on drafts already in the queue,
+    so SPIK's "Always" idea carries a warning instead of passing silently.
+- **Recently decided.** What was approved, and what an agent set aside with
+  its reason.
+- **Motion.**
+  - Cards arrive in a stagger.
+  - Approving shows a gold check, then the card folds shut (a
+    `grid-template-rows` collapse) and the counts drop.
+  - The cleared-today bar grows to its new length.
+  - The empty queue gets a one-time gold ring.
+
+  All of it is off under reduced motion, where the check still shows.
+- **Keyboard:** J and K move between cards, A approves the focused one.
+
+**Not in this change.** Decline and ask-for-changes with reasons, and a
+"What the agents learned" panel, need a feedback table, so they come in their
+own migration pull request.

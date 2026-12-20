@@ -155,7 +155,11 @@ export async function approveRenderAction(renderId: unknown): Promise<ApproveDra
   }
 
   const result = readApproveReply(data)
-  if (result.status === 'approved') revalidatePath('/app/upload')
+  // The layout too (D188): the sidebar's Review count includes clips.
+  if (result.status === 'approved') {
+    revalidatePath('/app/upload')
+    revalidatePath('/app', 'layout')
+  }
 
   return result
 }
