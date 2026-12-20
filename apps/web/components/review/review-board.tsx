@@ -30,7 +30,7 @@ import {
   type ReviewItem,
   type ReviewKind,
   type ReviewPostItem,
-} from '@/lib/review/review-model'
+} from '@/lib/review/review-kinds'
 
 /**
  * The Review queue (D188): ideas, clips and posts waiting for a person, as one
