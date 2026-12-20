@@ -65,6 +65,7 @@ import { readClientProfileForAgent } from '../agents/read-client-profile'
 import { createAgentServiceClient } from '../agents/service-client'
 import { NO_USAGE, type EnvLike, type Usage } from '../copilot/spend'
 import { writeDrafts } from '../drafts/write-drafts'
+import { feedbackBrief, readClientFeedback } from '../scripts/client-feedback'
 import { writeFirstVideos } from '../scripts/first-videos'
 import type { RejectedIdea, VideoIdea } from '../scripts/video-idea'
 import type { ClientProfile } from '../workspace/client-profile'
@@ -656,6 +657,10 @@ export async function runNicheScan(request: ScanRequest): Promise<ScanOutcome> {
    * a scan that found real formats must not be reported as failed because its
    * closing section could not be written.
    */
+  // D190: what the client said about earlier ideas in Review. Best effort —
+  // no history, or a failed read, leaves the prompt exactly as it was.
+  const feedback = feedbackBrief(await readClientFeedback(supabase, workspaceId))
+
   const firstVideos = await writeFirstVideos({
     workspaceId,
     niche: trimmedNiche,
@@ -668,6 +673,7 @@ export async function runNicheScan(request: ScanRequest): Promise<ScanOutcome> {
     // brief is *able* to cite. Omitting the guides would not have been unsafe,
     // only needlessly narrow.
     sources: parsed.findings.sourcesUsed,
+    feedback,
     client,
     supabase,
     env,

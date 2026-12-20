@@ -13348,3 +13348,29 @@ own migration pull request.
 changes the script agent, so D134's scan eval must run before it merges. It
 comes as its own pull request. Until then the copy says only what is true:
 the answers are kept with the account.
+
+## D190 — The next scan reads what the client said about the last one
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved part 3 of the Review plan)
+
+**What changed.**
+
+- **The script agent's prompt gains one block**, built by `feedbackBrief`.
+  It lists:
+  - the ideas this client declined, with their reasons and notes;
+  - the reasons they give most often;
+  - the ideas they approved.
+- **The instruction is not to repeat a declined idea or its angle, and to
+  lean towards what they approved.**
+- **Notes are preferences, never facts.** The block says outright that a note
+  may never be cited in `fact` or `factRefs`; facts come from the profile
+  only (rule 2). Notes are quoted with their straight quotes neutralised, and
+  capped at 200 characters.
+- **The read is scoped to the workspace explicitly.** The scan runs on the
+  service client, so RLS is not the guard on this path. The read is best
+  effort: no history, or a failed read, leaves the prompt byte-for-byte as it
+  was.
+
+**The gate.** This changes `first-videos.ts` and `scan.ts`, so D134's
+`pnpm eval:scan` runs on this branch before merge. Its summary goes in the
+pull request.
