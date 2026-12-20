@@ -46,6 +46,7 @@ describe('shellUser', () => {
       name: 'Vlad Breygin',
       email: 'v@example.com',
       initials: 'VB',
+      avatarUrl: null,
     })
   })
 
@@ -54,6 +55,7 @@ describe('shellUser', () => {
       name: 'owner@spikauto.com',
       email: null,
       initials: 'O',
+      avatarUrl: null,
     })
   })
 

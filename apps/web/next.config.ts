@@ -61,7 +61,13 @@ const nextConfig: NextConfig = {
    * in both themes, and axe runs over all of them. A silent reorder is
    * exactly the kind of thing those catch and assertions do not.
    */
-  experimental: { cssChunking: false },
+  experimental: {
+    cssChunking: false,
+    // D185: a profile photo or logo travels through a server action (2 MB
+    // cap in the bucket). Next's default of 1 MB would refuse a phone photo
+    // before our own check could say why.
+    serverActions: { bodySizeLimit: '3mb' },
+  },
   /**
    * `/how-it-works` became `/agents` when the v4 handoff's five-page
    * structure landed (D25) — the page was always about the seven agents, and

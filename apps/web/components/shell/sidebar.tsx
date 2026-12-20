@@ -57,7 +57,12 @@ export function Sidebar({ className, facts }: { className?: string; readonly fac
         <LogoWordmark size={LOGO_SIZE} markClassName="text-gold-bright" />
       </Link>
 
-      <WorkspaceSwitcher name={facts.workspaceName} subtitle={facts.workspaceSubtitle} />
+      <WorkspaceSwitcher
+        name={facts.workspaceName}
+        subtitle={facts.workspaceSubtitle}
+        logoUrl={facts.workspaceLogoUrl}
+        canEditLogo={facts.canEditLogo}
+      />
 
       <UploadButton />
 
