@@ -123,7 +123,7 @@ function DraftRow({ draft, onApprove }: RowProps) {
             disabled={isPending}
             onClick={approve}
           >
-            {isPending ? 'Approving…' : 'Approve'}
+            {isPending ? 'Approving…' : 'Approve to film'}
           </Button>
         ) : (
           <p className="m-0 text-caption text-text-muted">{blockedReason}</p>
@@ -131,7 +131,9 @@ function DraftRow({ draft, onApprove }: RowProps) {
 
         {/* What the server said, which outranks everything above it. */}
         {result?.status === 'approved' ? (
-          <p className="m-0 text-caption text-text-muted">Approved. Reload to see it settle.</p>
+          <p className="m-0 text-caption text-text-muted">
+            Approved to film. Nothing is posted — it is yours to record. Reload to see it settle.
+          </p>
         ) : null}
         {result?.status === 'refused' ? (
           <p className="m-0 text-caption text-text-muted">{result.reason}</p>
@@ -174,7 +176,8 @@ export function DraftDecisions({ drafts, onApprove }: DraftDecisionsProps) {
       </div>
 
       <p className="m-0 text-caption text-text-muted">
-        Every draft this scan wrote, including the ones the gate refused. Nothing can be approved
+        Every draft this scan wrote, including the ones the gate refused. Approving a draft marks it
+        ready for you to film; it does not schedule or post anything (D181). Nothing can be approved
         without a passing verdict — the refusal is in the database, not in this screen.
       </p>
 

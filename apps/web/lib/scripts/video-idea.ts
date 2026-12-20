@@ -365,6 +365,31 @@ export function ideaDraft(idea: VideoIdea): string {
  */
 export { factIsGrounded }
 
+/**
+ * An absolute stated as fact, in what a viewer hears or reads (D182).
+ *
+ * SPIK's first real report titled a brief "Three ABS Codes That **Always**
+ * Mean the Module, Not the Sensor" — a diagnostic claim no repair lab can
+ * stand behind, under a hook that itself said "probably". Rule 6 of
+ * `SCRIPT_SYSTEM` already bans guarantees and hype; it did not name
+ * absolutes, and nothing checked them.
+ *
+ * Checked in the title, hook and beats — the words that reach a viewer — and
+ * not in the footage list, which is instructions to the client. "Never" is
+ * deliberately absent: it is how a business states its own policy ("we never
+ * swap a module we can repair"), which is a fact about them, not a claim about
+ * the world.
+ *
+ * Returns the offending phrase, or null.
+ */
+const ABSOLUTE_CLAIM =
+  /\b(?:always|every single time|every time|without fail|one hundred percent|guarantee[sd]?)\b|\b100\s?%/i
+
+export function absoluteClaimIn(idea: Pick<VideoIdea, 'title' | 'hook' | 'beats'>): string | null {
+  const spoken = [idea.title, idea.hook, ...idea.beats.map((beat) => beat.text)].join('\n')
+  return ABSOLUTE_CLAIM.exec(spoken)?.[0].trim() ?? null
+}
+
 export interface ScreenInput {
   readonly ideas: readonly VideoIdea[]
   /**
@@ -379,7 +404,8 @@ export interface ScreenInput {
 }
 
 /**
- * The gate. Nothing reaches the report without passing both rules.
+ * The gate. Nothing reaches the report without passing all three rules:
+ * originality, a grounded fact, and no absolute claim (D182).
  *
  * No warn-and-continue and no override — `§V3` is explicit that a gate whose
  * failures are invisible is the predecessor project's gate. A rejected idea
@@ -430,6 +456,18 @@ export function screenIdeas({ ideas, corpora, facts }: ScreenInput): ScreenedIde
         // the studio can show that the originality half was run and what it
         // found — a verdict omitted because a *different* rule refused the
         // draft would read as a check that never happened.
+        originality: verdict,
+      })
+      continue
+    }
+
+    const absolute = absoluteClaimIn(idea)
+    if (absolute !== null) {
+      rejected.push({
+        title: idea.title,
+        reason: `it states an absolute as fact ("${absolute}"), which no business can stand behind`,
+        // As with the fact check: the originality half ran and passed, and
+        // the studio shows that it did.
         originality: verdict,
       })
       continue

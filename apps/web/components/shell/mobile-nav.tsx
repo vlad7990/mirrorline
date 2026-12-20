@@ -7,7 +7,6 @@ import { LogoWordmark } from '@mirrorline/ui'
 import { CloseIcon, MenuIcon } from '@/components/icons'
 import { StudioNav } from './studio-nav'
 import { ThemeSwitch } from './theme-switch'
-import { UsageMeter } from './usage-meter'
 import { WorkspaceSwitcher } from './workspace-switcher'
 
 /**
@@ -25,7 +24,7 @@ import { WorkspaceSwitcher } from './workspace-switcher'
 const LOGO_SIZE = 24
 const ICON_SIZE = 22
 
-export function MobileNav() {
+export function MobileNav({ workspaceName }: { readonly workspaceName: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [isOpen, setIsOpen] = useState(false)
 
@@ -88,7 +87,7 @@ export function MobileNav() {
             </button>
           </div>
 
-          <WorkspaceSwitcher />
+          <WorkspaceSwitcher name={workspaceName} />
 
           <StudioNav onNavigate={close} />
 
@@ -96,7 +95,9 @@ export function MobileNav() {
 
           <div className="flex flex-col gap-4">
             <ThemeSwitch />
-            <UsageMeter />
+            {/* No usage meter (D181): it showed the demo fixture's "63 of 90
+                posts" to accounts that have posted nothing. It returns when the
+                Publisher does. */}
           </div>
         </div>
       </dialog>

@@ -1,11 +1,8 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { workspace } from '@mirrorline/mock'
-import Link from 'next/link'
 
 import { ChevronDownIcon } from '@/components/icons'
-import { SAMPLE_PORTFOLIO, isCurrentBrand } from '@/lib/studio/portfolio'
 
 /**
  * The workspace switcher at the top of the sidebar.
@@ -44,7 +41,16 @@ function initialsOf(name: string): string {
     .join('')
 }
 
-export function WorkspaceSwitcher() {
+export interface WorkspaceSwitcherProps {
+  /**
+   * The business this account is for — the profile's brand name, then the
+   * workspace's own name (D181). It used to be the demo fixture's "Maya
+   * Torres Coaching · Growth plan" for every account, real ones included.
+   */
+  readonly name: string
+}
+
+export function WorkspaceSwitcher({ name }: WorkspaceSwitcherProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -69,7 +75,7 @@ export function WorkspaceSwitcher() {
     }
   }, [isOpen])
 
-  const initials = initialsOf(workspace.name)
+  const initials = initialsOf(name) || '·'
 
   return (
     <div ref={containerRef} className="relative">
@@ -91,12 +97,10 @@ export function WorkspaceSwitcher() {
           {initials}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-caption font-semibold text-text">{workspace.name}</span>
-          <span className="truncate text-caption font-normal text-text-muted">
-            {/* The fixture holds the plan's name; "plan" is the word that turns
-                it into the sentence DESIGN.md asks for. */}
-            {workspace.planName} plan
-          </span>
+          <span className="truncate text-caption font-semibold text-text">{name}</span>
+          {/* No plan line (D181). The fixture's "Growth plan" named a tier the
+              v1.2 ladder retired, and no account has a plan recorded yet. */}
+          <span className="truncate text-caption font-normal text-text-muted">Workspace</span>
         </span>
         <ChevronDownIcon size={CHEVRON_SIZE} className="shrink-0 text-text-muted" />
       </button>
@@ -113,45 +117,22 @@ export function WorkspaceSwitcher() {
           aria-label="Switch workspace"
           className="absolute top-full right-0 left-0 z-20 mt-1.5 rounded-lg border border-border bg-surface p-1"
         >
-          {SAMPLE_PORTFOLIO.map((brand) =>
-            isCurrentBrand(brand) ? (
-              <button
-                key={brand.id}
-                type="button"
-                aria-current="true"
-                onClick={() => setIsOpen(false)}
-                className="flex min-h-touch w-full items-center rounded-md bg-accent-soft px-3 text-left text-label text-on-accent-soft"
-              >
-                {brand.name}
-                <span className="sr-only"> (current workspace)</span>
-              </button>
-            ) : (
-              <button
-                key={brand.id}
-                type="button"
-                disabled
-                className="flex min-h-touch w-full items-center px-3 text-left text-label text-text-muted"
-              >
-                {brand.name}
-              </button>
-            ),
-          )}
-
-          <p className="m-0 px-3 py-1.5 text-caption text-text-muted">
-            Switching brands is not wired in this preview. Their numbers are on{' '}
-            <span className="text-text">All brands</span>.
-          </p>
-          {/* Where Portfolio is reached from, now the sidebar is back to the
-              eight items DESIGN.md fixes. It belongs here rather than in the
-              nav: it is the only screen that spans workspaces, and this is
-              already the control for "which brand am I looking at". */}
-          <Link
-            href="/app/portfolio"
+          <button
+            type="button"
+            aria-current="true"
             onClick={() => setIsOpen(false)}
-            className="flex min-h-touch w-full items-center rounded-md px-3 text-left text-label text-text-muted hover:bg-surface-subtle hover:text-text"
+            className="flex min-h-touch w-full items-center rounded-md bg-accent-soft px-3 text-left text-label text-on-accent-soft"
           >
-            All brands
-          </Link>
+            <span className="truncate">{name}</span>
+            <span className="sr-only"> (current workspace)</span>
+          </button>
+          {/* The honest version of "switching is not wired" (D181): one
+              account holds one business today, so a second business needs its
+              own account. Said here because this is where people look for it. */}
+          <p className="m-0 px-3 py-1.5 text-caption text-text-muted">
+            Each account holds one business for now. To scan another business, use a separate
+            account — running a scan here replaces this business’s profile.
+          </p>
           <button
             type="button"
             disabled

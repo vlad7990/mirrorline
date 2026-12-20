@@ -40,9 +40,10 @@ const REACHED_FROM: readonly (readonly [string, readonly string[]])[] = [
   ['/app/goals', ['../../app/app/(studio)/home/page.tsx', '../../lib/studio/results-tabs.ts']],
   // A Results tab, plus Connected accounts in Settings.
   ['/app/accounts', ['../settings/connected-accounts-card.tsx', '../../lib/studio/results-tabs.ts']],
-  // The workspace switcher: the only cross-workspace screen, reached from the
-  // control that already asks which brand you are looking at.
-  ['/app/portfolio', ['./workspace-switcher.tsx']],
+  // `/app/portfolio` is deliberately absent (D181). It was reached from the
+  // workspace switcher, and it shows `SAMPLE_PORTFOLIO` — three invented
+  // brands — to real accounts. It comes back, linked from the switcher, when
+  // an account can hold more than one business.
 ]
 
 function sourceOf(relative: string): string {

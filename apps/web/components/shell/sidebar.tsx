@@ -5,7 +5,6 @@ import { LogoWordmark } from '@mirrorline/ui'
 
 import { StudioNav } from './studio-nav'
 import { ThemeSwitch } from './theme-switch'
-import { UsageMeter } from './usage-meter'
 import { WorkspaceSwitcher } from './workspace-switcher'
 
 /**
@@ -36,7 +35,13 @@ import { WorkspaceSwitcher } from './workspace-switcher'
 
 const LOGO_SIZE = 26
 
-export function Sidebar({ className }: { className?: string }) {
+export function Sidebar({
+  className,
+  workspaceName,
+}: {
+  className?: string
+  readonly workspaceName: string
+}) {
   return (
     // A landmark, not a bare <div>: the wordmark, the workspace switcher, the
     // theme radios and the usage meter all sit outside <main>, and content that
@@ -54,7 +59,7 @@ export function Sidebar({ className }: { className?: string }) {
         <LogoWordmark size={LOGO_SIZE} markClassName="text-gold-bright" />
       </Link>
 
-      <WorkspaceSwitcher />
+      <WorkspaceSwitcher name={workspaceName} />
 
       <StudioNav />
 
@@ -63,7 +68,9 @@ export function Sidebar({ className }: { className?: string }) {
 
       <div className="flex flex-col gap-4">
         <ThemeSwitch />
-        <UsageMeter />
+        {/* No usage meter (D181): it showed the demo fixture's "63 of 90
+            posts" to accounts that have posted nothing. It returns when the
+            Publisher does. */}
       </div>
     </aside>
   )
