@@ -1,5 +1,6 @@
 import { EmptyState } from '@mirrorline/ui'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { ReportDocument } from '@/components/report/report-document'
@@ -91,5 +92,20 @@ export default async function ReportPage({
     isSample: false,
   })
 
-  return <ReportDocument snapshot={snapshot} timeZone={workspace.timezone} view={view} />
+  return (
+    <div className="flex flex-col gap-4">
+      {/* The report's teaser, one click away (D181). Print-hidden: it is
+          navigation, not part of the document a client receives. */}
+      <p className="m-0 print:hidden">
+        <Link
+          className="text-meta font-medium text-accent"
+          href={`/app/report/${reportId}/shortlist`}
+          prefetch={false}
+        >
+          Open the free shortlist for this scan →
+        </Link>
+      </p>
+      <ReportDocument snapshot={snapshot} timeZone={workspace.timezone} view={view} />
+    </div>
+  )
 }
