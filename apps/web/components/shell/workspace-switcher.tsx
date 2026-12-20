@@ -1,8 +1,12 @@
 'use client'
 
+import Image from 'next/image'
 import { useEffect, useId, useRef, useState } from 'react'
 
+import { removeLogo, uploadLogo } from '@/app/app/(studio)/profile-image-actions'
 import { ChevronDownIcon } from '@/components/icons'
+
+import { ImageUploadControl } from './image-upload-control'
 
 /**
  * The workspace switcher at the top of the sidebar.
@@ -28,7 +32,7 @@ const INITIALS_COUNT = 2
  * button padding and the chevron are the only things competing with the text,
  * so each is trimmed to the smallest size that still reads.
  */
-const AVATAR_SIZE = 28
+const AVATAR_SIZE = 32
 const CHEVRON_SIZE = 12
 const SWITCHER_MIN_HEIGHT = 48
 
@@ -53,9 +57,18 @@ export interface WorkspaceSwitcherProps {
    * service area, then "Workspace". Never a plan — none is recorded (D181).
    */
   readonly subtitle?: string
+  /** A signed URL for the business's logo (D185), or null for initials. */
+  readonly logoUrl?: string | null
+  /** Only the owner may change the logo. */
+  readonly canEditLogo?: boolean
 }
 
-export function WorkspaceSwitcher({ name, subtitle = 'Workspace' }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({
+  name,
+  subtitle = 'Workspace',
+  logoUrl = null,
+  canEditLogo = false,
+}: WorkspaceSwitcherProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -96,10 +109,19 @@ export function WorkspaceSwitcher({ name, subtitle = 'Workspace' }: WorkspaceSwi
       >
         <span
           aria-hidden="true"
-          className="inline-flex shrink-0 items-center justify-center rounded-md bg-demo-teal text-caption font-bold text-demo-sand"
+          className={[
+            'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md text-caption font-bold',
+            // A logo sits on sand so a dark mark on a transparent PNG still
+            // reads on the ink sidebar.
+            logoUrl ? 'bg-demo-sand' : 'bg-demo-teal text-demo-sand',
+          ].join(' ')}
           style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
         >
-          {initials}
+          {logoUrl ? (
+            <Image src={logoUrl} alt="" fill sizes="32px" unoptimized className="object-contain p-0.5" />
+          ) : (
+            initials
+          )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-caption font-semibold text-text">{name}</span>
@@ -145,6 +167,17 @@ export function WorkspaceSwitcher({ name, subtitle = 'Workspace' }: WorkspaceSwi
           >
             Add workspace (coming soon)
           </button>
+          {/* D185: the business's logo, for the workspace owner. */}
+          {canEditLogo ? (
+            <div className="border-t border-border pt-1">
+              <ImageUploadControl
+                noun="logo"
+                hasImage={logoUrl !== null}
+                uploadAction={uploadLogo}
+                removeAction={removeLogo}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

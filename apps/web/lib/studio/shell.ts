@@ -67,6 +67,8 @@ export interface ShellUser {
   /** Shown under the name; null when the name already is the email. */
   readonly email: string | null
   readonly initials: string
+  /** A signed URL for their photo (D185), or null to show the initials. */
+  readonly avatarUrl: string | null
 }
 
 const INITIALS_COUNT = 2
@@ -85,19 +87,29 @@ function initialsOf(text: string): string {
  * signed up with, then the email. Never a fixture's name.
  */
 export function shellUser(
-  input: { readonly fullName?: string | null; readonly email?: string | null } | null,
+  input: {
+    readonly fullName?: string | null
+    readonly email?: string | null
+    readonly avatarUrl?: string | null
+  } | null,
 ): ShellUser | null {
   if (input === null) return null
 
+  const avatarUrl = input.avatarUrl ?? null
   const fullName = input.fullName?.trim() ?? ''
   const email = input.email?.trim() ?? ''
 
   if (fullName !== '') {
-    return { name: fullName, email: email === '' ? null : email, initials: initialsOf(fullName) }
+    return {
+      name: fullName,
+      email: email === '' ? null : email,
+      initials: initialsOf(fullName),
+      avatarUrl,
+    }
   }
   if (email !== '') {
     const local = email.split('@')[0] ?? email
-    return { name: email, email: null, initials: initialsOf(local) || '·' }
+    return { name: email, email: null, initials: initialsOf(local) || '·', avatarUrl }
   }
   return null
 }
@@ -117,6 +129,10 @@ export function workspaceSubtitle(niche: string | null, serviceArea: string | nu
 /** Everything the studio frame shows about this account (D183). */
 export interface ShellFacts {
   readonly workspaceName: string
+  /** A signed URL for the business's logo (D185), or null for initials. */
+  readonly workspaceLogoUrl: string | null
+  /** Whether this person may change the logo: the workspace owner. */
+  readonly canEditLogo: boolean
   readonly workspaceSubtitle: string
   /** Drafts and posts waiting on a person; null when it could not be read. */
   readonly reviewCount: number | null

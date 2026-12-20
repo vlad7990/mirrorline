@@ -13167,6 +13167,39 @@ of D114's five exceptions and is not auto-merged.
   and stay on), and the other studio screens keep the still default. All of it
   is off under reduced motion.
 
+## D185 — a profile photo and a business logo in the sidebar
+
+**Date:** 20 December 2026 · **Owner:** Vlad (asked for both in chat)
+
+**What changed.**
+
+- The person signed in can upload a photo from the account menu at the foot
+  of the sidebar.
+- The workspace owner can upload the business's logo from the workspace card
+  at its head.
+- Either can be changed or removed. Without one, the card shows initials as
+  before.
+
+**How it is stored.**
+
+- **Migration `20261220150000_profile_images`, additive only:**
+  - a private `profile-images` bucket, 2 MiB, PNG / JPG / WebP;
+  - `profiles.avatar_path`;
+  - `workspaces.logo_path`.
+- **SVG is refused.** An SVG can carry script.
+- **Writes go through a server action** that takes the owner from the
+  session, never from the form, and writes with the service role. There is
+  no `storage.objects` policy, which matches the video pipeline's buckets.
+- **Reads are one-hour signed URLs** minted in `readShellFacts`.
+- **A URL is minted only for a path inside the owner's own folder.**
+  `profiles_update_self` lets a user write their own `avatar_path`, so without
+  this check a hand-made request could point it at somebody else's object.
+- **The server-action body limit is raised to 3 MB.** Next's default of 1 MB
+  would refuse a phone photo before our own check could say why.
+
+**Order (D104).** The read treats a missing column as "no image", so the code
+is safe whichever lands first. It still ships through the `migrate-production`
+label, as every migration does.
 ## D186 — Home shows this account's own day, a setup checklist, and branded clips
 
 **Date:** 20 December 2026 · **Owner:** Vlad (approved all five suggestions, and

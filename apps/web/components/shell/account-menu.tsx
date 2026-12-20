@@ -4,9 +4,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CreditCard, EllipsisVertical, LogOut, Settings } from 'lucide-react'
 
+import Image from 'next/image'
+
 import { signOut } from '@/app/(auth)/actions'
+import { removeAvatar, uploadAvatar } from '@/app/app/(studio)/profile-image-actions'
 import type { ShellUser } from '@/lib/studio/shell'
 
+import { ImageUploadControl } from './image-upload-control'
 import { ThemeSwitch } from './theme-switch'
 
 /**
@@ -63,6 +67,17 @@ export function AccountMenu({ user }: { readonly user: ShellUser | null }) {
           aria-label="Account"
           className="absolute right-0 bottom-full left-0 z-20 mb-1.5 flex flex-col gap-1 rounded-lg border border-border bg-surface p-1"
         >
+          {/* D185: the photo shown on this card. */}
+          {user !== null ? (
+            <div className="border-b border-border pb-1">
+              <ImageUploadControl
+                noun="photo"
+                hasImage={user.avatarUrl !== null}
+                uploadAction={uploadAvatar}
+                removeAction={removeAvatar}
+              />
+            </div>
+          ) : null}
           <Link href="/app/settings" className={itemClass} onClick={() => setIsOpen(false)}>
             <Settings aria-hidden="true" size={ICON} className="text-text-muted" />
             Settings and billing
@@ -95,9 +110,15 @@ export function AccountMenu({ user }: { readonly user: ShellUser | null }) {
       >
         <span
           aria-hidden="true"
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-caption font-semibold text-on-accent-soft"
+          className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-caption font-semibold text-on-accent-soft"
         >
-          {user?.initials ?? '·'}
+          {user?.avatarUrl ? (
+            // A short-lived signed URL from the private bucket (D185), so the
+            // optimiser is skipped: it would cache an address that expires.
+            <Image src={user.avatarUrl} alt="" fill sizes="32px" unoptimized className="object-cover" />
+          ) : (
+            (user?.initials ?? '·')
+          )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-caption font-semibold text-text">{name}</span>
