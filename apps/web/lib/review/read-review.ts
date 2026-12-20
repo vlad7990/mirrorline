@@ -43,13 +43,15 @@ export interface ReviewData {
 }
 
 const DRAFT_COLUMNS =
-  'id, kind, title, status, originality, attempts, approved_at, body, report_id, created_at'
+  'id, kind, title, status, originality, attempts, approved_at, body, report_id, created_at, original_title'
 const RECENT_RENDERS = 40
 const DECIDED_SHOWN = 6
 
 interface DraftRowExtra {
   readonly report_id: string | null
   readonly created_at: string
+  /** D192: the agent's title, kept when the client renamed the draft. */
+  readonly original_title?: string | null
 }
 
 type Findings = NonNullable<NonNullable<Awaited<ReturnType<typeof hydrate>>>['report']>['findings']
@@ -90,7 +92,8 @@ async function readIdeas(): Promise<readonly ReviewIdea[] | null> {
     const draft = parseDraft(row)
     if (draft === null) return []
     const findings = row.report_id ? findingsById.get(row.report_id) ?? null : null
-    const idea = findings ? ideaFor(draft.title, findings.firstVideos) : null
+    // The agent's own title finds the idea, so a renamed draft keeps its script.
+    const idea = findings ? ideaFor(row.original_title ?? draft.title, findings.firstVideos) : null
     const evidence = findings ? evidenceFor(idea, findings.topFormats, findings.examples) : null
     return [
       toReviewIdea(
@@ -236,7 +239,7 @@ async function readReadyToFilm(scope: readonly string[] | null): Promise<readonl
   const [approved, renders] = await Promise.all([
     supabase
       .from('drafts')
-      .select('id, title, approved_at, report_id')
+      .select('id, title, approved_at, report_id, original_title')
       .eq('status', 'approved')
       .in('report_id', [...scope])
       .order('approved_at', { ascending: false })
@@ -247,7 +250,13 @@ async function readReadyToFilm(scope: readonly string[] | null): Promise<readonl
   const filmed = new Set(
     ((renders.data ?? []) as { draft_id: string | null }[]).flatMap((r) => (r.draft_id ? [r.draft_id] : [])),
   )
-  type Row = { id: string; title: string; approved_at: string | null; report_id: string | null }
+  type Row = {
+    id: string
+    title: string
+    approved_at: string | null
+    report_id: string | null
+    original_title: string | null
+  }
   const rows = ((approved.data ?? []) as Row[]).filter((row) => !filmed.has(row.id)).slice(0, READY_SHOWN)
   const findings = await loadFindings(
     supabase,
@@ -255,7 +264,7 @@ async function readReadyToFilm(scope: readonly string[] | null): Promise<readonl
   )
   return rows.map((row) => {
     const found = row.report_id ? findings.get(row.report_id) ?? null : null
-    const idea = found ? ideaFor(row.title, found.firstVideos) : null
+    const idea = found ? ideaFor(row.original_title ?? row.title, found.firstVideos) : null
     return {
       id: row.id,
       title: row.title,

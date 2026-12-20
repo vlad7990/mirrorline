@@ -16,10 +16,16 @@ import {
   Lightbulb,
   Scissors,
   Sparkles,
+  Pencil,
   ThumbsDown,
+  Undo2,
 } from 'lucide-react'
 
-import type { DeclineDraftResult } from '@/app/app/(studio)/review/review-actions'
+import type {
+  DeclineDraftResult,
+  ReviseResult,
+  UndoResult,
+} from '@/app/app/(studio)/review/review-actions'
 import type { ApproveDraftResult } from '@/lib/drafts/approve-reply'
 import { DECLINE_REASONS, MAX_NOTE, type DeclineReason } from '@/lib/review/decline-reasons'
 import {
@@ -56,6 +62,17 @@ const LEAVE_MS = 320
 
 type Approve = (id: string) => Promise<ApproveDraftResult>
 type Decline = (id: string, reasons: readonly string[], note: string) => Promise<DeclineDraftResult>
+type Undo = (id: string) => Promise<UndoResult>
+type Revise = (id: string, title: string) => Promise<ReviseResult>
+
+/** How long the Undo bar stays. The database allows two minutes (D192). */
+const UNDO_VISIBLE_MS = 15_000
+
+interface LastDecision {
+  readonly item: ReviewIdea
+  readonly outcome: 'approved' | 'declined'
+  readonly index: number
+}
 
 export function ReviewBoard({
   items: initialItems,
@@ -63,12 +80,16 @@ export function ReviewBoard({
   approveIdea,
   approveClip,
   declineIdea,
+  undoDecision,
+  reviseTitle,
 }: {
   readonly items: readonly ReviewItem[]
   readonly clearedToday: number
   readonly approveIdea: Approve
   readonly approveClip: Approve
   readonly declineIdea: Decline
+  readonly undoDecision: Undo
+  readonly reviseTitle: Revise
 }) {
   const router = useRouter()
   const [items, setItems] = useState<readonly ReviewItem[]>(initialItems)
@@ -78,6 +99,51 @@ export function ReviewBoard({
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
   const [announcement, setAnnouncement] = useState('')
   const [declineOpen, setDeclineOpen] = useState<string | null>(null)
+  const [lastDecision, setLastDecision] = useState<LastDecision | null>(null)
+  const [undoError, setUndoError] = useState<string | null>(null)
+  const [isUndoing, setIsUndoing] = useState(false)
+
+  // The Undo bar fades after a while; the decision itself stays undoable in
+  // the database for two minutes, which a reload of the page cannot reach.
+  useEffect(() => {
+    if (lastDecision === null) return
+    const timer = window.setTimeout(() => setLastDecision(null), UNDO_VISIBLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [lastDecision])
+
+  const undo = useCallback(async () => {
+    if (lastDecision === null) return
+    setIsUndoing(true)
+    setUndoError(null)
+    const result = await undoDecision(lastDecision.item.id)
+    setIsUndoing(false)
+    if (result.status !== 'undone') {
+      setUndoError(result.status === 'refused' ? result.reason : result.message)
+      return
+    }
+    const { item, outcome, index } = lastDecision
+    setPhases((p) => ({ ...p, [item.id]: 'idle' }))
+    setItems((list) =>
+      list.some((entry) => entry.id === item.id)
+        ? list
+        : [...list.slice(0, index), item, ...list.slice(index)],
+    )
+    if (outcome === 'approved') setCleared((c) => Math.max(0, c - 1))
+    setAnnouncement(`Undone. “${item.title}” is back in the queue.`)
+    setLastDecision(null)
+    router.refresh()
+  }, [lastDecision, router, undoDecision])
+
+  const onRevised = useCallback((id: string, title: string, checks: readonly ReviewCheck[]) => {
+    setItems((list) =>
+      list.map((entry) =>
+        entry.id === id && entry.kind === 'idea'
+          ? { ...entry, title, checks, claimWarning: null }
+          : entry,
+      ),
+    )
+    setAnnouncement(`Renamed to “${title}”.`)
+  }, [])
   const listRef = useRef<HTMLOListElement>(null)
 
   const counts = countsByKind(items)
@@ -118,9 +184,17 @@ export function ReviewBoard({
       setPhases((p) => ({ ...p, [item.id]: 'approved' }))
       setAnnouncement(`Approved “${item.title}”.`)
       setCleared((c) => c + 1)
+      if (item.kind === 'idea') {
+        setUndoError(null)
+        setLastDecision({
+          item,
+          outcome: 'approved',
+          index: items.findIndex((entry) => entry.id === item.id),
+        })
+      }
       leave(item.id)
     },
-    [approveClip, approveIdea, leave, phases],
+    [approveClip, approveIdea, items, leave, phases],
   )
 
   const decline = useCallback(
@@ -137,11 +211,17 @@ export function ReviewBoard({
         return
       }
       setDeclineOpen(null)
+      setUndoError(null)
+      setLastDecision({
+        item,
+        outcome: 'declined',
+        index: items.findIndex((entry) => entry.id === item.id),
+      })
       setPhases((p) => ({ ...p, [item.id]: 'declined' }))
       setAnnouncement(`Declined “${item.title}”. Your reasons are saved for the agents.`)
       leave(item.id)
     },
-    [declineIdea, leave],
+    [declineIdea, items, leave],
   )
 
   // J / K move between cards; A approves the one in focus.
@@ -227,6 +307,32 @@ export function ReviewBoard({
         </div>
       </Card>
 
+      {lastDecision !== null ? (
+        <div
+          role="status"
+          className="review-undo flex flex-wrap items-center gap-3 rounded-lg border border-border bg-ink-900 px-4 py-3 text-label text-on-ink-900"
+        >
+          {lastDecision.outcome === 'approved' ? (
+            <Check aria-hidden="true" size={16} className="text-gold-bright" />
+          ) : (
+            <ThumbsDown aria-hidden="true" size={16} className="text-on-ink-muted" />
+          )}
+          <span className="min-w-0 flex-1 truncate">
+            {lastDecision.outcome === 'approved' ? 'Approved' : 'Declined'} “{lastDecision.item.title}”
+          </span>
+          {undoError ? <span className="text-caption text-on-ink-muted">{undoError}</span> : null}
+          <button
+            type="button"
+            onClick={() => void undo()}
+            disabled={isUndoing}
+            className="press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold-500/70 px-3 text-label font-semibold text-gold-bright hover:bg-ink-800"
+          >
+            <Undo2 aria-hidden="true" size={15} />
+            {isUndoing ? 'Undoing…' : 'Undo'}
+          </button>
+        </div>
+      ) : null}
+
       {/* Filters */}
       <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
         {FILTERS.map((key) => {
@@ -276,6 +382,8 @@ export function ReviewBoard({
                     isDeclineOpen={declineOpen === item.id}
                     onToggleDecline={(open) => setDeclineOpen(open ? item.id : null)}
                     onDecline={(reasons, note) => void decline(item, reasons, note)}
+                    reviseTitle={reviseTitle}
+                    onRevised={onRevised}
                   />
                 ) : item.kind === 'clip' ? (
                   <ClipCard
@@ -440,6 +548,8 @@ function IdeaCard({
   isDeclineOpen,
   onToggleDecline,
   onDecline,
+  reviseTitle,
+  onRevised,
 }: {
   readonly idea: ReviewIdea
   readonly phase: Phase
@@ -448,6 +558,8 @@ function IdeaCard({
   readonly isDeclineOpen: boolean
   readonly onToggleDecline: (open: boolean) => void
   readonly onDecline: (reasons: readonly DeclineReason[], note: string) => void
+  readonly reviseTitle: Revise
+  readonly onRevised: (id: string, title: string, checks: readonly ReviewCheck[]) => void
 }) {
   return (
     <CardShell id={idea.id} phase={phase} label={`Video idea: ${idea.title}`}>
@@ -457,7 +569,13 @@ function IdeaCard({
             <Lightbulb aria-hidden="true" size={13} /> Video idea
             {idea.evidence ? <span className="font-normal normal-case text-text-muted">· {idea.evidence.formatName}</span> : null}
           </span>
-          <h3 className="m-0 font-heading text-title text-text">{idea.title}</h3>
+          <TitleEditor
+            id={idea.id}
+            title={idea.title}
+            disabled={phase !== 'idle'}
+            reviseTitle={reviseTitle}
+            onRevised={onRevised}
+          />
         </div>
         <StatusChip status="needs-review" />
       </div>
@@ -467,7 +585,8 @@ function IdeaCard({
           <AlertTriangle aria-hidden="true" size={15} className="mt-0.5 shrink-0 text-warning" />
           <span>
             <strong>Says “{idea.claimWarning.toLowerCase()}”.</strong> An absolute like this can
-            mislead viewers and is hard to stand behind. Reword it when you film, or skip this one.
+            mislead viewers and is hard to stand behind. Use the pencil to reword the title, or
+            decline it.
           </span>
         </p>
       ) : null}
@@ -641,6 +760,102 @@ function DeclinePanel({
           {busy ? 'Saving…' : 'Decline this idea'}
         </Button>
         <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Reword the title before approving (D192). The pencil opens the title in
+ * place; Save sends it through the same Originality Gate and claim check the
+ * agent's own ideas pass, on the server, and only a passing title is stored.
+ */
+function TitleEditor({
+  id,
+  title,
+  disabled,
+  reviseTitle,
+  onRevised,
+}: {
+  readonly id: string
+  readonly title: string
+  readonly disabled: boolean
+  readonly reviseTitle: Revise
+  readonly onRevised: (id: string, title: string, checks: readonly ReviewCheck[]) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(title)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const inputId = useId()
+
+  if (!editing) {
+    return (
+      <div className="flex items-start gap-2">
+        <h3 className="m-0 font-heading text-title text-text">{title}</h3>
+        <button
+          type="button"
+          onClick={() => {
+            setValue(title)
+            setError(null)
+            setEditing(true)
+          }}
+          disabled={disabled}
+          aria-label={`Reword the title “${title}”`}
+          className="press mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-subtle hover:text-text"
+        >
+          <Pencil aria-hidden="true" size={15} />
+        </button>
+      </div>
+    )
+  }
+
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    const result = await reviseTitle(id, value)
+    setBusy(false)
+    if (result.status === 'revised') {
+      onRevised(id, result.title, result.checks)
+      setEditing(false)
+      return
+    }
+    setError(result.status === 'refused' ? result.reason : result.message)
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={inputId} className="text-caption font-medium text-text-muted">
+        New title
+      </label>
+      <input
+        id={inputId}
+        value={value}
+        maxLength={140}
+        autoFocus
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') void save()
+          if (event.key === 'Escape') setEditing(false)
+        }}
+        className="w-full rounded-md border border-border bg-surface px-3 py-2 font-heading text-title text-text"
+      />
+      {error ? (
+        <p role="alert" className="m-0 text-caption text-danger">
+          {error}
+        </p>
+      ) : (
+        <p className="m-0 text-caption text-text-muted">
+          Checked for originality and absolute claims before it is saved.
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button variant="primary" onClick={() => void save()} disabled={busy || value.trim() === ''}>
+          {busy ? 'Checking…' : 'Save title'}
+        </Button>
+        <Button variant="secondary" onClick={() => setEditing(false)} disabled={busy}>
           Cancel
         </Button>
       </div>

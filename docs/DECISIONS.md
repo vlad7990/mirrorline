@@ -13400,3 +13400,36 @@ pull request.
 - **The eval gate.** `client-feedback.ts` is not one of D134's gated files,
   and the change only narrows which history is read. The eval cases have no
   history, so their prompts are unchanged.
+
+## D192 — Undo a decision, and reword a title before approving
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved items 3 and 4 of the Review list)
+
+**What changed.**
+
+- **Undo.** After approving or declining an idea, a dark bar offers Undo for
+  15 seconds. `undo_draft_decision` puts the draft back to `needs-review`.
+  - Allowed within two minutes of the decision, by any member.
+  - Refused once a clip has been made from the idea.
+  - Refused for a draft an agent set aside, since that wasn't the client's
+    decision.
+  - A decline's feedback row is deleted with it, so the agents never learn
+    from a "no" that was taken back.
+- **Reword before approving.** A pencil beside each idea's title opens it
+  for editing. Save runs the absolute-claim check (D182) and the Originality
+  Gate on the server, against the same research corpus the scan used.
+  - A title that still says "always", or that copies a source, is refused
+    with the reason.
+  - **`revise_draft_title` is service-role only.** The verdict is computed in
+    the app, so a caller who could reach the function directly could choose
+    their own verdict, and `approve_draft` would trust it. The function also
+    refuses any verdict but `passed`.
+  - Membership is proved by reading the draft as the signed-in user first.
+  - `drafts.original_title` keeps the agent's title, so a renamed draft still
+    finds its hook, beats and shot list in the report.
+- **The corpus is duplicated on purpose.** It is rebuilt in
+  `lib/review/revise.ts` rather than exported from `first-videos.ts`, which is
+  gated by the scan eval. A test pins its shape.
+
+**Migration `20261220210000_draft_undo_and_revise` (additive).** One nullable
+column and two functions.
