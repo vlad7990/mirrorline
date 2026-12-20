@@ -555,7 +555,9 @@ function IdeaCard({
           secondary={
             <Button variant="secondary" onClick={() => onToggleDecline(true)} disabled={phase !== 'idle'}>
               <ThumbsDown aria-hidden="true" size={16} />
-              Not for me
+              {/* "Decline", not "Not for me": Vlad looked for the word and
+                  did not find it. The button names the action. */}
+              Decline
             </Button>
           }
         />
@@ -636,7 +638,7 @@ function DeclinePanel({
       ) : null}
       <div className="flex flex-wrap gap-3">
         <Button variant="primary" disabled={!canSend || busy} onClick={() => onSubmit(picked, note)}>
-          {busy ? 'Saving…' : 'Decline idea'}
+          {busy ? 'Saving…' : 'Decline this idea'}
         </Button>
         <Button variant="secondary" onClick={onCancel} disabled={busy}>
           Cancel
