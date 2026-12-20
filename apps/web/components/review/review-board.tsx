@@ -621,7 +621,7 @@ function IdeaCard({
               <h4 className="m-0 inline-flex items-center gap-1.5 text-caption font-semibold text-text-muted">
                 <Camera aria-hidden="true" size={13} /> What you’ll film
               </h4>
-              <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-label text-text">
+              <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-label font-normal text-text">
                 {idea.footage.map((shot) => (
                   <li key={shot}>{shot}</li>
                 ))}
@@ -637,7 +637,7 @@ function IdeaCard({
             <Sparkles aria-hidden="true" size={13} /> Why this format
           </span>
           {idea.evidence.whyItWorks ? (
-            <p className="m-0 text-label text-text">{idea.evidence.whyItWorks}</p>
+            <p className="m-0 text-label font-normal text-text">{idea.evidence.whyItWorks}</p>
           ) : null}
           {idea.evidence.exampleUrl ? (
             <a
@@ -747,7 +747,7 @@ function DeclinePanel({
         maxLength={MAX_NOTE}
         rows={2}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="e.g. We don’t do ABS pumps, only modules."
+        placeholder="e.g. We don’t offer that service, or this isn’t how we work."
         className="w-full rounded-md border border-border bg-surface px-3 py-2 text-label text-text"
       />
       {error ? (
