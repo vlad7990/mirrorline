@@ -36,7 +36,9 @@
 
 import { revalidatePath } from 'next/cache'
 
+import { cleanNote } from '@/lib/calendar/notes'
 import { createSupabaseServerClient } from '@/lib/supabase/server-client'
+import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 import { parseSlot } from '@/lib/workspace/week-schedule'
 
 const MOVE_FAILED = 'We could not move that post just now. It is still where it was.'
@@ -79,4 +81,84 @@ export async function movePostToSlot(
   revalidatePath('/app/calendar')
 
   return { status: 'moved', date: slot.value.date, time24: slot.value.time24 }
+}
+
+/* -------------------------------------------------------------------------- */
+/* D214 · Calendar notes and the filming day                                  */
+/* -------------------------------------------------------------------------- */
+
+export type CalendarWriteResult =
+  | { readonly status: 'saved' }
+  | { readonly status: 'refused'; readonly reason: string }
+  | { readonly status: 'error'; readonly message: string }
+
+const NOTE_FAILED = 'We could not save that date just now. Nothing was changed.'
+const FILM_FAILED = 'We could not save the filming day just now. Nothing was changed.'
+
+/** `{ ok, reason }` from the D214 functions. */
+function readReply(data: unknown): { readonly ok: boolean; readonly reason: string | null } {
+  const reply = (data ?? {}) as { ok?: unknown; reason?: unknown }
+  return { ok: reply.ok === true, reason: typeof reply.reason === 'string' ? reply.reason : null }
+}
+
+export async function addCalendarNote(
+  date: unknown,
+  title: unknown,
+  kind: unknown,
+): Promise<CalendarWriteResult> {
+  const clean = cleanNote({ date, title, kind })
+  if (!clean.ok) return { status: 'refused', reason: clean.reason }
+
+  // The workspace comes from the session, never from the browser.
+  const workspace = await getOwnedWorkspace()
+  if (workspace === null) return { status: 'error', message: NOTE_FAILED }
+
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase.rpc('add_calendar_note', {
+    workspace_id: workspace.id,
+    note_date: clean.date,
+    title: clean.title,
+    kind: clean.kind,
+  })
+  if (error) {
+    console.error(`[calendar] add_calendar_note failed: ${error.code ?? 'unknown'}`)
+    return { status: 'error', message: NOTE_FAILED }
+  }
+  const reply = readReply(data)
+  if (!reply.ok) return { status: 'refused', reason: reply.reason ?? NOTE_FAILED }
+  revalidatePath('/app/calendar')
+  return { status: 'saved' }
+}
+
+export async function deleteCalendarNote(noteId: unknown): Promise<CalendarWriteResult> {
+  if (typeof noteId !== 'string' || noteId === '') return { status: 'error', message: NOTE_FAILED }
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase.rpc('delete_calendar_note', { note_id: noteId })
+  if (error) {
+    console.error(`[calendar] delete_calendar_note failed: ${error.code ?? 'unknown'}`)
+    return { status: 'error', message: NOTE_FAILED }
+  }
+  const reply = readReply(data)
+  if (!reply.ok) return { status: 'refused', reason: reply.reason ?? NOTE_FAILED }
+  revalidatePath('/app/calendar')
+  return { status: 'saved' }
+}
+
+/** Set, or clear with null, the day an approved idea will be filmed. */
+export async function setFilmDay(draftId: unknown, day: unknown): Promise<CalendarWriteResult> {
+  if (typeof draftId !== 'string' || draftId === '') return { status: 'error', message: FILM_FAILED }
+  const clean = day === null || day === '' ? null : typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined
+  if (clean === undefined) return { status: 'refused', reason: 'Pick a day.' }
+
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase.rpc('set_film_day', { draft_id: draftId, day: clean })
+  if (error) {
+    console.error(`[calendar] set_film_day failed: ${error.code ?? 'unknown'}`)
+    return { status: 'error', message: FILM_FAILED }
+  }
+  const reply = readReply(data)
+  if (!reply.ok) return { status: 'refused', reason: reply.reason ?? FILM_FAILED }
+  revalidatePath('/app/calendar')
+  revalidatePath('/app/review')
+  return { status: 'saved' }
 }

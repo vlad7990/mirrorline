@@ -86,7 +86,10 @@ export async function readPipeline(): Promise<PipelineRead> {
       items: toFilm.slice(0, SHOWN).map((idea) => ({
         id: idea.id,
         title: idea.title,
-        detail: idea.footage.length > 0 ? `${idea.footage.length} shots` : null,
+        detail:
+          [idea.filmOn ? `Filming ${idea.filmOn}` : null, idea.footage.length > 0 ? `${idea.footage.length} shots` : null]
+            .filter(Boolean)
+            .join(' · ') || null,
       })),
       href: '/app/review',
     },

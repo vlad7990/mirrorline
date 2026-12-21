@@ -239,7 +239,7 @@ async function readReadyToFilm(scope: readonly string[] | null): Promise<readonl
   const [approved, renders] = await Promise.all([
     supabase
       .from('drafts')
-      .select('id, title, approved_at, report_id, original_title')
+      .select('id, title, approved_at, report_id, original_title, film_on')
       .eq('status', 'approved')
       .in('report_id', [...scope])
       .order('approved_at', { ascending: false })
@@ -256,6 +256,7 @@ async function readReadyToFilm(scope: readonly string[] | null): Promise<readonl
     approved_at: string | null
     report_id: string | null
     original_title: string | null
+    film_on?: string | null
   }
   const rows = ((approved.data ?? []) as Row[]).filter((row) => !filmed.has(row.id)).slice(0, READY_SHOWN)
   const findings = await loadFindings(
@@ -271,6 +272,7 @@ async function readReadyToFilm(scope: readonly string[] | null): Promise<readonl
       hook: idea?.hook ?? null,
       footage: idea?.footage ?? [],
       approvedAt: row.approved_at,
+      filmOn: row.film_on ?? null,
     }
   })
 }

@@ -4,7 +4,9 @@ import Link from 'next/link'
 import type { CSSProperties } from 'react'
 
 import { PrintButton } from '@/components/studio/print-button'
-import type { KeyDate } from '@/lib/calendar/key-dates'
+
+import { AddNoteForm, DeleteNoteButton } from './note-form'
+import type { DatedLine } from '@/lib/calendar/notes'
 import type { PostingPlan, WeekLoad } from '@/lib/calendar/plan'
 
 /**
@@ -61,11 +63,15 @@ function short(isoDate: string): string {
 export function PlanCard({
   plan,
   loads,
-  keyDates,
+  dates,
+  addFrom,
 }: {
   readonly plan: PostingPlan | null
   readonly loads: readonly WeekLoad[]
-  readonly keyDates: readonly KeyDate[]
+  /** D214: your own dates and the US ones, in order. */
+  readonly dates: readonly DatedLine[]
+  /** The day the add form opens on. */
+  readonly addFrom: string
 }) {
   const most = Math.max(1, ...loads.map((load) => Math.max(load.planned, load.scheduled)))
   return (
@@ -145,24 +151,33 @@ export function PlanCard({
             Key dates ahead
           </h2>
         </div>
-        {keyDates.length === 0 ? (
-          <p className="m-0 text-meta text-text-muted">No US holidays or shopping days in the next four weeks.</p>
+        {dates.length === 0 ? (
+          <p className="m-0 text-meta text-text-muted">Nothing in the next four weeks.</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {keyDates.map((day, index) => (
+            {dates.map((day, index) => (
               <li
-                className="log-in stagger flex items-baseline justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0"
-                key={`${day.date}-${day.name}`}
+                className="log-in stagger flex items-center justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0"
+                key={`${day.date}-${day.name}-${day.noteId ?? 'us'}`}
                 style={{ '--index': index } as CSSProperties}
               >
-                <span className="text-label text-text">{day.name}</span>
-                <span className="machine shrink-0 text-caption text-text-muted">{short(day.date)}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-label text-text">{day.name}</span>
+                  <span className={`text-caption ${day.source === 'yours' ? 'text-primary dark:text-accent' : 'text-text-muted'}`}>
+                    {day.source === 'yours' ? `Yours · ${day.kindLabel}` : day.kindLabel}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <span className="machine text-caption text-text-muted">{short(day.date)}</span>
+                  {day.noteId ? <DeleteNoteButton noteId={day.noteId} title={day.name} /> : null}
+                </span>
               </li>
             ))}
           </ul>
         )}
+        <AddNoteForm defaultDate={addFrom} />
         <p className="m-0 mt-auto text-caption text-text-muted">
-          US holidays and shopping days. Your own dates — a promo, a season — arrive with calendar notes.
+          Your own dates, US holidays and shopping days, for the next four weeks. Month shows the rest.
         </p>
       </Card>
     </div>

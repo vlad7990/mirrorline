@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import type { KeyDate } from '@/lib/calendar/key-dates'
+import type { CalendarNote } from '@/lib/calendar/notes'
 import { MONTH_NAMES, type MonthDay } from '@/lib/calendar/month'
 import type { CalendarPostRow } from '@/lib/calendar/read-plan'
 
@@ -39,6 +40,8 @@ export function MonthView({
   today,
   aheadFrom,
   planner = null,
+  notes = [],
+  filmDays = [],
 }: {
   readonly year: number
   readonly month: number
@@ -51,11 +54,19 @@ export function MonthView({
   /** The first day counted as ahead, for the plan's open slots. */
   readonly aheadFrom: string
   readonly planner?: ReactNode
+  /** D214: the client's own dates. */
+  readonly notes?: readonly CalendarNote[]
+  /** D214: approved ideas with a filming day. */
+  readonly filmDays?: readonly { readonly id: string; readonly date: string; readonly title: string }[]
 }) {
   const byDate = new Map<string, CalendarPostRow[]>()
   for (const post of posts) byDate.set(post.scheduled_date, [...(byDate.get(post.scheduled_date) ?? []), post])
   const datesByKey = new Map(keyDates.map((day) => [day.date, day]))
   const planned = new Set(plannedWeekdays)
+  const notesByDate = new Map<string, CalendarNote[]>()
+  for (const note of notes) notesByDate.set(note.date, [...(notesByDate.get(note.date) ?? []), note])
+  const filmByDate = new Map<string, { id: string; title: string }[]>()
+  for (const film of filmDays) filmByDate.set(film.date, [...(filmByDate.get(film.date) ?? []), film])
 
   return (
     <div className="flex flex-col gap-4">
@@ -118,6 +129,24 @@ export function MonthView({
                             {keyDate.name}
                           </span>
                         ) : null}
+                        {(notesByDate.get(day.date) ?? []).map((note) => (
+                          <span
+                            className="truncate rounded border border-primary/50 px-1.5 py-0.5 text-[11px] text-text dark:border-accent/60"
+                            key={note.id}
+                            title={note.title}
+                          >
+                            {note.title}
+                          </span>
+                        ))}
+                        {(filmByDate.get(day.date) ?? []).map((film) => (
+                          <span
+                            className="truncate rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-text dark:bg-accent/15"
+                            key={film.id}
+                            title={`Film: ${film.title}`}
+                          >
+                            Film: {film.title}
+                          </span>
+                        ))}
                         {dayPosts.slice(0, 3).map((post) => (
                           <span className="flex items-center gap-1 truncate text-[11px] text-text" key={post.id} title={post.title}>
                             <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${PLATFORM_DOT[post.platform] ?? 'bg-text-muted'}`} />
@@ -143,7 +172,7 @@ export function MonthView({
         </table>
       </Card>
       <p className="m-0 text-caption text-text-muted">
-        Dashed boxes are your plan’s open slots on days ahead. Posts appear as they are scheduled.
+        Dashed boxes are your plan’s open slots on days ahead. Outlined lines are your own dates; “Film:” is a filming day you planned. Posts appear as they are scheduled.
       </p>
     </div>
   )
