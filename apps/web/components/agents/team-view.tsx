@@ -1,8 +1,11 @@
 import { Card, LogoMark } from '@mirrorline/ui'
-import { ArrowRight, Ban, CheckCircle2, CircleDashed, Hand, PauseCircle } from 'lucide-react'
+import { ArrowRight, Ban, ChevronRight, CheckCircle2, CircleDashed, Hand, PauseCircle } from 'lucide-react'
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 
+import { AGENT_ICON, DEPARTMENT_NAME, DEPARTMENT_OF } from '@/components/agents/agent-icons'
+import { KpiFigure } from '@/components/kpi/kpi-figure'
+import { sessions } from '@/lib/agents-page/glance'
 import type { PathStep } from '@/lib/calendar/pipeline'
 import {
   AGENT_LABEL,
@@ -87,6 +90,7 @@ export function TeamLoop({ states }: { readonly states: Readonly<Record<string, 
                 }`}
               >
                 <span aria-hidden="true" className={`size-2 rounded-full ${DOT[state]} ${state === 'live' ? 'agent-pulse' : ''}`} />
+                <AgentGlyph agentKey={agent.key} className="size-4 text-text-muted" />
                 {agent.name}
                 <span className="sr-only">: {STATE_LABEL[state]}</span>
               </span>
@@ -112,6 +116,11 @@ const STATE_ICON: Record<AgentState, ReactNode> = {
   'not-built': <CircleDashed aria-hidden="true" className="size-3.5" />,
 }
 
+function AgentGlyph({ agentKey, className = 'size-5' }: { readonly agentKey: AgentSpec['key']; readonly className?: string }) {
+  const Icon = AGENT_ICON[agentKey]
+  return <Icon aria-hidden="true" className={className} strokeWidth={1.7} />
+}
+
 export function AgentCard({
   agent,
   state,
@@ -134,9 +143,28 @@ export function AgentCard({
   const live = state === 'live' || state === 'partly-live'
   return (
     <li className="log-in stagger min-w-0" style={{ '--index': index } as CSSProperties}>
-      <Card as="article" aria-labelledby={`agent-${agent.key}`} className={`flex h-full flex-col gap-3 p-5 ${live ? '' : 'opacity-90'}`}>
+      <Card
+        as="article"
+        aria-labelledby={`agent-${agent.key}`}
+        className={`agent-card flex h-full flex-col gap-3 p-5 ${live ? '' : 'opacity-90'} ${agent.key === 'compliance' ? 'border-accent/60' : ''}`}
+      >
+        <span className="text-caption font-semibold uppercase tracking-[0.06em] text-text-muted" data-department>
+          {DEPARTMENT_NAME[DEPARTMENT_OF[agent.key]]}
+        </span>
         <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col">
+          <span
+            aria-hidden="true"
+            className={`agent-avatar grid size-11 shrink-0 place-items-center rounded-full ${
+              agent.key === 'compliance'
+                ? 'bg-accent-soft text-on-accent-soft ring-2 ring-accent'
+                : live
+                  ? 'bg-surface-subtle text-text'
+                  : 'border border-dashed border-border text-text-muted'
+            }`}
+          >
+            <AgentGlyph agentKey={agent.key} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
             <h3 className="m-0 font-heading text-subtitle text-text" id={`agent-${agent.key}`}>
               {agent.name}
             </h3>
@@ -172,7 +200,9 @@ export function AgentCard({
           <dl className="m-0 grid grid-cols-3 gap-2 text-caption">
             <div>
               <dt className="text-text-muted">Runs this month</dt>
-              <dd className="machine m-0 text-label font-semibold text-text">{month.runs}</dd>
+              <dd className="machine m-0 text-label font-semibold text-text">
+                <KpiFigure unit="count" value={month.runs} />
+              </dd>
             </div>
             <div>
               <dt className="text-text-muted">Cost</dt>
@@ -300,7 +330,7 @@ export function ActivityLog({
           Activity log
         </h2>
         <p className="m-0 text-meta text-text-muted">
-          Every agent run this month, with what it cost and why it ended the way it did.
+          Every agent run this month, grouped by the piece of work it was part of. Open one to see each run, what it cost and how it ended.
         </p>
       </div>
       <nav aria-label="Filter the activity log" className="flex flex-wrap gap-2" data-print-hide>
@@ -332,42 +362,67 @@ export function ActivityLog({
           {total === 0 ? 'No agent has run this month yet.' : 'No runs match these filters.'}
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-left">
-            <thead>
-              <tr className="text-caption text-text-muted">
-                <th className="pb-2 font-medium" scope="col">When</th>
-                <th className="pb-2 font-medium" scope="col">Agent</th>
-                <th className="pb-2 font-medium" scope="col">Outcome</th>
-                <th className="pb-2 text-right font-medium" scope="col">Cost</th>
-                <th className="pb-2 ps-4 font-medium" scope="col">Why</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, 40).map((row) => (
-                <tr className="border-t border-border align-top text-meta" key={row.id}>
-                  <td className="machine whitespace-nowrap py-2 pe-3 text-text-muted">{when.format(new Date(row.created_at))}</td>
-                  <td className="whitespace-nowrap py-2 pe-3 text-text">
-                    {LINK_FOR[row.agent] ? (
-                      <Link className="text-primary underline-offset-4 hover:underline dark:text-accent" href={LINK_FOR[row.agent]!}>
-                        {AGENT_LABEL[row.agent] ?? row.agent}
-                      </Link>
-                    ) : (
-                      (AGENT_LABEL[row.agent] ?? row.agent)
-                    )}
-                  </td>
-                  <td className={`whitespace-nowrap py-2 pe-3 ${row.status === 'ok' ? 'text-text' : 'text-text-muted'}`}>
-                    {OUTCOME_LABEL[row.status]}
-                    {row.searches > 0 ? <span className="text-text-muted"> · {row.searches} searches</span> : null}
-                  </td>
-                  <td className="machine whitespace-nowrap py-2 text-right text-text">{USD.format(row.usd)}</td>
-                  <td className="py-2 ps-4 text-text-muted">{row.reason ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {rows.length > 40 ? <p className="m-0 mt-2 text-caption text-text-muted">Showing the newest 40 of {rows.length}.</p> : null}
-        </div>
+        <ol className="m-0 flex list-none flex-col gap-2.5 p-0" data-testid="activity-sessions">
+          {sessions(rows).map((session, index) => {
+            const anyWhy = session.rows.some((row) => row.reason)
+            const failed = session.failed > 0
+            return (
+              <li className="log-in stagger" key={session.id} style={{ '--index': Math.min(index, 8) } as CSSProperties}>
+                <details className="group rounded-lg border border-border bg-surface open:bg-surface-subtle/40" open={index === 0}>
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-90" />
+                    <span className="machine min-w-[8.5rem] text-caption text-text-muted">{when.format(new Date(session.startedAt))}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-meta font-semibold text-text">{session.title}</span>
+                      <span className="truncate text-caption text-text-muted">{session.chain}</span>
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-caption ${failed ? 'bg-danger-soft text-on-danger-soft' : 'bg-success-soft text-on-success-soft'}`}
+                    >
+                      {failed ? `${session.failed} did not finish` : 'All finished'}
+                    </span>
+                    <span className="machine w-16 text-right text-meta font-semibold text-text">{USD.format(session.usd)}</span>
+                  </summary>
+                  <div className="overflow-x-auto border-t border-border px-4 pb-3">
+                    <table className="w-full min-w-[520px] border-collapse text-left">
+                      <thead>
+                        <tr className="text-caption text-text-muted">
+                          <th className="py-2 font-medium" scope="col">When</th>
+                          <th className="py-2 font-medium" scope="col">Agent</th>
+                          <th className="py-2 font-medium" scope="col">Outcome</th>
+                          <th className="py-2 text-right font-medium" scope="col">Cost</th>
+                          {anyWhy ? <th className="py-2 ps-4 font-medium" scope="col">Why</th> : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {session.rows.map((row) => (
+                          <tr className="border-t border-border align-top text-meta" key={row.id}>
+                            <td className="machine whitespace-nowrap py-2 pe-3 text-text-muted">{when.format(new Date(row.created_at))}</td>
+                            <td className="whitespace-nowrap py-2 pe-3 text-text">
+                              {LINK_FOR[row.agent] ? (
+                                <Link className="text-primary underline-offset-4 hover:underline dark:text-accent" href={LINK_FOR[row.agent]!}>
+                                  {AGENT_LABEL[row.agent] ?? row.agent}
+                                </Link>
+                              ) : (
+                                (AGENT_LABEL[row.agent] ?? row.agent)
+                              )}
+                            </td>
+                            <td className={`whitespace-nowrap py-2 pe-3 ${row.status === 'ok' ? 'text-text' : 'text-text-muted'}`}>
+                              {OUTCOME_LABEL[row.status]}
+                              {row.searches > 0 ? <span className="text-text-muted"> · {row.searches} searches</span> : null}
+                            </td>
+                            <td className="machine whitespace-nowrap py-2 text-right text-text">{USD.format(row.usd)}</td>
+                            {anyWhy ? <td className="py-2 ps-4 text-text-muted">{row.reason ?? '—'}</td> : null}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              </li>
+            )
+          })}
+        </ol>
       )}
     </Card>
   )

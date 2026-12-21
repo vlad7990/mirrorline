@@ -4,10 +4,12 @@ import type { Metadata } from 'next'
 import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
 import { ApprovalCard, BoardHeader, BoardPill, CardStatus } from '@/components/agents/board-view'
 import { FlowMap } from '@/components/agents/flow-map'
+import { MonthGlance } from '@/components/agents/month-glance'
 import { ActivityLog, AgentCard, SpendHeader, TeamLoop, WaitingOnYou } from '@/components/agents/team-view'
 import { PrintButton } from '@/components/studio/print-button'
 import { deriveBoard, headerSummary, type AgentBoard } from '@/lib/agents-page/board'
-import { DEPARTMENTS, handoffsFrom } from '@/lib/agents-page/flow'
+import { handoffsFrom } from '@/lib/agents-page/flow'
+import { dailyRuns, sessions } from '@/lib/agents-page/glance'
 import { readAgents } from '@/lib/agents-page/read-agents'
 import { filterRuns, monthFor, ROSTER, stateOf, type AgentKey, type AgentState } from '@/lib/agents-page/roster'
 
@@ -56,6 +58,15 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   const summary = headerSummary(Object.values(boards))
   const handoffs = handoffsFrom(runs ?? [])
   const lastHandoff = handoffs[handoffs.length - 1] ?? null
+  const latestSession = runs ? sessions(runs)[0] : undefined
+  const replay = latestSession
+    ? handoffsFrom(latestSession.rows)
+    : []
+  const replayLabel = latestSession
+    ? `${latestSession.title.toLowerCase()} from ${new Intl.DateTimeFormat('en-US', { timeZone: data.timeZone, month: 'short', day: 'numeric' }).format(new Date(latestSession.startedAt))}`
+    : null
+  const now = new Date(data.readAt)
+  const monthName = new Intl.DateTimeFormat('en-US', { timeZone: data.timeZone, month: 'long' }).format(now)
   const complianceWaiting = boards.compliance?.state === 'waiting'
 
   return (
@@ -86,52 +97,51 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         <WaitingOnYou ideas={data.waiting.ideas} next={data.waiting.next} toFilm={data.waiting.toFilm} />
       </div>
 
+      <MonthGlance
+        days={runs ? dailyRuns(runs, now, data.timeZone) : []}
+        ideas={data.ideas}
+        monthName={monthName}
+        runs={runs ? runs.length : null}
+      />
+
+      <TeamLoop states={states} />
+
       <section aria-label="How work moves between your agents" className="hidden rounded-lg border border-border bg-surface p-4 md:block">
         <FlowMap
           events={handoffs}
-          nodes={ROSTER.map((agent) => ({ key: agent.key, name: agent.name, state: boards[agent.key]?.state ?? 'idle' }))}
+          nodes={ROSTER.map((agent) => ({
+            key: agent.key,
+            name: agent.name,
+            state: boards[agent.key]?.state ?? 'idle',
+            runs: runs ? monthFor(agent.key, runs).runs : 0,
+            activity: boards[agent.key]?.activity ?? '',
+          }))}
+          replay={replay}
+          replayLabel={replayLabel}
         />
         <p className="m-0 mt-2 text-caption text-text-muted">
           A dot travels a line only when one agent really hands work to the next. A still map means nothing
           is moving right now. Every path to the Publisher passes through Compliance.
         </p>
       </section>
-      <div className="md:hidden">
-        <TeamLoop states={states} />
-      </div>
 
-      {DEPARTMENTS.map((department) => {
-        const agents = ROSTER.filter((agent) => department.agents.includes(agent.key))
-        const gate = department.key === 'gate'
-        return (
-          <section aria-labelledby={`dept-${department.key}`} className="flex flex-col gap-3" key={department.key}>
-            <h2
-              className={`m-0 text-caption font-semibold uppercase tracking-[0.06em] ${gate ? 'text-text' : 'text-text-muted'}`}
-              id={`dept-${department.key}`}
-            >
-              {department.name}
-              {gate ? ' · nothing reaches you or the Publisher without it' : ''}
-            </h2>
-            <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3" aria-label={`${department.name} agents`}>
-              {agents.map((agent) => {
-                const board = boards[agent.key] as AgentBoard
-                return (
-                  <AgentCard
-                    agent={agent}
-                    index={ROSTER.indexOf(agent)}
-                    key={agent.key}
-                    lastWork={data.lastWork[agent.key] ?? null}
-                    month={runs === null ? null : monthFor(agent.key, runs)}
-                    pill={<BoardPill state={board.state} />}
-                    state={states[agent.key] ?? 'not-built'}
-                    status={<CardStatus board={board} timeZone={data.timeZone} />}
-                  />
-                )
-              })}
-            </ul>
-          </section>
-        )
-      })}
+      <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3" aria-label="The seven agents">
+        {ROSTER.map((agent, index) => {
+          const board = boards[agent.key] as AgentBoard
+          return (
+            <AgentCard
+              agent={agent}
+              index={index}
+              key={agent.key}
+              lastWork={data.lastWork[agent.key] ?? null}
+              month={runs === null ? null : monthFor(agent.key, runs)}
+              pill={<BoardPill state={board.state} />}
+              state={states[agent.key] ?? 'not-built'}
+              status={<CardStatus board={board} timeZone={data.timeZone} />}
+            />
+          )
+        })}
+      </ul>
 
       <ActivityLog
         agent={agentFilter}

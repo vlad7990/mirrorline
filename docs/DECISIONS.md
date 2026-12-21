@@ -13796,3 +13796,26 @@ Producer's (the producer runs inside the scan) and Compliance writes no row
 Scout and a Producer run within half an hour in either order, and draw each
 finished Producer run as a handoff to Compliance. The return path was also
 moved below the Client Concierge node, which it used to cross.
+
+## D218 — The Agents page, finished: glance, icons, a replayable map, a grouped log
+
+**Date:** 21 December 2026 · **Owner:** Vlad (asked for a self-review of the page, with freedom on design and motion, keeping what D216 had)
+
+**What the review found.** Grouping the cards by department (D217) left one
+card alone on a wide row twice, so the page read as unfinished; the D216 loop
+of chips was hidden on a desktop; the map was grey circles with no sign of
+how much each agent had done; the log was twelve near-identical Compliance
+rows with an empty "Why" column; and nothing showed the month as a whole.
+
+**What changed.** The single grid of seven cards is back, each card carrying
+its department as a label, an icon avatar (gold ring for Compliance), a
+count-up run figure and a small lift on hover. The loop of chips is back on
+every screen, with icons. A "this month at a glance" card adds four measured
+figures (runs, ideas written, ideas checked, ideas that passed the gate) and a
+day-by-day strip of runs in the workspace's zone, columns growing in turn. The
+map gains icons, a run-count badge per agent, a hover line per node, and a
+**Replay** button that plays the latest piece of work's real handoffs again —
+motion on request, from real events, so the "no ambient motion" rule holds.
+The log groups runs into pieces of work ("Niche Scan · Trend Scout → Remake
+Producer → Compliance ×9"), newest open, and shows "Why" only where a run has
+a reason. Every animation stops for reduced motion.
