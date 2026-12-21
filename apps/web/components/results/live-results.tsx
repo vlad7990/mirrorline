@@ -26,7 +26,9 @@ export function RangeTabs({ current, tab }: { readonly current: RangeDays; reado
         {RANGES.map((days) => (
           <li key={days}>
             <Link
-              aria-current={days === current ? 'page' : undefined}
+              // "true", not "page": a range is a filter on this page, and the
+              // studio's page-level navs keep the sliding marker as their fill.
+              aria-current={days === current ? 'true' : undefined}
               className={`inline-flex min-h-9 items-center rounded-md px-3 text-label transition-colors ${
                 days === current ? 'bg-ink text-on-ink dark:bg-accent dark:text-ink' : 'text-text-muted hover:text-text'
               }`}

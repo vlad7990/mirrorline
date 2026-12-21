@@ -13666,5 +13666,8 @@ unlabelled, and figures nobody measured.
   Buffer's Answers does, rather than guessing them.
 - Goals and Ledger were already real and are unchanged.
 
-`demo-path.spec.ts` now asserts the honest funnel and accounts states and
-that the sample's 48,300 views never appear on a real account.
+`demo-path.spec.ts` reaches Results before its account has anything of its
+own, so it sees the sample and now also asserts the "none of these numbers
+are yours" label. The range filter marks its choice with
+`aria-current="true"`, not `"page"`: it filters this page, and the studio's
+page-level navs keep the sliding marker as their only fill.
