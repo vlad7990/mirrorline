@@ -22,7 +22,6 @@ import {
 
 const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 })
 const USD_WHOLE = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export function SpendHeader({ monthUsd, capUsd }: { readonly monthUsd: number | null; readonly capUsd: number }) {
   const share = monthUsd === null ? 0 : Math.min(1, monthUsd / Math.max(capUsd, 0.01))
@@ -119,12 +118,18 @@ export function AgentCard({
   month,
   lastWork,
   index,
+  pill,
+  status,
 }: {
   readonly agent: AgentSpec
   readonly state: AgentState
   readonly month: AgentMonth | null
   readonly lastWork: string | null
   readonly index: number
+  /** The board's derived state pill (D217), which replaces the build-state pill. */
+  readonly pill?: ReactNode
+  /** The board's activity, progress and history (D217). */
+  readonly status?: ReactNode
 }) {
   const live = state === 'live' || state === 'partly-live'
   return (
@@ -135,8 +140,12 @@ export function AgentCard({
             <h3 className="m-0 font-heading text-subtitle text-text" id={`agent-${agent.key}`}>
               {agent.name}
             </h3>
-            <span className="text-caption text-text-muted">{agent.role}</span>
+            <span className="text-caption text-text-muted">
+              {agent.role}
+              {pill ? ` · ${STATE_LABEL[state]}` : ''}
+            </span>
           </div>
+          {pill ?? (
           <span
             className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-caption ${
               live ? 'bg-success-soft text-on-success-soft' : 'bg-neutral-soft text-on-neutral-soft'
@@ -145,7 +154,10 @@ export function AgentCard({
             {STATE_ICON[state]}
             {STATE_LABEL[state]}
           </span>
+          )}
         </div>
+
+        {status}
 
         <p className="m-0 text-meta text-text">{agent.does}</p>
 
@@ -259,13 +271,17 @@ export function ActivityLog({
   agent,
   outcome,
   agents,
+  timeZone,
 }: {
   readonly rows: readonly RunRow[] | null
   readonly total: number
   readonly agent: string | null
   readonly outcome: string | null
   readonly agents: readonly string[]
+  /** The workspace's zone, so a 10:53 PM scan reads 10:53 PM (D217). */
+  readonly timeZone: string
 }) {
+  const when = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const chip = (active: boolean) =>
     `inline-flex min-h-8 items-center rounded-full border px-3 text-caption ${
       active ? 'border-primary text-primary dark:border-accent dark:text-accent' : 'border-border text-text-muted hover:text-text'
@@ -330,7 +346,7 @@ export function ActivityLog({
             <tbody>
               {rows.slice(0, 40).map((row) => (
                 <tr className="border-t border-border align-top text-meta" key={row.id}>
-                  <td className="machine whitespace-nowrap py-2 pe-3 text-text-muted">{WHEN.format(new Date(row.created_at))}</td>
+                  <td className="machine whitespace-nowrap py-2 pe-3 text-text-muted">{when.format(new Date(row.created_at))}</td>
                   <td className="whitespace-nowrap py-2 pe-3 text-text">
                     {LINK_FOR[row.agent] ? (
                       <Link className="text-primary underline-offset-4 hover:underline dark:text-accent" href={LINK_FOR[row.agent]!}>

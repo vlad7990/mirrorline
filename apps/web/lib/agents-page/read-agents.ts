@@ -8,7 +8,18 @@ import { createSupabaseServerClient } from '@/lib/supabase/server-client'
 import { isVideoEnabled } from '@/lib/video/feature-flag'
 import { readShellFacts } from '@/lib/workspace/read-shell'
 
+import { readDraftsNeedingReview } from '@/lib/drafts/read-drafts'
+import { reportTimeZone } from '@/lib/workspace/timezone'
+
+import type { JobSignal } from './board'
 import type { AgentKey, RunRow } from './roster'
+
+/** An idea waiting on the client, with the checks it passed, in words. Oldest first. */
+export interface WaitingIdea {
+  readonly id: string
+  readonly title: string
+  readonly checks: readonly string[]
+}
 
 export interface AgentsRead {
   /** This month's runs, newest first; null on a failed read. */
@@ -18,6 +29,13 @@ export interface AgentsRead {
   readonly videoEnabled: boolean
   /** One sentence per agent about its latest real work, or none. */
   readonly lastWork: Partial<Record<AgentKey, string>>
+  readonly jobs: readonly JobSignal[]
+  /** Ideas that passed every check, oldest first; null on a failed read. */
+  readonly waitingIdeas: readonly WaitingIdea[] | null
+  readonly timeZone: string
+  readonly workspaceName: string
+  /** When this read happened, for the stale line. */
+  readonly readAt: string
   readonly waiting: {
     readonly ideas: number
     readonly toFilm: number
@@ -31,7 +49,7 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
   const supabase = await createSupabaseServerClient()
   const month = monthStartIso(now)
 
-  const [runs, report, drafts, gate, renders, pipeline, shell] = await Promise.all([
+  const [runs, report, drafts, gate, renders, pipeline, shell, jobs, waitingDrafts, workspace] = await Promise.all([
     supabase
       .from('agent_runs')
       .select('id, agent, status, usd, web_searches, reason, created_at')
@@ -48,6 +66,9 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
     supabase.from('renders').select('id', { count: 'exact', head: true }).eq('status', 'ready'),
     readPipeline(),
     readShellFacts(),
+    supabase.from('jobs').select('kind, status, created_at').order('created_at', { ascending: false }).limit(20),
+    readDraftsNeedingReview().catch(() => null),
+    supabase.from('workspaces').select('timezone').order('created_at').limit(1).maybeSingle(),
   ])
 
   const runRows = runs.error
@@ -93,7 +114,43 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
   const videoEnabled = isVideoEnabled()
   const path = pathToFirstPost(pipeline.counts, shell.connections?.connected ?? null, { videoEnabled })
 
+  const niche = !report.error && latest ? latest.niche : null
+  const jobSignals: JobSignal[] = jobs.error
+    ? []
+    : ((jobs.data ?? []) as Record<string, unknown>[])
+        .filter((row) => row.kind === 'niche-scan' || row.kind === 'render-cuts')
+        .map((row) => ({
+          kind: row.kind as JobSignal['kind'],
+          status: (['queued', 'running', 'complete', 'failed'].includes(String(row.status)) ? row.status : 'complete') as JobSignal['status'],
+          createdAt: String(row.created_at),
+          subject: row.kind === 'niche-scan' ? niche : null,
+          // No job writes a step count today, so none is claimed.
+          steps: null,
+        }))
+
+  const waitingIdeas =
+    waitingDrafts === null
+      ? null
+      : waitingDrafts
+          .filter((draft) => draft.originality?.outcome === 'passed')
+          .map((draft) => {
+            const verdict = draft.originality
+            const checks: string[] = []
+            if (verdict) {
+              checks.push(`Original wording: ${Math.round(verdict.similarity)}% overlap with the closest source, limit ${verdict.limit}%`)
+              checks.push(`Longest shared phrase: ${verdict.longestPhrase.words} words, limit ${verdict.phraseWordLimit}`)
+            }
+            checks.push('Facts and claims checked against your profile')
+            checks.push('Format only — no one else’s script, footage or voice')
+            return { id: draft.id, title: draft.title, checks }
+          })
+
   return {
+    jobs: jobSignals,
+    waitingIdeas,
+    timeZone: reportTimeZone(typeof workspace.data?.timezone === 'string' ? workspace.data.timezone : null),
+    workspaceName: shell.workspaceName,
+    readAt: now.toISOString(),
     runs: runRows,
     monthUsd,
     capUsd: monthlyCapUsd(),

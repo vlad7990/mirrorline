@@ -13746,3 +13746,45 @@ that the sample's 48,300 views never appear on a real account.
 `web_searches`, so production answered "could not read" for the spend and the
 log. The read now names the real column. A failed read showed "could not read
 just now" rather than $0, as designed.
+
+## D217 — The Agents page gets the live board, on top of D216
+
+**Date:** 21 December 2026 · **Owner:** Vlad (asked for the consolidated Agent Page spec of 21 December to be added to the page, as an addition rather than a redesign)
+
+**What was added.** One server-side pure function (`lib/agents-page/board.ts`)
+derives each agent's state — needs attention, waiting on you, working, paused,
+scheduled, idle — in that priority, from the latest job, the ideas waiting in
+Review, and the run log. The header line, the flow map and the cards all read
+it, so they cannot disagree. Added on the page: a header strip (workspace,
+local date, the team line, the last handoff, a stale line); a flow map with
+department bands whose pulses are real handoffs from the run log, and a still
+map when nothing moved; cards grouped Research · Content · Quality gate ·
+Client & growth, each with a state pill, a plain activity line, a progress bar
+only from a real step count (indeterminate otherwise — no job writes one yet)
+and its last five lines; and the Compliance approval card when ideas wait,
+which calls the same `approveDraft` action Review uses. Activity-log times are
+now in the workspace's zone. Everything from D216 stays.
+
+**Where the spec met the repo.** The spec's first step asked for its data
+sources to be checked against the live repo. Not there yet, so derived but
+never produced: *scheduled* and *paused* (no scheduled routines, no 15-day
+self-pause), the Video Manifest and `awaiting_approval` (what waits today is
+ideas in Review, so that is Compliance's "waiting"), and the spec's four
+checks (brand name, ban list, generated dialogue, logo) — the card lists the
+checks that do run: the Originality Gate's two limits, and the facts and
+claims screen. A seventh state, *not running yet*, is added for agents that
+are off or not built; calling them idle would say they exist and rest.
+
+**Choices made.** Remake Producer → Compliance is drawn as well as the route
+through Multiplier, because ideas are checked before anyone films them; a
+unit test checks that no path reaches the Publisher except through Compliance.
+Realtime is a 30-second refetch: `jobs` and `agent_runs` are not in the
+realtime publication and adding them is a migration. The page keeps the
+studio's theme rather than the spec's dark default, because the design lock
+outranks content specs; the gold is the existing accent. On a phone the map
+is dropped and the D216 loop chips stay.
+
+**Not in this change.** The self-pause, the Publisher's rotation rule (both
+need the Publisher and a schedule), website-to-samples in the $79 report (a
+scan change, behind `pnpm eval:scan`), and the owner's morning board (a
+separate surface for Vlad, not the client page).
