@@ -13819,3 +13819,10 @@ motion on request, from real events, so the "no ambient motion" rule holds.
 The log groups runs into pieces of work ("Niche Scan · Trend Scout → Remake
 Producer → Compliance ×9"), newest open, and shows "Why" only where a run has
 a reason. Every animation stops for reduced motion.
+
+**Follow-up, same day:** seven cards in three columns left Performance Analyst
+alone on the last row. Compliance now spans two columns on wide screens — the
+gate is the widest card on the page, which is also the point — and an eighth
+card, *Your part in the loop*, names the decisions only the client makes
+(approve or decline in Review, film what was approved, connect accounts, keep
+the profile true), each linked to where it is done, with today's counts.

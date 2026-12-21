@@ -1,5 +1,5 @@
 import { Card, LogoMark } from '@mirrorline/ui'
-import { ArrowRight, Ban, ChevronRight, CheckCircle2, CircleDashed, Hand, PauseCircle } from 'lucide-react'
+import { ArrowRight, Ban, ChevronRight, UserRound, CheckCircle2, CircleDashed, Hand, PauseCircle } from 'lucide-react'
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -142,7 +142,7 @@ export function AgentCard({
 }) {
   const live = state === 'live' || state === 'partly-live'
   return (
-    <li className="log-in stagger min-w-0" style={{ '--index': index } as CSSProperties}>
+    <li className={`log-in stagger min-w-0 ${agent.key === 'compliance' ? 'xl:col-span-2' : ''}`} style={{ '--index': index } as CSSProperties}>
       <Card
         as="article"
         aria-labelledby={`agent-${agent.key}`}
@@ -425,5 +425,58 @@ export function ActivityLog({
         </ol>
       )}
     </Card>
+  )
+}
+
+/**
+ * The eighth seat at the table (D218): the client. The loop has two places a
+ * person decides, and a few things only a person can give; this card names
+ * them, each linked to where it is done.
+ */
+export function YouCard({ index, ideasWaiting, toFilm }: { readonly index: number; readonly ideasWaiting: number; readonly toFilm: number }) {
+  const items: { label: string; detail: string; href: string }[] = [
+    {
+      label: 'Approve or decline ideas',
+      detail: ideasWaiting > 0 ? `${ideasWaiting} waiting in Review now. A decline teaches the next scan.` : 'Nothing waiting. A decline teaches the next scan.',
+      href: '/app/review',
+    },
+    {
+      label: 'Film what you approved',
+      detail: toFilm > 0 ? `${toFilm} ${toFilm === 1 ? 'idea is' : 'ideas are'} on your To film list.` : 'Your To film list is empty.',
+      href: '/app/calendar',
+    },
+    { label: 'Connect your accounts', detail: 'The Publisher and Analyst start once an account is connected.', href: '/app/settings' },
+    { label: 'Keep your profile true', detail: 'Every idea is built on a fact from it.', href: '/app/brand-kit' },
+  ]
+  return (
+    <li className="log-in stagger min-w-0" style={{ '--index': index } as CSSProperties}>
+      <Card as="article" aria-labelledby="agent-you" className="agent-card flex h-full flex-col gap-3 p-5" tone="ink">
+        <span className="text-caption font-semibold uppercase tracking-[0.06em] text-on-ink-muted">You</span>
+        <div className="flex items-start gap-3">
+          <span aria-hidden="true" className="agent-avatar grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-on-accent-soft">
+            <UserRound className="size-5" strokeWidth={1.8} />
+          </span>
+          <div className="flex flex-col">
+            <h3 className="m-0 font-heading text-subtitle text-on-ink" id="agent-you">
+              Your part in the loop
+            </h3>
+            <span className="text-caption text-on-ink-muted">The decisions only you make</span>
+          </div>
+        </div>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {items.map((item) => (
+            <li key={item.label}>
+              <Link className="group flex items-start gap-2 rounded-md px-1 py-1 hover:bg-white/5" href={item.href}>
+                <ArrowRight aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
+                <span className="flex flex-col">
+                  <span className="text-meta font-medium text-on-ink">{item.label}</span>
+                  <span className="text-caption text-on-ink-muted">{item.detail}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </li>
   )
 }
