@@ -5,7 +5,7 @@ import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
 import { ApprovalCard, BoardHeader, BoardPill, CardStatus } from '@/components/agents/board-view'
 import { FlowMap } from '@/components/agents/flow-map'
 import { MonthGlance } from '@/components/agents/month-glance'
-import { ActivityLog, AgentCard, SpendHeader, TeamLoop, WaitingOnYou } from '@/components/agents/team-view'
+import { ActivityLog, AgentCard, SpendHeader, TeamLoop, WaitingOnYou, YouCard } from '@/components/agents/team-view'
 import { PrintButton } from '@/components/studio/print-button'
 import { deriveBoard, headerSummary, type AgentBoard } from '@/lib/agents-page/board'
 import { handoffsFrom } from '@/lib/agents-page/flow'
@@ -141,6 +141,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
             />
           )
         })}
+        <YouCard ideasWaiting={data.waiting.ideas} index={ROSTER.length} toFilm={data.waiting.toFilm} />
       </ul>
 
       <ActivityLog
