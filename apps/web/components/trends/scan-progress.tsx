@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertBar } from '@mirrorline/ui'
+import { Check, Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
@@ -67,9 +68,67 @@ export interface ScanProgressProps {
    * presses it, and a second scan is billed for one report.
    */
   readonly readFailed: boolean
+  /**
+   * D210: which stages of the running scan are done, read from the run log,
+   * or null when it could not be read. Never estimated.
+   */
+  readonly stages?: { readonly researched: boolean; readonly ideasWritten: boolean } | null
 }
 
-export function ScanProgress({ job, readFailed }: ScanProgressProps) {
+const STEPS = [
+  { key: 'research', label: 'Researching your niche', agent: 'Trend Scout' },
+  { key: 'ideas', label: 'Writing your video ideas', agent: 'Remake Producer' },
+  { key: 'checks', label: 'Checking each idea', agent: 'Compliance' },
+] as const
+
+/**
+ * Three steps, each ticked only when its agent has logged a finished run
+ * (D210). The current one spins; nothing moves on a timer, so there is no bar
+ * pretending to be a measurement.
+ */
+function ScanSteps({ stages }: { readonly stages: NonNullable<ScanProgressProps['stages']> }) {
+  const done = [stages.researched, stages.ideasWritten, false]
+  const current = done.indexOf(false)
+  return (
+    <ol
+      aria-label="Scan steps"
+      className="m-0 flex list-none flex-col gap-2 rounded-lg border border-border px-[18px] py-3 sm:flex-row sm:gap-6"
+    >
+      {STEPS.map((step, index) => {
+        const isDone = done[index] === true
+        const isCurrent = index === current
+        return (
+          <li
+            aria-current={isCurrent ? 'step' : undefined}
+            className={`flex items-center gap-2 text-label ${isDone || isCurrent ? 'text-text' : 'text-text-muted'}`}
+            key={step.key}
+          >
+            <span
+              className={`grid size-6 shrink-0 place-items-center rounded-full border ${
+                isDone ? 'border-transparent bg-primary text-on-primary' : 'border-border'
+              }`}
+            >
+              {isDone ? (
+                <Check aria-hidden="true" className="scan-step-tick size-3.5" strokeWidth={3} />
+              ) : isCurrent ? (
+                <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <span className="machine text-caption">{index + 1}</span>
+              )}
+            </span>
+            <span>
+              {step.label}
+              <span className="ms-1.5 text-caption text-text-muted">· {step.agent}</span>
+              <span className="sr-only">{isDone ? ' (done)' : isCurrent ? ' (in progress)' : ''}</span>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+export function ScanProgress({ job, readFailed, stages = null }: ScanProgressProps) {
   const router = useRouter()
   const isPending = job !== null && isJobPending(job)
 
@@ -122,6 +181,7 @@ export function ScanProgress({ job, readFailed }: ScanProgressProps) {
 
   if (isPending) {
     return (
+      <div className="flex flex-col gap-2">
       <AlertBar
         aria-label="Scan in progress"
         /*
@@ -138,6 +198,9 @@ export function ScanProgress({ job, readFailed }: ScanProgressProps) {
         title="Scanning your niche…"
         tone="info"
       />
+      {/* D210: the steps sit beside the bar, not inside its sentence. */}
+      {stages === null ? null : <ScanSteps stages={stages} />}
+      </div>
     )
   }
 

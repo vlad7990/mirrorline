@@ -344,3 +344,19 @@ export async function readReadyToFilmList(): Promise<readonly ReadyToFilm[]> {
   const supabase = await createSupabaseServerClient()
   return readReadyToFilm(await readScopedReportIds(supabase, null))
 }
+
+/**
+ * D210: only what the agents will read next scan — the same niche-scoped
+ * count Review's "What you've told the agents" shows — for the Niche Scan
+ * page, without reading the rest of Review.
+ */
+export async function readLearning(): Promise<LearningSummary | null> {
+  const supabase = await createSupabaseServerClient()
+  const [feedback, scope] = await Promise.all([
+    readFeedback().catch(() => null),
+    readScopedReportIds(supabase, null),
+  ])
+  const scoped = await readScopedDrafts(scope)
+  const scopedFeedback = feedback?.filter((row) => scoped.ids.has(row.draft_id)) ?? null
+  return learningFrom(scopedFeedback, scoped.approved)
+}

@@ -25,7 +25,7 @@
 
 import { Card, Eyebrow, LogoWordmark } from '@mirrorline/ui'
 import { ExternalLink } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 // The one way the "Sample data" label gets drawn, per its own header: "so it
 // reads the same everywhere and is easy to audit". A second badge for the
@@ -293,11 +293,15 @@ function ListCard({ title, items }: { title: string; items: readonly Claim[] }) 
  * beats in full — see `frameLabel`. Four sentences in four 9:16 frames is
  * what the duplicate board was doing, and it overflowed every one of them.
  */
-function FormatCard({ format }: { format: FormatFinding }) {
+function FormatCard({ format, index = 0 }: { format: FormatFinding; index?: number }) {
   const isScored = format.fit > 0
 
   return (
-    <Card className="flex flex-col gap-3 p-5">
+    <Card
+      className="log-in stagger flex flex-col gap-3 p-5"
+      // D210: the cards arrive one after another, as on Home and Review.
+      style={{ '--index': index } as CSSProperties}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-body font-medium text-text">{format.name}</h3>
         {/*
@@ -552,14 +556,14 @@ export function NicheReportPanel({
       ) : null}
 
       {findings.topFormats.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {findings.topFormats.map((format) => (
-            <FormatCard format={format} key={format.name} />
+        <div className="grid scroll-mt-20 gap-4 md:grid-cols-2 xl:grid-cols-3" id="formats">
+          {findings.topFormats.map((format, index) => (
+            <FormatCard format={format} index={index} key={format.name} />
           ))}
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid scroll-mt-20 gap-4 md:grid-cols-3" id="signals">
         <ListCard items={findings.topHooks} title="Hooks that are working" />
         <ListCard items={findings.topics} title="Topics" />
         <ListCard items={findings.postingPatterns} title="Posting patterns" />
@@ -597,7 +601,7 @@ export function NicheReportPanel({
       ) : null}
 
       {examples.length > 0 ? (
-        <Card className="p-5">
+        <Card className="scroll-mt-20 p-5" id="examples">
           {/*
             The heading only claims a ranking when there is something to rank
             by. The first live scan returned no views-per-follower figure on any
@@ -637,7 +641,9 @@ export function NicheReportPanel({
       ) : null}
 
       {findings.sourcesUsed.length > 0 ? (
-        <SourceList examples={findings.examples} sources={findings.sourcesUsed} />
+        <div className="scroll-mt-20" id="sources">
+          <SourceList examples={findings.examples} sources={findings.sourcesUsed} />
+        </div>
       ) : null}
 
       {ideas === undefined ? (

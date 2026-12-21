@@ -13475,3 +13475,27 @@ D210 is the first number above every allocation.
   film, You declined · reasons, Held back by an agent · reason) and a link to
   Review. The full briefs still print, so the PDF is unchanged. The sample
   report keeps its full briefs, since a new workspace has nothing in Review.
+
+**Part 2 — the overview (same decision, second pull request).**
+
+- **The scan at a glance.** Four tiles above the profile: when it last ran,
+  formats found (and how many are new since the last scan in the same niche),
+  the evidence mix as posts vs. guides, and the ideas count. The posts/guides
+  split is the honest evidence signal the report already carries.
+- **Section links** (Formats · Hooks and topics · Examples · Sources · Your
+  ideas), sticky above the report. Screen only.
+- **Scan steps while a scan runs:** Researching (Trend Scout) → Writing ideas
+  (Remake Producer) → Checking each idea (Compliance). A step is ticked only
+  when that agent's `agent_runs` row exists for this scan, because each agent
+  logs its run when it finishes. Nothing advances on a timer, which keeps
+  D119's objection to a progress bar intact.
+- **"Your next scan will use"** beside the Run button: the niche-scoped
+  approvals, declines and top reasons the script agent reads (D190, D191),
+  via a new `readLearning()` that reads only that.
+- **Your scans:** the last six scans with links to their reports, and what
+  changed since the previous complete scan in the same niche (new, still
+  working, not found this time). Names are compared loosely because the agent
+  words a format slightly differently each time.
+- **Motion:** format cards and list rows arrive in sequence (`log-in
+  stagger`), and a finished step's tick pops in. Both are off under reduced
+  motion.
