@@ -13888,3 +13888,9 @@ The draft now has 12,000 at `medium` effort and the search pass 4,000, under the
 agent's own $0.75 per-run ceiling. A cut-off answer is never read as a draft,
 and the run log says it ran out of room. The phone preview skips ideas the
 client declined.
+
+**Brand phrases are whole or absent (2026-12-21):** the first finished draft
+offered phrases cut at 40 characters. Always and never words now hold up to 80
+characters, and a longer one is left out rather than cut; the agent is asked
+for 60 or fewer. Its own notes end at a word. The page now says a build takes
+one to three minutes, because the first full one took about two.

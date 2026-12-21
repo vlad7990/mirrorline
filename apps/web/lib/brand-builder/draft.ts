@@ -9,7 +9,7 @@
  * half of the job.
  */
 
-import { CAPTION_STYLES, parseKit, type BrandKit } from '../brand-kit/kit'
+import { CAPTION_STYLES, parseKit, phrases, type BrandKit } from '../brand-kit/kit'
 
 export interface FollowUp {
   readonly id: string
@@ -95,11 +95,20 @@ export const DRAFT_SCHEMA = {
   },
 } as const
 
+/** The agent's own notes: a long one ends at a word, with an ellipsis, never mid-word. */
+function note(value: string, max: number): string {
+  const trimmed = value.trim()
+  if (trimmed.length <= max) return trimmed
+  const cut = trimmed.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:—–-]+$/, '')}…`
+}
+
 function strings(value: unknown, max: number, each: number): readonly string[] {
   if (!Array.isArray(value)) return []
   return value
     .filter((item): item is string => typeof item === 'string')
-    .map((item) => item.trim().slice(0, each))
+    .map((item) => note(item, each))
     .filter((item) => item.length > 0)
     .slice(0, max)
 }
@@ -124,13 +133,13 @@ export function parseDraft(value: unknown): BrandDraft | null {
   const reasonsRaw = record.reasons && typeof record.reasons === 'object' ? (record.reasons as Record<string, unknown>) : {}
   const reasons: Record<string, string> = {}
   for (const [key, reason] of Object.entries(reasonsRaw)) {
-    if (typeof reason === 'string' && reason.trim()) reasons[key] = reason.trim().slice(0, 300)
+    if (typeof reason === 'string' && reason.trim()) reasons[key] = note(reason, 400)
   }
   const questions: FollowUp[] = Array.isArray(record.questions)
     ? record.questions
         .map((item, index) => {
           const question = item as Record<string, unknown>
-          const text = typeof question?.question === 'string' ? question.question.trim().slice(0, 200) : ''
+          const text = typeof question?.question === 'string' ? note(question.question, 200) : ''
           return { id: `q${index + 1}`, question: text, options: strings(question?.options, 4, 60) }
         })
         .filter((question) => question.question.length > 0)
@@ -138,10 +147,10 @@ export function parseDraft(value: unknown): BrandDraft | null {
     : []
   return {
     kit,
-    neverWords: strings(record.neverWords, 10, 40),
+    neverWords: phrases(record.neverWords, 10),
     reasons,
-    summary: typeof record.summary === 'string' ? record.summary.trim().slice(0, 500) : '',
-    couldNotDecide: strings(record.couldNotDecide, 6, 120),
+    summary: typeof record.summary === 'string' ? note(record.summary, 500) : '',
+    couldNotDecide: strings(record.couldNotDecide, 6, 300),
     questions,
   }
 }

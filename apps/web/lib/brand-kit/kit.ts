@@ -70,6 +70,23 @@ function list(value: unknown, max: number, each: number): readonly string[] {
     .slice(0, max)
 }
 
+/** Longest word or phrase a kit holds. */
+export const MAX_PHRASE = 80
+
+/**
+ * Words the videos must say or avoid, whole or not at all. Half a phrase is
+ * not the client's phrase: the first live draft offered "The intelligence
+ * inside the vehicle. Res" as something to always say.
+ */
+export function phrases(value: unknown, max: number): readonly string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0 && item.length <= MAX_PHRASE)
+    .slice(0, max)
+}
+
 export function parseColors(value: unknown): readonly BrandColor[] {
   if (!Array.isArray(value)) return []
   const out: BrandColor[] = []
@@ -93,7 +110,7 @@ export function parseKit(row: Record<string, unknown> | null | undefined): Brand
     headingFont: text(row.heading_font ?? row.headingFont, 60),
     bodyFont: text(row.body_font ?? row.bodyFont, 60),
     captionStyle: CAPTION_STYLES.includes(style as CaptionStyle) ? (style as CaptionStyle) : null,
-    wordsAlways: list(row.words_always ?? row.wordsAlways, 12, 40),
+    wordsAlways: phrases(row.words_always ?? row.wordsAlways, 12),
     voiceTone: list(row.voice_tone ?? row.voiceTone, 5, 30),
     voiceSamples: list(row.voice_samples ?? row.voiceSamples, 3, 200),
     tagline: text(row.tagline, 120),
