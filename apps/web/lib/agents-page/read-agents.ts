@@ -30,6 +30,8 @@ export interface AgentsRead {
   /** One sentence per agent about its latest real work, or none. */
   readonly lastWork: Partial<Record<AgentKey, string>>
   readonly jobs: readonly JobSignal[]
+  /** This month's ideas: written, checked by the gate, passed. Null on a failed read. */
+  readonly ideas: { readonly written: number; readonly checked: number; readonly passed: number } | null
   /** Ideas that passed every check, oldest first; null on a failed read. */
   readonly waitingIdeas: readonly WaitingIdea[] | null
   readonly timeZone: string
@@ -85,6 +87,16 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
         }),
       )
   const monthUsd = runRows === null ? null : runRows.reduce((total, row) => total + row.usd, 0)
+
+  const gateRows = gate.error ? null : ((gate.data ?? []) as { originality_outcome: string | null }[])
+  const ideas =
+    drafts.error || gateRows === null
+      ? null
+      : {
+          written: drafts.count ?? 0,
+          checked: gateRows.filter((row) => row.originality_outcome !== null).length,
+          passed: gateRows.filter((row) => row.originality_outcome === 'passed').length,
+        }
 
   const lastWork: Partial<Record<AgentKey, string>> = {}
   const latest = (report.data?.[0] ?? null) as { niche: string; status: string; created_at: string } | null
@@ -146,6 +158,7 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
           })
 
   return {
+    ideas,
     jobs: jobSignals,
     waitingIdeas,
     timeZone: reportTimeZone(typeof workspace.data?.timezone === 'string' ? workspace.data.timezone : null),

@@ -1315,3 +1315,17 @@ html[data-studio-drawer-open='true'] .milo-dock {
 @media (prefers-reduced-motion: reduce) {
   .board-indeterminate > div { animation: none; transform: none; }
 }
+
+/* Agents page polish (D218). Cards lift a little on hover; the avatar turns
+   toward you. Day columns grow from the floor one after another. All of it
+   stops for reduced motion. */
+.agent-card { transition: transform 200ms var(--ease-out, ease-out), box-shadow 200ms var(--ease-out, ease-out); }
+.agent-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px -14px rgb(0 0 0 / 0.25); }
+.agent-card .agent-avatar { transition: transform 300ms var(--ease-out, ease-out); }
+.agent-card:hover .agent-avatar { transform: rotate(-6deg) scale(1.06); }
+.col-grow { transform-origin: bottom; animation: col-grow 600ms var(--ease-out, ease-out) both; animation-delay: calc(var(--index, 0) * 18ms); }
+@keyframes col-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .agent-card, .agent-card:hover, .agent-card .agent-avatar, .agent-card:hover .agent-avatar { transition: none; transform: none; }
+  .col-grow { animation: none; }
+}
