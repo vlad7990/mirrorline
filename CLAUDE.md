@@ -199,6 +199,14 @@ docs/                Specs, plan, designs, decisions, progress
     worktree before it was written here. D170 is the lowest free number.
   - **AI-GENERATION** (`lib/generation`, the generators): **D140–D149**
   - **VIDEO PIPELINE** (cutting, captions, render, storage): **D150–D159**
+  - **PLATFORM** (auth, workspaces, membership, authorization, the admin
+    console): **D191–D209**. Allocated 4 December 2026, verified unused first
+    across all 102 remote branches' `docs/DECISIONS.md` and the `docs/` tree of
+    all ten worktrees; the highest number anywhere was D190. D191 is the lowest
+    free number. Note that **D190 was taken outside any range** — the CI
+    required-check guard — so the highest *allocated* number and the highest
+    *used* number differ by one. SCAN's D173–D189 remain SCAN's unused
+    allocation and are not touched by this.
 
   Take the lowest free number **inside your own range**, never the next number in the file. When a range runs out, ask Vlad for the next block rather than borrowing from a neighbour — a borrowed number is the same collision with extra confidence. This changes nothing else about `docs/DECISIONS.md`: every decision is still logged there, in full, with its reasoning.
 - **Stop and ask for exactly four things** (D114, amended D130): **the `migrate-production` label** on a PR that carries a migration — say which PR and stop, because the label both migrates and merges it — a payments/auth/secrets merge, the video generator choice, or a product decision the specs do not cover. Everything else: choose, log it, continue.
