@@ -19,10 +19,9 @@ describe('flow map (D217)', () => {
     expect(bypassesGate([...EDGES, { from: 'multiplier', to: 'publisher', carries: 'x' }])).toBe(true)
   })
 
-  test('a scan hands on in order; an idle log gives no pulses', () => {
+  test('a scan hands on in order, though the Scout logs after the Producer; an idle log gives no pulses', () => {
     const events = handoffsFrom([
-      run('c', 'compliance', '2026-12-19T22:05:00Z'),
-      run('a', 'trend_scout', '2026-12-19T22:00:00Z'),
+      run('a', 'trend_scout', '2026-12-19T22:08:00Z'),
       run('b', 'remake_producer', '2026-12-19T22:03:00Z'),
     ])
     expect(events.map((event) => `${event.from}>${event.to}`)).toEqual([
@@ -34,10 +33,13 @@ describe('flow map (D217)', () => {
 
   test('a failed run or a long gap hands nothing on', () => {
     expect(
-      handoffsFrom([run('a', 'trend_scout', '2026-12-19T22:00:00Z', 'failed'), run('b', 'remake_producer', '2026-12-19T22:03:00Z')]),
+      handoffsFrom([run('a', 'trend_scout', '2026-12-19T22:00:00Z', 'failed'), run('b', 'remake_producer', '2026-12-19T22:03:00Z', 'failed')]),
     ).toEqual([])
+    // A producer run far from any scan still hands its ideas to the gate, alone.
     expect(
-      handoffsFrom([run('a', 'trend_scout', '2026-12-19T20:00:00Z'), run('b', 'remake_producer', '2026-12-19T22:03:00Z')]),
-    ).toEqual([])
+      handoffsFrom([run('a', 'trend_scout', '2026-12-19T20:00:00Z'), run('b', 'remake_producer', '2026-12-19T22:03:00Z')]).map(
+        (event) => `${event.from}>${event.to}`,
+      ),
+    ).toEqual(['remake_producer>compliance'])
   })
 })

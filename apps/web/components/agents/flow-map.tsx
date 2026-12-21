@@ -29,7 +29,7 @@ const POS: Record<AgentKey, readonly [number, number]> = {
   compliance: [560, 130],
   publisher: [725, 130],
   performance_analyst: [880, 130],
-  client_concierge: [725, 236],
+  client_concierge: [725, 205],
 }
 
 const PATHS: Record<string, string> = {
@@ -37,10 +37,10 @@ const PATHS: Record<string, string> = {
   'remake_producer>multiplier': 'M283 130 L377 130',
   'remake_producer>compliance': 'M265 104 Q408 18 550 104',
   'multiplier>compliance': 'M433 130 L532 130',
-  'client_concierge>compliance': 'M697 234 Q600 228 572 156',
+  'client_concierge>compliance': 'M697 203 Q600 200 572 156',
   'compliance>publisher': 'M588 130 L697 130',
   'publisher>performance_analyst': 'M753 130 L852 130',
-  'performance_analyst>remake_producer': 'M870 157 Q600 330 265 157',
+  'performance_analyst>remake_producer': 'M870 157 C900 380 300 380 265 157',
 }
 
 const BANDS: Record<string, readonly [number, number]> = {
@@ -137,7 +137,7 @@ export function FlowMap({ nodes, events }: { readonly nodes: readonly FlowNode[]
       data-fired={fired.join(',')}
       data-testid="flow-map"
       role="img"
-      viewBox="0 0 960 300"
+      viewBox="0 0 960 340"
     >
       {DEPARTMENTS.map((department) => {
         const [x0, x1] = BANDS[department.key] as readonly [number, number]
@@ -148,7 +148,7 @@ export function FlowMap({ nodes, events }: { readonly nodes: readonly FlowNode[]
               className={gate ? 'text-accent' : 'text-surface-subtle'}
               fill="currentColor"
               fillOpacity={gate ? 0.1 : 1}
-              height={284}
+              height={324}
               rx={14}
               stroke={gate ? 'currentColor' : 'none'}
               strokeOpacity={0.5}
