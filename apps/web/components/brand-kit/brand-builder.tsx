@@ -168,7 +168,7 @@ export function BrandBuilder({
             {building ? 'Building your kit…' : draft ? 'Build it again' : 'Build my kit'}
           </Button>
           <span className="text-caption text-text-muted">
-            {sources.length} {sources.length === 1 ? 'source' : 'sources'} · {answeredCount} {answeredCount === 1 ? 'answer' : 'answers'} · usually under a minute, counted in your monthly AI cap
+            {sources.length} {sources.length === 1 ? 'source' : 'sources'} · {answeredCount} {answeredCount === 1 ? 'answer' : 'answers'} · usually one to three minutes, counted in your monthly AI cap
           </span>
         </div>
         {building ? <BuildingLine sources={sources} answered={answeredCount} /> : null}

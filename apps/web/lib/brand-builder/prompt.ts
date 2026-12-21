@@ -19,8 +19,8 @@ Rules you never break:
 6. Fonts: name widely available families (Google Fonts) only, and only when the material suggests a feel; otherwise leave empty.
 7. captionStyle is one of: bold-highlight (big bold words, last phrase highlighted), editorial-serif (elegant serif), clean-minimal (small, clean sans). Empty if nothing points to one.
 8. voiceTone: two to four plain adjectives. voiceSamples: one or two short lines in that voice, about this business, using only facts you were given.
-9. wordsAlways: real phrases the client or their material uses, at most eight. neverWords: words the client said to avoid, plus any clear clashes with their tone, at most eight.
-10. couldNotDecide lists what you left empty and why. questions: at most three short questions whose answers would settle those gaps, each with two to four suggested answers. No questions when nothing important is missing.
+9. wordsAlways: real phrases the client or their material uses, at most eight. neverWords: words the client said to avoid, plus any clear clashes with their tone, at most eight. Each is a complete word or phrase of 60 characters or fewer; if a good line is longer, choose a shorter complete phrase from it, never a fragment.
+10. couldNotDecide lists what you left empty and why, one short sentence each. questions: at most three short questions whose answers would settle those gaps, each with two to four suggested answers. No questions when nothing important is missing.
 11. summary: two sentences to the client about the kit, in plain words.`
 
 export function builderPrompt(input: {
