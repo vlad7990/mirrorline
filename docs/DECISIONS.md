@@ -13788,3 +13788,11 @@ is dropped and the D216 loop chips stay.
 need the Publisher and a schedule), website-to-samples in the $79 report (a
 scan change, behind `pnpm eval:scan`), and the owner's morning board (a
 separate surface for Vlad, not the client page).
+
+**Fix, same day:** production showed "No handoffs this month yet" after a real
+scan, because the Niche Scan writes the Trend Scout's row *after* the Remake
+Producer's (the producer runs inside the scan) and Compliance writes no row
+(the Originality Gate runs inside the producer's run). Handoffs now pair a
+Scout and a Producer run within half an hour in either order, and draw each
+finished Producer run as a handoff to Compliance. The return path was also
+moved below the Client Concierge node, which it used to cross.

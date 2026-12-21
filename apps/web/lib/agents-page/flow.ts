@@ -77,26 +77,43 @@ export interface Handoff {
 /** Runs closer than this belong to the same piece of work. */
 const SAME_WORK_MS = 30 * 60 * 1000
 
+function edgeOf(from: AgentKey, to: AgentKey): Edge | undefined {
+  return EDGES.find((candidate) => candidate.from === from && candidate.to === to)
+}
+
 /**
- * Handoffs from the run log, oldest first: a finished run, followed within
- * half an hour by a run of the agent its edge leads to. Failed or refused
- * runs hand nothing on.
+ * Handoffs from the run log, oldest first. Failed or refused runs hand
+ * nothing on.
+ *
+ * Two facts about how the agents log, checked against the repo:
+ * - The Niche Scan calls the Remake Producer from inside itself and writes
+ *   the Trend Scout's row when the whole scan ends, so the producer's row
+ *   comes *first*. A Trend Scout run and a producer run within half an hour
+ *   are one handoff, Scout → Producer, whichever row is older.
+ * - Compliance writes no run row: the Originality Gate runs inside the
+ *   producer's run, on every idea it keeps. A finished producer run is
+ *   therefore also a handoff to Compliance, drawn right after it.
  */
 export function handoffsFrom(runs: readonly RunRow[]): readonly Handoff[] {
   const done = runs
     .filter((row) => row.status === 'ok' && RUN_NODE[row.agent])
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const scouts = done.filter((row) => row.agent === 'trend_scout')
+  const producers = done.filter((row) => row.agent === 'remake_producer')
   const out: Handoff[] = []
-  for (let index = 1; index < done.length; index += 1) {
-    const before = done[index - 1] as RunRow
-    const after = done[index] as RunRow
-    const from = RUN_NODE[before.agent] as AgentKey
-    const to = RUN_NODE[after.agent] as AgentKey
-    if (from === to) continue
-    const edge = EDGES.find((candidate) => candidate.from === from && candidate.to === to)
-    const gap = Date.parse(after.created_at) - Date.parse(before.created_at)
-    if (!edge || !(gap >= 0 && gap <= SAME_WORK_MS)) continue
-    out.push({ id: `${before.id}>${after.id}`, from, to, at: after.created_at, carries: edge.carries })
+  const used = new Set<string>()
+
+  for (const producer of producers) {
+    const scout = scouts.find(
+      (row) => !used.has(row.id) && Math.abs(Date.parse(row.created_at) - Date.parse(producer.created_at)) <= SAME_WORK_MS,
+    )
+    const first = edgeOf('trend_scout', 'remake_producer') as Edge
+    const gate = edgeOf('remake_producer', 'compliance') as Edge
+    if (scout) {
+      used.add(scout.id)
+      out.push({ id: `${scout.id}>${producer.id}`, from: 'trend_scout', to: 'remake_producer', at: producer.created_at, carries: first.carries })
+    }
+    out.push({ id: `${producer.id}>gate`, from: 'remake_producer', to: 'compliance', at: producer.created_at, carries: gate.carries })
   }
   return out
 }
