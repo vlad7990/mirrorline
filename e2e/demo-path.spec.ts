@@ -458,16 +458,16 @@ test('the whole demo path holds up', async ({ browser }) => {
   await resultsNav.getByRole('link', { name: 'Funnel', exact: true }).click()
   await expect(page).toHaveURL(/\/app\/results\?tab=funnel$/)
 
-  const funnel = page.getByRole('region', { name: 'Views to bookings', exact: true })
-  for (const stage of ['Views', 'Profile visits', 'Link clicks', 'Leads', 'Bookings']) {
-    await expect(funnel).toContainText(stage)
-  }
-  await expect(funnel).toContainText('48,300')
+  // D215: this account is real (it has seeded posts and ideas), so Results
+  // shows its own numbers or says it has none. The sample funnel's 48,300
+  // views were somebody else's and must never appear here.
+  await expect(heading(page, 'Funnel')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No funnel yet' })).toBeVisible()
+  await expect(page.getByText('48,300')).toHaveCount(0)
 
-  // 15 §5 tab 4: an account nobody has connected shows a connect prompt, never
-  // a row of zeroes. This is the honesty rule that is easiest to break.
+  // 15 §5 tab 4: no measurements is said in words, never a row of zeroes.
   await resultsNav.getByRole('link', { name: 'Accounts', exact: true }).click()
-  await expect(page.getByText('We have no measurements for LinkedIn')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No account measurements yet' })).toBeVisible()
 
   // 15 §5 tab 6: the ledger names the column it has no data for rather than
   // filling it with zeroes.

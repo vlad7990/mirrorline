@@ -13626,3 +13626,45 @@ gated by D134's `pnpm eval:scan`, whose summary is on the pull request.
   (`add_calendar_note`, `delete_calendar_note`, `set_film_day`) that checks
   membership and validates the input. The server actions take the workspace
   from the session, never from the browser. Additive only.
+
+## D215 — Results shows a real account its own numbers, or says it has none
+
+**Date:** 21 December 2026 · **Owner:** Vlad (approved every item of the Results plan)
+
+**What was wrong.** Every tab except Goals and Ledger drew the sample
+dashboard for every account. SPIK — no posts, nothing connected — read
+"52 of 120 leads", 9 leads, 318 new followers, 21 posts published and $41
+per lead, with no "Sample data" label. That broke 15 §8 twice: demo data
+unlabelled, and figures nobody measured.
+
+**What changed.**
+
+- **A real account never sees the sample.** "Real" uses Home's test (D186):
+  any idea, upload, post or scan. A failed read counts as real, because the
+  sample shown to a real client is the worse mistake. Only an account with
+  nothing at all keeps the sample, now labelled "Sample data — none of these
+  numbers are yours".
+- **Overview shows what we measure ourselves**, for the last 7, 28 or 90
+  days against the previous period of the same length (Buffer's comparison):
+  - **Production** (tier 1): ideas written, ideas approved, footage
+    uploaded, clips made, posts published.
+  - **Quality and safety** (tier 6): Originality Gate pass rate, ideas held
+    back by the checks, and ideas you declined.
+  - **Agent operations** (tier 7): AI spend this month against the cap,
+    Niche Scans run, and agent runs that failed.
+
+  Figures count up as on the sample (17 §2). A failed read shows "—", never
+  0.
+- **The goal card** is Home's: your own goal, or "Set your goal".
+- **"Unlocks when you connect"**: content health, growth, outcomes and
+  return, each listing exactly which metrics connecting brings and what it
+  needs. The tag says "Not connected", or "No data yet" once an account is
+  connected but nothing has been measured.
+- **Funnel, Content, Accounts and Agent insights** each say in one card that
+  there are no measurements yet, what the tab will show, and how to connect.
+  Content says best times appear after about 10 posts with results, as
+  Buffer's Answers does, rather than guessing them.
+- Goals and Ledger were already real and are unchanged.
+
+`demo-path.spec.ts` now asserts the honest funnel and accounts states and
+that the sample's 48,300 views never appear on a real account.
