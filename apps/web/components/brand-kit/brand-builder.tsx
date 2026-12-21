@@ -759,7 +759,7 @@ function DraftValue({ draft, part }: { readonly draft: BrandDraft; readonly part
       <span className="flex flex-wrap gap-1.5">
         {words.map((word) => (
           <span
-            className={cn('rounded-full px-2 py-0.5 text-caption', part === 'never' ? 'bg-danger-soft text-on-danger-soft' : 'bg-success-soft text-on-success-soft')}
+            className={cn('rounded-xl px-2.5 py-0.5 text-caption', part === 'never' ? 'bg-danger-soft text-on-danger-soft' : 'bg-success-soft text-on-success-soft')}
             key={word}
           >
             {word}

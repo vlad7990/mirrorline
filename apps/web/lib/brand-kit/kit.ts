@@ -101,6 +101,30 @@ export function parseColors(value: unknown): readonly BrandColor[] {
   return out.slice(0, 6)
 }
 
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const channel = parseInt(hex.slice(at, at + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  }) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** WCAG contrast between two #RRGGBB colours, 1 to 21. */
+export function contrast(first: string, second: string): number {
+  const [dark, light] = [luminance(first), luminance(second)].sort((a, b) => a - b) as [number, number]
+  return (light + 0.05) / (dark + 0.05)
+}
+
+/**
+ * Text that can be read on a brand colour: the wanted colour when it reaches
+ * 4.5:1, otherwise white or black, whichever reads better. One of those two
+ * always passes, so no palette can make the words disappear.
+ */
+export function readableOn(background: string, wanted: string): string {
+  if (contrast(background, wanted) >= 4.5) return wanted
+  return contrast(background, '#FFFFFF') >= contrast(background, '#000000') ? '#FFFFFF' : '#000000'
+}
+
 /** A stored row, or anything shaped like the agent's draft, read defensively. */
 export function parseKit(row: Record<string, unknown> | null | undefined): BrandKit {
   if (!row) return EMPTY_KIT

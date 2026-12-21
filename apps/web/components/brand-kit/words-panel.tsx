@@ -49,7 +49,7 @@ function ChipList({ items, tone }: { readonly items: readonly string[]; readonly
   return (
     <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
       {items.map((item, index) => (
-        <li className={`chip-in rounded-full px-3 py-1 text-meta ${tone}`} key={item} style={{ '--index': index } as CSSProperties}>
+        <li className={`chip-in rounded-2xl px-3 py-1 text-meta ${tone}`} key={item} style={{ '--index': index } as CSSProperties}>
           {item}
         </li>
       ))}

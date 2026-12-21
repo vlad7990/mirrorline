@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { checkAgentSpend, recordRun } from '../agents/ledger'
 import { anthropicClient, hasAnthropicKey } from '../agents/anthropic-client'
 import { NO_USAGE } from '../copilot/spend'
-import { jsonFrom, searchesFrom, usageFrom } from '../niche-scan/stream-leg'
+import { billedSearches, jsonFrom, usageFrom } from '../niche-scan/stream-leg'
 import type { ClientProfile } from '../workspace/client-profile'
 
 import { DRAFT_SCHEMA, parseDraft, type BrandDraft, type FollowUpAnswer } from './draft'
@@ -167,7 +167,7 @@ export async function runBrandBuilder(input: {
         model: BUILDER_MODEL,
         status: 'ok',
         usage: usageFrom(response.usage),
-        searches: searchesFrom(response.content),
+        searches: billedSearches(response),
         reason: null,
       })
     } catch (error) {
