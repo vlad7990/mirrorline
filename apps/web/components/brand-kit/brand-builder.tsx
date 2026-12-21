@@ -4,7 +4,7 @@ import { Button, Card, cn } from '@mirrorline/ui'
 import { FileText, Globe, ImageIcon, Link2, ListChecks, Loader2, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
 import { useActionState, useMemo, useRef, useState, useTransition, type CSSProperties } from 'react'
 
-import type { BrandActionState } from '@/app/app/(studio)/brand-kit/actions'
+import type { BrandActionState } from '@/lib/brand-builder/action-state'
 import { CAPTION_LABEL } from '@/lib/brand-kit/kit'
 import type { BrandDraft } from '@/lib/brand-builder/draft'
 import { QUESTION_STEPS, REFERENCE_STEP, type Answers, type Question } from '@/lib/brand-builder/questionnaire'

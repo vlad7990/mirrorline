@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 
 import { createAgentServiceClient } from '@/lib/agents/service-client'
+import type { BrandActionState } from '@/lib/brand-builder/action-state'
 import { CAPTION_STYLES, parseColors, type CaptionStyle } from '@/lib/brand-kit/kit'
 import { draftJson, parseDraft, parseFollowUps } from '@/lib/brand-builder/draft'
 import { parseAnswers } from '@/lib/brand-builder/questionnaire'
@@ -21,10 +22,6 @@ import { readShellFacts } from '@/lib/workspace/read-shell'
  * draft reaches an agent until `applyDraftAction`.
  */
 
-export interface BrandActionState {
-  readonly status: 'idle' | 'ok' | 'error'
-  readonly message: string
-}
 
 const NOT_OWNER: BrandActionState = { status: 'error', message: 'Only the workspace owner can change the brand kit.' }
 const FAILED: BrandActionState = { status: 'error', message: 'We could not save that just now. Try again in a moment.' }

@@ -88,7 +88,7 @@ export function PhonePreview({
               // eslint-disable-next-line @next/next/no-img-element
               <img alt="" className="size-7 rounded-md bg-white/90 object-contain p-0.5" src={logoUrl} />
             ) : null}
-            <span className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] opacity-90">{name}</span>
+            <span className="truncate text-[12px] font-semibold uppercase tracking-[0.08em]">{name}</span>
           </div>
 
           <p
@@ -104,7 +104,7 @@ export function PhonePreview({
               const key = style === 'bold-highlight' && index >= last
               return (
                 <span
-                  className={cn('caption-word me-[0.28em] inline-block', visible ? 'is-in' : 'opacity-0')}
+                  className={cn('caption-word me-[0.28em] inline-block', visible ? 'is-in' : 'invisible')}
                   key={`${run}-${index}`}
                 >
                   {key ? (
@@ -119,7 +119,7 @@ export function PhonePreview({
             })}
           </p>
 
-          <span className="self-start rounded-full bg-black/35 px-2 py-0.5 text-[10px] text-white">Preview · not a real post</span>
+          <span className="self-start rounded-full bg-black px-2 py-0.5 text-[11px] font-medium text-white">Preview · not a real post</span>
         </div>
       </ViewerPanel>
 

@@ -1338,11 +1338,12 @@ html[data-studio-drawer-open='true'] .milo-dock {
 @keyframes swatch-in { from { opacity: 0; transform: translateY(6px) scale(0.94); } to { opacity: 1; transform: none; } }
 .chip-in { animation: chip-in 360ms var(--ease-out, ease-out) both; animation-delay: calc(var(--index, 0) * 40ms); }
 @keyframes chip-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
-.caption-word { transition: opacity 180ms ease-out, transform 220ms var(--ease-out, ease-out); transform: translateY(6px); }
-.caption-word.is-in { opacity: 1; transform: none; }
+.caption-word.is-in { animation: caption-pop 240ms var(--ease-out, ease-out) both; }
+/* Transform only, never opacity: a half-faded word would fail contrast for the moment it is half there. */
+@keyframes caption-pop { from { transform: translateY(8px) scale(0.92); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .kit-ring, .swatch-in, .chip-in { animation: none; }
-  .caption-word { transition: none; transform: none; }
+  .caption-word.is-in { animation: none; }
 }
 
 /* Brand Builder (D219): a soft gold glow behind the agent, a badge that
