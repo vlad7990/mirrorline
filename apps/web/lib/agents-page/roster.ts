@@ -166,6 +166,7 @@ export const AGENT_LABEL: Record<string, string> = {
   remake_producer: 'Remake Producer',
   compliance: 'Compliance',
   copilot: 'Milo',
+  brand_builder: 'Brand Builder',
 }
 
 export const OUTCOME_LABEL: Record<RunRow['status'], string> = {

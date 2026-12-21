@@ -1329,3 +1329,39 @@ html[data-studio-drawer-open='true'] .milo-dock {
   .agent-card, .agent-card:hover, .agent-card .agent-avatar, .agent-card:hover .agent-avatar { transition: none; transform: none; }
   .col-grow { animation: none; }
 }
+
+/* Brand kit (D219): the completeness ring fills to its real share, swatches
+   and chips arrive in turn, and the preview caption lands word by word. */
+.kit-ring { stroke-dashoffset: var(--ring-to); animation: kit-ring 1.1s var(--ease-out, ease-out) both; }
+@keyframes kit-ring { from { stroke-dashoffset: var(--ring-from); } to { stroke-dashoffset: var(--ring-to); } }
+.swatch-in { animation: swatch-in 420ms var(--ease-out, ease-out) both; }
+@keyframes swatch-in { from { opacity: 0; transform: translateY(6px) scale(0.94); } to { opacity: 1; transform: none; } }
+.chip-in { animation: chip-in 360ms var(--ease-out, ease-out) both; animation-delay: calc(var(--index, 0) * 40ms); }
+@keyframes chip-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+.caption-word.is-in { animation: caption-pop 240ms var(--ease-out, ease-out) both; }
+/* A wipe, never opacity or transform: a half-faded word fails contrast, and a
+   moved word can sit over its highlighted neighbour for the moment it moves. */
+@keyframes caption-pop { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .kit-ring, .swatch-in, .chip-in { animation: none; }
+  .caption-word.is-in { animation: none; }
+}
+
+/* Brand Builder (D219): a soft gold glow behind the agent, a badge that
+   breathes once on arrival, three dots while it works, steps and the draft
+   sliding in. Reduced motion: all still. */
+.builder-glow { background: radial-gradient(circle, rgb(200 162 74 / 0.22), transparent 65%); }
+.builder-badge { animation: builder-badge 900ms var(--ease-out, ease-out) both; }
+@keyframes builder-badge { 0% { transform: scale(0.7) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.08) rotate(4deg); opacity: 1; } 100% { transform: none; } }
+.builder-dots { display: inline-flex; gap: 3px; }
+.builder-dots span { width: 6px; height: 6px; border-radius: 9999px; background: var(--color-accent, #C8A24A); animation: builder-dot 1s ease-in-out infinite; }
+.builder-dots span:nth-child(2) { animation-delay: 150ms; }
+.builder-dots span:nth-child(3) { animation-delay: 300ms; }
+@keyframes builder-dot { 0%, 100% { transform: translateY(0); opacity: 0.4; } 50% { transform: translateY(-4px); opacity: 1; } }
+.step-in { animation: step-in 320ms var(--ease-out, ease-out) both; }
+@keyframes step-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.draft-in { animation: step-in 420ms var(--ease-out, ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .builder-badge, .step-in, .draft-in { animation: none; }
+  .builder-dots span { animation: none; opacity: 1; }
+}

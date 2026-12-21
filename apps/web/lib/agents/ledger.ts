@@ -56,7 +56,7 @@ import {
  * failed brand check that left no row would look identical to a brief nobody
  * needed to check.
  */
-export type AgentName = 'trend_scout' | 'remake_producer' | 'copilot' | 'compliance'
+export type AgentName = 'trend_scout' | 'remake_producer' | 'copilot' | 'compliance' | 'brand_builder'
 
 export interface AgentRunRecord {
   readonly workspaceId: string

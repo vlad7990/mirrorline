@@ -13826,3 +13826,57 @@ gate is the widest card on the page, which is also the point — and an eighth
 card, *Your part in the loop*, names the decisions only the client makes
 (approve or decline in Review, film what was approved, connect accounts, keep
 the profile true), each linked to where it is done, with today's counts.
+
+## D219 — Brand kit: a stored kit per workspace, and a Brand Builder agent to fill it
+
+**Date:** 21 December 2026 · **Owner:** Vlad (asked for the Brand kit page to become an agent page: build the kit from links, uploads, a detailed questionnaire, or someone else's site or images as a reference, with a few follow-up questions — plus the honest-page fixes proposed in review)
+
+**Why.** Every value on the page was the demo account's mock data, including
+a voice consent record that does not exist, and the video engine read the
+same mock for every client.
+
+**What.** `brand_kits` (migration `20261221200000_brand_kits.sql`): one kit per
+workspace — colours, fonts, caption style, always-use words, voice tone and
+samples, tagline, call to action, intro and outro — plus what the Brand
+Builder works from (questionnaire answers, sources) and its latest draft and
+open questions. The never-say list stays on `client_profiles.avoid`, which the
+Compliance brand check already reads, so there is one list. Files go to a
+private `brand-sources` bucket. Members read; writes are server actions that
+check the owner and use the service client, as the logo upload does (D185).
+
+**Fences.** Someone else's site or image is a *style reference*: the agent
+reads it for palette, type feel and tone and stores only its own description;
+their logo, images and words are never copied into the kit, and a reference
+file is kept only as long as the client keeps it in the list. Social profiles
+are not scraped (non-negotiable 3): a social link is recorded, and the agent
+uses only what public search returns about it. A draft is used by nothing
+until the client applies it. Runs are logged as `brand_builder` in
+`agent_runs` and sit under the monthly cap like every other agent.
+
+**Brand kit A, same day (no migration):** the page reads only the workspace's
+own data. Gone from real accounts: the demo's "MT" logo, its palette, its
+coaching words, its intro and outro, and the "Consent signed 9 Nov 2026"
+record that never existed — the voice card now says "No consent on file" and
+what consent would allow. Added: a completeness ring with each piece and the
+agent that reads it; the real logo with upload, replace and remove (D185's
+action); the client profile form, the same one the Niche Scan uses, as "What
+the agents know about you"; words with the client's never-use list beside our
+locked rules; and a 9:16 phone preview whose caption lands word by word in the
+chosen style, coloured from the kit or a neutral ink. The kit's own fields
+read from `brand_kits`, and read as empty until #140's migration is applied.
+
+**Brand kit C, the Brand Builder:** four ways in on one card — the client's
+own links (websites read through search restricted to those domains; social
+profiles recorded and never opened), their files (PDF, PowerPoint, Word,
+text, images, up to 10 MB, private bucket; decks and documents read for their
+text with `fflate`, MIT), a four-step questionnaire with sliders and choice
+chips, and a reference (someone else's site or images plus "what do you like
+about it"). One Build runs at most two calls on `claude-sonnet-5` — a search
+pass over the named domains, then a schema-held draft — under one cap check,
+both logged as `brand_builder`. The draft gives a reason beside every part,
+lists what it left empty on purpose, and asks up to three follow-up questions
+with suggested answers; "Answer and rebuild" keeps those answers for later
+runs. Apply takes only the ticked parts; never-say words join the profile's
+avoid list. Choosing a caption style in the preview now saves it. The video
+render reads the workspace's kit field by field, with the sample brand only
+as the fallback for a field not yet set.

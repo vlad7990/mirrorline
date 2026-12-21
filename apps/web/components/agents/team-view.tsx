@@ -293,6 +293,7 @@ const LINK_FOR: Record<string, string> = {
   trend_scout: '/app/trends',
   remake_producer: '/app/review',
   compliance: '/app/review',
+  brand_builder: '/app/brand-kit',
 }
 
 export function ActivityLog({
