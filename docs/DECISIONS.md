@@ -13671,3 +13671,25 @@ own, so it sees the sample and now also asserts the "none of these numbers
 are yours" label. The range filter marks its choice with
 `aria-current="true"`, not `"page"`: it filters this page, and the studio's
 page-level navs keep the sliding marker as their only fill.
+`demo-path.spec.ts` now asserts the honest funnel and accounts states and
+that the sample's 48,300 views never appear on a real account.
+
+**Part 2 — the weekly note, niche context and PDF (same decision, second pull request).**
+
+- **Agent insights is the Performance Analyst's real weekly note**, in the
+  three parts 15 §5 asks for:
+  - **What happened:** scans run (by niche), ideas written and held back,
+    your approvals and declines, clips, posts.
+  - **What the agents change next:** what the script agent now reads from
+    your decisions (D190).
+  - **What we need from you:** the next step on the road to a first post
+    (D211), linked where it can be done.
+
+  Every line is a count it can stand behind. There is no performance claim
+  until posts have results, and a quiet week says so.
+- **"Your niche, for context"** on Overview: how often the niche posts, the
+  lengths that work, and how many of the scan's sources were real posts.
+  It comes from the newest Niche Scan and is labelled context, not targets.
+  Targets come from the account's own first two weeks (15 §1).
+- **Print or save as PDF** on every tab of a real account's Results, so a
+  report can be sent to someone.

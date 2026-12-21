@@ -36,6 +36,12 @@ import {
 } from '@/lib/results/metrics'
 import { readIsLive } from '@/lib/results/read-live'
 import { readResultsMetrics } from '@/lib/results/read-metrics'
+import { readWeeklyNote } from '@/lib/results/read-weekly-note'
+import { NicheContext } from '@/components/results/niche-context'
+import { WeeklyNoteCard } from '@/components/results/weekly-note-card'
+import { PrintButton } from '@/components/studio/print-button'
+import { planFromPatterns } from '@/lib/calendar/plan'
+import { readLatestNicheReport } from '@/lib/workspace/read-niche-report'
 import { readShellFacts } from '@/lib/workspace/read-shell'
 import { SampleDataLabel } from '@/components/marketing/primitives'
 import { BOTH_PRIVATE_UNTIL_APPROVED } from '@/lib/copy/platform-limits'
@@ -81,6 +87,10 @@ export default async function ResultsPage({
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ResultsNav current={slug} />
+          {/* D215: any tab prints or saves as a PDF, to send to someone. */}
+          <span data-print-hide>
+            <PrintButton />
+          </span>
         </div>
         <LivePanel connected={(await readShellFacts()).connections?.connected ?? 0} range={range} slug={slug} />
       </div>
@@ -331,15 +341,18 @@ async function LivePanel({
         />
       )
 
-    case 'insights':
+    case 'insights': {
+      const metrics = await readResultsMetrics(range)
+      const note = await readWeeklyNote(range, metrics)
       return (
-        <LockedTab
-          body={`The Performance Analyst writes its weekly note from your posts' results. ${none} Any note now would be a guess, so there is none yet.`}
-          connected={connected}
-          shows={['What worked this week', 'What the agents will change next week', 'What we need from you']}
-          title="No weekly note yet"
-        />
+        <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex justify-end">
+            <RangeTabs current={range} tab="insights" />
+          </div>
+          <WeeklyNoteCard days={range} note={note} />
+        </div>
       )
+    }
 
     case 'overview':
     default:
@@ -348,10 +361,12 @@ async function LivePanel({
 }
 
 async function LiveOverview({ range, connected }: { readonly range: RangeDays; readonly connected: number }) {
-  const [metrics, goal] = await Promise.all([
+  const [metrics, goal, scan] = await Promise.all([
     readResultsMetrics(range),
     readGoalCascade().catch(() => null),
+    readLatestNicheReport().catch(() => null),
   ])
+  const report = scan?.report ?? null
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -381,6 +396,15 @@ async function LiveOverview({ range, connected }: { readonly range: RangeDays; r
           title="Agent operations"
         />
       </div>
+      {report === null ? null : (
+        <NicheContext
+          lengths={report.findings.lengths}
+          niche={report.niche}
+          plan={planFromPatterns(report.findings.postingPatterns)}
+          posts={report.findings.sourcesUsed.filter((source) => source.kind === 'post').length}
+          sources={report.findings.sourcesUsed.length}
+        />
+      )}
       <LockedTiers connected={connected} tiers={LOCKED_TIERS} />
     </div>
   )
