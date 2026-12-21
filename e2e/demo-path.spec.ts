@@ -458,6 +458,10 @@ test('the whole demo path holds up', async ({ browser }) => {
   await resultsNav.getByRole('link', { name: 'Funnel', exact: true }).click()
   await expect(page).toHaveURL(/\/app\/results\?tab=funnel$/)
 
+  // D215: this demo account has no ideas, uploads, posts or scans of its own
+  // at this point, so Results is the sample — and says so. A real account
+  // never reaches this branch; `lib/results/read-live.ts` decides.
+  await expect(page.getByText('None of these numbers are yours.', { exact: false })).toBeVisible()
   const funnel = page.getByRole('region', { name: 'Views to bookings', exact: true })
   for (const stage of ['Views', 'Profile visits', 'Link clicks', 'Leads', 'Bookings']) {
     await expect(funnel).toContainText(stage)

@@ -19,6 +19,26 @@ import { type KpiAlert } from '@/lib/studio/insights'
 import { type ResultsTabSlug, parseResultsTab, resultsTab } from '@/lib/studio/results-tabs'
 import { readLedgerWeeks, readRaisedAlerts } from '@/lib/workspace/read-results'
 import { readGoalCascade } from '@/lib/workspace/read-goal-cascade'
+import { GoalCard } from '@/components/home/home-cards'
+import {
+  LockedTab,
+  LockedTiers,
+  MetricGroup,
+  RangeTabs,
+} from '@/components/results/live-results'
+import {
+  LOCKED_TIERS,
+  operationsCards,
+  parseRange,
+  productionCards,
+  qualityCards,
+  type RangeDays,
+} from '@/lib/results/metrics'
+import { readIsLive } from '@/lib/results/read-live'
+import { readResultsMetrics } from '@/lib/results/read-metrics'
+import { readShellFacts } from '@/lib/workspace/read-shell'
+import { SampleDataLabel } from '@/components/marketing/primitives'
+import { BOTH_PRIVATE_UNTIL_APPROVED } from '@/lib/copy/platform-limits'
 
 /**
  * S7 · Results — rebuilt as 15 §5's seven tabs.
@@ -46,6 +66,26 @@ export default async function ResultsPage({
   const params = await searchParams
   const slug = parseResultsTab(params.tab)
   const tab = resultsTab(slug)
+  const range = parseRange(Array.isArray(params.range) ? params.range[0] : params.range)
+
+  // D215: a real account never sees sample numbers. Only an account with
+  // nothing at all keeps the labelled sample.
+  const live = await readIsLive()
+  if (live) {
+    return (
+      <div className="flex min-w-0 flex-col gap-[22px]" data-print-region>
+        <PageHeader
+          eyebrow={`Performance Analyst agent · last ${range} days`}
+          title={tab.label}
+          description={tab.description}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ResultsNav current={slug} />
+        </div>
+        <LivePanel connected={(await readShellFacts()).connections?.connected ?? 0} range={range} slug={slug} />
+      </div>
+    )
+  }
 
   /**
    * Read for the two tabs that have real rows behind them (B2.4), and only
@@ -75,6 +115,14 @@ export default async function ResultsPage({
       />
 
       <ResultsNav current={slug} />
+
+      {/* D215: only an account with nothing at all reaches this branch, and
+          everything below it is the sample. 15 §8: it says so. */}
+      <p className="m-0 flex flex-wrap items-center gap-2 text-meta text-text-muted">
+        <SampleDataLabel />
+        What Results looks like once your accounts are connected and posting. None of these
+        numbers are yours.
+      </p>
 
       <Panel slug={slug} ledger={ledger} alerts={alerts} />
     </div>
@@ -208,6 +256,132 @@ function Overview({ alerts }: { alerts: readonly KpiAlert[] | null }) {
       >
         See how the agents used these results
       </Link>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* D215 · A real account's Results                                            */
+/* -------------------------------------------------------------------------- */
+
+async function LivePanel({
+  slug,
+  range,
+  connected,
+}: {
+  readonly slug: ResultsTabSlug
+  readonly range: RangeDays
+  readonly connected: number
+}) {
+  const none = connected > 0 ? 'We have no measurements from your accounts yet.' : 'No account is connected yet.'
+  switch (slug) {
+    case 'goals':
+      return <GoalsTab />
+
+    case 'ledger': {
+      const ledger = await readLedgerWeeks()
+      return ledger === null ? <CouldNotRead what="your ledger" /> : <LedgerBoard rows={ledger} />
+    }
+
+    case 'funnel':
+      return (
+        <LockedTab
+          body={`The funnel follows a viewer from your post to a sale, so it starts with views from your accounts' insights. ${none} We will not draw a funnel from guesses.`}
+          connected={connected}
+          shows={[
+            'Views → profile visits → link clicks → leads → bookings or sales',
+            'The conversion rate at each step',
+            'Filtered by platform',
+          ]}
+          title="No funnel yet"
+        />
+      )
+
+    case 'content':
+      return (
+        <LockedTab
+          body={`Which posts, formats and hooks work best is measured from your own posts' results. ${none} The formats your Niche Scan found are on the Niche Scan page until then.`}
+          connected={connected}
+          extra={
+            <p className="m-0 text-caption text-text-muted">
+              Best times to post appear once there are about 10 posts with results. Until then we do
+              not guess them.
+            </p>
+          }
+          shows={[
+            'Top posts ranked by your goal, not by views',
+            'Formats and hooks, ranked by results',
+            'Your best times to post, from your own audience',
+          ]}
+          title="No content results yet"
+        />
+      )
+
+    case 'accounts':
+      return (
+        <LockedTab
+          body={`Each connected Instagram, TikTok or YouTube account gets its own card with its own numbers. ${none} ${BOTH_PRIVATE_UNTIL_APPROVED}`}
+          connected={connected}
+          shows={[
+            'One card per connected account',
+            'Followers, reach and hold for each',
+            'Which account is growing fastest',
+          ]}
+          title="No account measurements yet"
+        />
+      )
+
+    case 'insights':
+      return (
+        <LockedTab
+          body={`The Performance Analyst writes its weekly note from your posts' results. ${none} Any note now would be a guess, so there is none yet.`}
+          connected={connected}
+          shows={['What worked this week', 'What the agents will change next week', 'What we need from you']}
+          title="No weekly note yet"
+        />
+      )
+
+    case 'overview':
+    default:
+      return <LiveOverview connected={connected} range={range} />
+  }
+}
+
+async function LiveOverview({ range, connected }: { readonly range: RangeDays; readonly connected: number }) {
+  const [metrics, goal] = await Promise.all([
+    readResultsMetrics(range),
+    readGoalCascade().catch(() => null),
+  ])
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 text-meta text-text-muted">
+          Measured from your own account. Each figure is compared with the previous {range} days.
+        </p>
+        <RangeTabs current={range} tab="overview" />
+      </div>
+      <GoalCard goal={goal} isLive />
+      <MetricGroup
+        cards={productionCards(metrics.production, range)}
+        id="production"
+        note="Tier 1 · our system"
+        title="Production"
+      />
+      <div className="grid gap-5 xl:grid-cols-2">
+        <MetricGroup
+          cards={qualityCards(metrics.quality, range)}
+          id="quality"
+          note="Tier 6 · Compliance agent"
+          title="Quality and safety"
+        />
+        <MetricGroup
+          cards={operationsCards(metrics.operations, range)}
+          id="operations"
+          note="Tier 7 · job queue"
+          title="Agent operations"
+        />
+      </div>
+      <LockedTiers connected={connected} tiers={LOCKED_TIERS} />
     </div>
   )
 }
