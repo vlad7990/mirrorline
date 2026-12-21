@@ -190,6 +190,7 @@ export async function saveClientProfileAction(
 
   // The scan form and the report both read the profile on render.
   revalidatePath('/app/trends')
+  revalidatePath('/app/brand-kit')
 
   return { status: 'saved', message: 'Saved. The next scan will use this.' }
 }
