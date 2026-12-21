@@ -48,10 +48,12 @@ export function MonthGlance({
             style={{ '--index': index } as CSSProperties}
           >
             <dt className="text-caption text-text-muted">{tile.label}</dt>
-            <dd className="m-0 font-heading text-title text-text">
-              {tile.value === null ? <span className="text-meta">Could not read</span> : <KpiFigure unit="count" value={tile.value} />}
+            <dd className="m-0 flex flex-col">
+              <span className="font-heading text-title text-text">
+                {tile.value === null ? <span className="text-meta">Could not read</span> : <KpiFigure unit="count" value={tile.value} />}
+              </span>
+              <span className="text-caption text-text-muted">{tile.note}</span>
             </dd>
-            <span className="text-caption text-text-muted">{tile.note}</span>
           </div>
         ))}
       </dl>
