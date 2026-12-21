@@ -13880,3 +13880,11 @@ runs. Apply takes only the ticked parts; never-say words join the profile's
 avoid list. Choosing a caption style in the preview now saves it. The video
 render reads the workspace's kit field by field, with the sample brand only
 as the fallback for a field not yet set.
+
+**First live run, 2026-12-21 (follow-up to #142):** the search pass finished
+and the draft did not. The draft call had 4,000 output tokens to think and
+answer in; its cost matched the ceiling, though the stop reason was not logged.
+The draft now has 12,000 at `medium` effort and the search pass 4,000, under the
+agent's own $0.75 per-run ceiling. A cut-off answer is never read as a draft,
+and the run log says it ran out of room. The phone preview skips ideas the
+client declined.
