@@ -34,7 +34,7 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
   const [runs, report, drafts, gate, renders, pipeline, shell] = await Promise.all([
     supabase
       .from('agent_runs')
-      .select('id, agent, status, usd, searches, reason, created_at')
+      .select('id, agent, status, usd, web_searches, reason, created_at')
       .gte('created_at', month)
       .order('created_at', { ascending: false })
       .limit(500),
@@ -58,7 +58,7 @@ export async function readAgents(now: Date = new Date()): Promise<AgentsRead> {
           agent: String(row.agent),
           status: row.status === 'failed' || row.status === 'refused' ? row.status : 'ok',
           usd: Number(row.usd) || 0,
-          searches: Number(row.searches) || 0,
+          searches: Number(row.web_searches) || 0,
           reason: typeof row.reason === 'string' ? row.reason : null,
           created_at: String(row.created_at),
         }),

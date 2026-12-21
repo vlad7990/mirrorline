@@ -13741,3 +13741,8 @@ that the sample's 48,300 views never appear on a real account.
   line and the demo button. A real per-agent pause needs a table and a check
   in every agent before it runs; it is a separate change that needs a
   migration.
+
+**Fix, same day:** the run-log read asked for `searches`, but the column is
+`web_searches`, so production answered "could not read" for the spend and the
+log. The read now names the real column. A failed read showed "could not read
+just now" rather than $0, as designed.
