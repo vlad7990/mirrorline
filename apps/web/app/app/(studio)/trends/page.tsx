@@ -4,17 +4,17 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { runNicheScanAction, saveClientProfileAction } from '@/app/app/(studio)/trends/actions'
-import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
 import { ClientProfileForm } from '@/components/trends/client-profile-form'
-import { DraftDecisions } from '@/components/trends/draft-decisions'
 import { NicheReportPanel } from '@/components/trends/niche-report-panel'
 import { RunScanForm } from '@/components/trends/run-scan-form'
 import { ScanProgress } from '@/components/trends/scan-progress'
+import { YourIdeas } from '@/components/trends/your-ideas'
 import { readReportDrafts } from '@/lib/drafts/read-drafts'
-import { withheldFrom } from '@/lib/drafts/withheld'
+import { refusedBy, withheldFrom } from '@/lib/drafts/withheld'
 import { readLatestScanJob } from '@/lib/jobs/read-scan-job'
 import { isJobPending } from '@/lib/jobs/types'
 import { SAMPLE_REPORT } from '@/lib/niche-scan/canned'
+import { ideaLines } from '@/lib/trends/idea-status'
 import { isProfileEmpty } from '@/lib/workspace/client-profile'
 import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 import { readClientProfile } from '@/lib/workspace/read-client-profile'
@@ -90,6 +90,7 @@ export default async function TrendsPage() {
    */
   const reportId = reportResult?.report?.id ?? ''
   const drafts = reportId === '' ? [] : await readReportDrafts(reportId)
+  const withheld = drafts === null ? null : withheldFrom(drafts)
 
   return (
     <div className="flex flex-col gap-6">
@@ -257,19 +258,30 @@ export default async function TrendsPage() {
            * short count with no explanation is the bug, and "we could not read
            * the decisions" is a different sentence from "there were none".
            */
-            withheld={drafts === null ? null : withheldFrom(drafts)}
+            withheld={withheld}
+            /*
+             * D210: a real report's ideas as a status strip; Review is where
+             * they are decided. The sample keeps its full briefs, because a
+             * new workspace has nothing in Review to point at.
+             */
+            ideas={
+              reportResult.report === null ? undefined : (
+                <YourIdeas
+                  lines={drafts === null || withheld === null ? [] : ideaLines(drafts, withheld, refusedBy)}
+                  readFailed={drafts === null}
+                />
+              )
+            }
           />
         </>
       )}
 
       {/*
-        V3 · the gate's decisions, directly under the report that produced
-        them. Below rather than inside `NicheReportPanel`, because that panel
-        is what a client reads and prints, and a list of refusals with an
-        Approve button is what they *act on* — two different jobs, and the
-        panel is already 787 lines against an 800-line ceiling.
+        V3's approve list lived here. D210 moved every decision to Review: the
+        list repeated Review's Approve button and showed a client's own decline
+        as "Sent back". `YourIdeas`, inside the report, says where each idea
+        stands and links there.
       */}
-      <DraftDecisions drafts={drafts} onApprove={approveDraft} />
 
       {/*
         One empty state, and it is about *us*: nothing has run yet. It sits

@@ -43,9 +43,27 @@ export async function readReportDrafts(reportId: string): Promise<readonly Draft
 
   if (error) return null
 
-  return (data ?? [])
+  const drafts = (data ?? [])
     .map((row) => parseDraft(row))
     .filter((draft): draft is DraftSummary => draft !== null)
+
+  // D210: which of these the client declined in Review, and why. Best effort:
+  // a failed read leaves them unmarked rather than failing the whole list.
+  const rejectedIds = drafts.filter((draft) => draft.status === 'rejected').map((draft) => draft.id)
+  if (rejectedIds.length === 0) return drafts
+  const feedback = await supabase
+    .from('draft_feedback')
+    .select('draft_id, reasons, note')
+    .in('draft_id', rejectedIds)
+  if (feedback.error) return drafts
+  type Row = { draft_id: string; reasons: string[] | null; note: string | null }
+  const byDraft = new Map(
+    ((feedback.data ?? []) as Row[]).map((row) => [row.draft_id, { reasons: row.reasons ?? [], note: row.note }]),
+  )
+  return drafts.map((draft) => {
+    const decline = byDraft.get(draft.id)
+    return decline ? { ...draft, clientDecline: decline } : draft
+  })
 }
 
 /**

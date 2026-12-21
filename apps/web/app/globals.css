@@ -1018,6 +1018,11 @@
     display: inline !important;
   }
 
+  /* D210: a block that prints but is hidden on screen (the full briefs). */
+  [data-print-region] [data-print-block] {
+    display: block !important;
+  }
+
   /* -------------------------------------------------------------------------
      The cover (D122).
 

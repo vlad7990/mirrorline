@@ -32,7 +32,12 @@
 
 import type { OriginalityOutcome } from '../originality/gate'
 
+import { clipText } from '../text/clip'
+
 import type { DraftStatus, DraftSummary } from './types'
+
+/** A reason is one line; a longer body is the idea's own text, not a reason. */
+const REASON_MAX = 220
 
 /** The statuses that mean "this never reached the client". */
 const WITHHELD: readonly DraftStatus[] = ['rejected', 'blocked']
@@ -65,11 +70,12 @@ export interface WithheldIdea {
  */
 export function withheldFrom(drafts: readonly DraftSummary[]): readonly WithheldIdea[] {
   return drafts
-    .filter((draft) => WITHHELD.includes(draft.status))
+    // D210: a client's decline is their decision, not a check's refusal.
+    .filter((draft) => WITHHELD.includes(draft.status) && draft.clientDecline === null)
     .map((draft) => ({
       id: draft.id,
       title: draft.title,
-      reason: draft.body,
+      reason: draft.body === null ? null : clipText(draft.body, REASON_MAX),
       status: draft.status,
       outcome: draft.originality?.outcome ?? null,
     }))
