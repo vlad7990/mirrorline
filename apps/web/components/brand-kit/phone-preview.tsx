@@ -88,7 +88,9 @@ export function PhonePreview({
               // eslint-disable-next-line @next/next/no-img-element
               <img alt="" className="size-7 rounded-md bg-white/90 object-contain p-0.5" src={logoUrl} />
             ) : null}
-            <span className="truncate text-[12px] font-semibold uppercase tracking-[0.08em]">{name}</span>
+            <span className="truncate text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: frame.color }}>
+              {name}
+            </span>
           </div>
 
           <p
@@ -97,7 +99,12 @@ export function PhonePreview({
               style === 'bold-highlight' && 'font-heading font-bold',
               style === 'clean-minimal' && 'font-body font-semibold',
             )}
-            style={style === 'editorial-serif' ? { fontFamily: 'Georgia, "Times New Roman", serif' } : undefined}
+            style={{
+              // Explicit, not inherited: base styles colour body text for the page theme,
+              // and this caption sits on the brand's own colour, not the page.
+              color: frame.color,
+              ...(style === 'editorial-serif' ? { fontFamily: 'Georgia, "Times New Roman", serif' } : {}),
+            }}
           >
             {words.map((word, index) => {
               const visible = index < shown

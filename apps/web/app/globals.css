@@ -1339,8 +1339,9 @@ html[data-studio-drawer-open='true'] .milo-dock {
 .chip-in { animation: chip-in 360ms var(--ease-out, ease-out) both; animation-delay: calc(var(--index, 0) * 40ms); }
 @keyframes chip-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
 .caption-word.is-in { animation: caption-pop 240ms var(--ease-out, ease-out) both; }
-/* Transform only, never opacity: a half-faded word would fail contrast for the moment it is half there. */
-@keyframes caption-pop { from { transform: translateY(8px) scale(0.92); } to { transform: none; } }
+/* A wipe, never opacity or transform: a half-faded word fails contrast, and a
+   moved word can sit over its highlighted neighbour for the moment it moves. */
+@keyframes caption-pop { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) {
   .kit-ring, .swatch-in, .chip-in { animation: none; }
   .caption-word.is-in { animation: none; }
