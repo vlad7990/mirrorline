@@ -1,7 +1,7 @@
 import { Card, Eyebrow } from '@mirrorline/ui'
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import type { PipelineStage } from '@/lib/calendar/pipeline'
 
@@ -11,7 +11,13 @@ import type { PipelineStage } from '@/lib/calendar/pipeline'
  * at the idea, because for an account that has not posted yet that is where
  * all the work is.
  */
-export function PipelineBoard({ stages }: { readonly stages: readonly PipelineStage[] }) {
+export function PipelineBoard({
+  stages,
+  planner = null,
+}: {
+  readonly stages: readonly PipelineStage[]
+  readonly planner?: ReactNode
+}) {
   const total = stages.reduce((sum, stage) => sum + stage.count, 0)
   return (
     <div className="flex flex-col gap-4">
@@ -23,6 +29,7 @@ export function PipelineBoard({ stages }: { readonly stages: readonly PipelineSt
           right when its owner acts.
         </p>
       </header>
+      {planner}
       <ol aria-label="Pipeline stages" className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {stages.map((stage, index) => (
           <li className="log-in stagger min-w-0" key={stage.key} style={{ '--index': index } as CSSProperties}>
