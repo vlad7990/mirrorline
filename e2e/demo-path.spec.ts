@@ -507,10 +507,10 @@ test('the whole demo path holds up', async ({ browser }) => {
   // The On/Off switches are gone (they saved nothing), so there is no switch
   // to lock — and no agent offers one.
   await expect(page.getByRole('switch')).toHaveCount(0)
-  const compliance = page.getByRole('article').filter({
+  const complianceCard = page.getByRole('article').filter({
     has: page.getByRole('heading', { level: 3, name: 'Compliance', exact: true }),
   })
-  await expect(compliance).toContainText('Cannot be turned off.')
+  await expect(complianceCard).toContainText('Cannot be turned off.')
 
   // The run log is the page's receipt.
   await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible()
