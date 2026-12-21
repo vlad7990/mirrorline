@@ -381,13 +381,17 @@ export async function runRenderJob(
     return { outcome: 'refused', message: idea.refusal }
   }
 
-  const profile = await supabase
-    .from('client_profiles')
-    .select('brand_name')
-    .eq('workspace_id', job.workspace_id)
-    .maybeSingle()
+  const [profile, kitRow] = await Promise.all([
+    supabase.from('client_profiles').select('brand_name, avoid').eq('workspace_id', job.workspace_id).maybeSingle(),
+    // D219: the workspace's own brand kit. A read error (or no row) leaves the
+    // sample fallback in place, which is what rendered before the kit existed.
+    supabase.from('brand_kits').select('*').eq('workspace_id', job.workspace_id).maybeSingle(),
+  ])
 
   const brandName = (profile.data as { brand_name?: unknown } | null)?.brand_name
+  const avoidRaw = (profile.data as { avoid?: unknown } | null)?.avoid
+  const avoid = Array.isArray(avoidRaw) ? avoidRaw.filter((word): word is string => typeof word === 'string') : []
+  const kit = kitRow.error ? null : ((kitRow.data as Record<string, unknown> | null) ?? null)
   const workDir = await mkdtemp(join(tmpdir(), 'mirrorline-render-'))
 
   try {
@@ -437,6 +441,8 @@ export async function runRenderJob(
             assetId,
             brandName: typeof brandName === 'string' ? brandName : null,
             confirmedOn: asset.rights_confirmed_at,
+            kit,
+            avoid,
           }),
         }),
         null,

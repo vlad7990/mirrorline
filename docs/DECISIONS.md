@@ -13864,3 +13864,19 @@ the agents know about you"; words with the client's never-use list beside our
 locked rules; and a 9:16 phone preview whose caption lands word by word in the
 chosen style, coloured from the kit or a neutral ink. The kit's own fields
 read from `brand_kits`, and read as empty until #140's migration is applied.
+
+**Brand kit C, the Brand Builder:** four ways in on one card — the client's
+own links (websites read through search restricted to those domains; social
+profiles recorded and never opened), their files (PDF, PowerPoint, Word,
+text, images, up to 10 MB, private bucket; decks and documents read for their
+text with `fflate`, MIT), a four-step questionnaire with sliders and choice
+chips, and a reference (someone else's site or images plus "what do you like
+about it"). One Build runs at most two calls on `claude-sonnet-5` — a search
+pass over the named domains, then a schema-held draft — under one cap check,
+both logged as `brand_builder`. The draft gives a reason beside every part,
+lists what it left empty on purpose, and asks up to three follow-up questions
+with suggested answers; "Answer and rebuild" keeps those answers for later
+runs. Apply takes only the ticked parts; never-say words join the profile's
+avoid list. Choosing a caption style in the preview now saves it. The video
+render reads the workspace's kit field by field, with the sample brand only
+as the fallback for a field not yet set.

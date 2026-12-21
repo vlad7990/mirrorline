@@ -24,6 +24,8 @@
 
 import { brandKit } from '@mirrorline/mock'
 
+import { parseKit } from '../brand-kit/kit'
+
 import { BEAT_LABELS, type BeatLabel, type Segment } from './segment'
 
 /** One beat of the approved script, as the plan carries it. */
@@ -48,26 +50,42 @@ export interface BrandForRenderRequest {
   readonly brandName: string | null
   /** `rights_confirmed_at`, as an ISO date. */
   readonly confirmedOn: string
+  /** The workspace's `brand_kits` row (D219), when there is one. */
+  readonly kit?: Record<string, unknown> | null
+  /** `client_profiles.avoid` — the one never-say list (D219). */
+  readonly avoid?: readonly string[]
 }
 
 /** The `brand.json` shape `services/pipeline` validates with `parse_brand`. */
 export function brandForRender(request: BrandForRenderRequest): Record<string, unknown> {
+  /*
+   * D219: the workspace's own kit wins, field by field. The sample brand is
+   * only the fallback for a field the client has not set, so the pipeline
+   * always gets a renderable file — and stops reaching for the sample the
+   * moment the Brand kit page has an answer.
+   */
+  const kit = parseKit(request.kit ?? null)
+  const order = ['primary', 'background', 'accent', 'text'] as const
+  const kitColours = [...kit.colors].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role))
   return {
     // The client's own name when we have it, and our sample brand's label when
     // we do not — the same fallback the niche report's cover uses, and for the
     // same reason: a name we have beats no name.
     logoLabel: request.brandName?.trim() || brandKit.logoLabel,
-    colors: brandKit.colors.map((colour) => ({
-      id: colour.id,
-      name: colour.name,
-      hex: colour.hex,
-    })),
-    headingFont: brandKit.headingFont,
-    bodyFont: brandKit.bodyFont,
+    colors:
+      kitColours.length > 0
+        ? kitColours.map((colour, index) => ({ id: `${colour.role}-${index + 1}`, name: colour.name, hex: colour.hex }))
+        : brandKit.colors.map((colour) => ({
+            id: colour.id,
+            name: colour.name,
+            hex: colour.hex,
+          })),
+    headingFont: kit.headingFont ?? brandKit.headingFont,
+    bodyFont: kit.bodyFont ?? brandKit.bodyFont,
     captionStyle:
-      brandKit.captionStyles.find((style) => style.isSelected)?.id ?? 'bold-highlight',
-    wordsAlways: [...brandKit.wordsAlways],
-    wordsNever: [...brandKit.wordsNever],
+      kit.captionStyle ?? brandKit.captionStyles.find((style) => style.isSelected)?.id ?? 'bold-highlight',
+    wordsAlways: kit.wordsAlways.length > 0 ? [...kit.wordsAlways] : [...brandKit.wordsAlways],
+    wordsNever: request.avoid && request.avoid.length > 0 ? [...request.avoid] : [...brandKit.wordsNever],
     rights: {
       holder: request.rightsHolder,
       recordId: `upload-confirmation-${request.assetId}`,

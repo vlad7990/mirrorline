@@ -73,8 +73,8 @@ export function LogoColoursPanel({
         </ul>
       ) : (
         <p className="m-0 rounded-md border border-dashed border-border px-3 py-3 text-meta text-text-muted">
-          No colours yet. The Brand Builder suggests a palette from your logo, your site or a reference you like — or
-          you can set them yourself.
+          No colours yet. The Brand Builder suggests a palette from your logo, your site, your files or a reference you
+          like.
         </p>
       )}
     </Card>

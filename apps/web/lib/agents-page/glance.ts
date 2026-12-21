@@ -57,12 +57,13 @@ const GAP_MS = 30 * 60 * 1000
 function titleFor(agents: ReadonlySet<string>): string {
   if (agents.has('trend_scout')) return 'Niche Scan'
   if (agents.has('remake_producer')) return 'New video ideas'
+  if (agents.has('brand_builder')) return 'Brand kit draft'
   if (agents.has('copilot')) return 'Questions for Milo'
   if (agents.has('compliance')) return 'Checks on your ideas'
   return 'Agent work'
 }
 
-const ORDER = ['trend_scout', 'remake_producer', 'compliance', 'copilot']
+const ORDER = ['trend_scout', 'remake_producer', 'compliance', 'brand_builder', 'copilot']
 
 /** Newest session first; rows inside oldest first. */
 export function sessions(runs: readonly RunRow[]): readonly Session[] {

@@ -115,6 +115,33 @@ describe('brandForRender', () => {
   })
 })
 
+describe('brandForRender with a stored kit (D219)', () => {
+  it('uses the workspace’s own colours, style and never list over the sample', () => {
+    const brand = brandForRender({
+      rightsHolder: 'SPIK LLC',
+      assetId: ASSET_ID,
+      brandName: 'SPIK',
+      confirmedOn: '2026-12-21T00:00:00.000Z',
+      kit: {
+        colors: [
+          { name: 'Sand', hex: '#f3e9dc', role: 'background' },
+          { name: 'Orange', hex: '#ff5a1f', role: 'primary' },
+        ],
+        caption_style: 'clean-minimal',
+        words_always: ['ECU'],
+      },
+      avoid: ['cheap'],
+    }) as Record<string, unknown>
+    expect(brand.colors).toEqual([
+      { id: 'primary-1', name: 'Orange', hex: '#FF5A1F' },
+      { id: 'background-2', name: 'Sand', hex: '#F3E9DC' },
+    ])
+    expect(brand.captionStyle).toBe('clean-minimal')
+    expect(brand.wordsAlways).toEqual(['ECU'])
+    expect(brand.wordsNever).toEqual(['cheap'])
+  })
+})
+
 describe('renderPlanFor', () => {
   it('names every field read_plan requires', () => {
     const plan = renderPlanFor({
