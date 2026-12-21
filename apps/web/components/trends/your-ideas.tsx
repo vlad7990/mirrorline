@@ -48,7 +48,7 @@ export function YourIdeas({
   const counts = countByState(lines)
 
   return (
-    <Card as="section" aria-labelledby="your-ideas-heading" className="flex flex-col gap-4 p-5" id="your-ideas">
+    <Card as="section" aria-labelledby="your-ideas-heading" className="flex scroll-mt-20 flex-col gap-4 p-5" id="your-ideas">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Eyebrow>Your ideas from this scan</Eyebrow>

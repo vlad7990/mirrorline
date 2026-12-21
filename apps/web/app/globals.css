@@ -1258,3 +1258,27 @@ html[data-studio-drawer-open='true'] .milo-dock {
     animation: mirrorline-log-in var(--duration-dropdown) var(--ease-out) both;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   D210 · Niche Scan motion. A finished scan step's tick pops in once; the
+   reader who asked for less motion gets it at once. */
+@keyframes mirrorline-step-tick {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.scan-step-tick {
+  animation: mirrorline-step-tick var(--duration-dropdown) var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-step-tick {
+    animation: none;
+  }
+}

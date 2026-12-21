@@ -8,13 +8,22 @@ import { ClientProfileForm } from '@/components/trends/client-profile-form'
 import { NicheReportPanel } from '@/components/trends/niche-report-panel'
 import { RunScanForm } from '@/components/trends/run-scan-form'
 import { ScanProgress } from '@/components/trends/scan-progress'
+import {
+  NextScanLearning,
+  ScanHistoryCard,
+  ScanSummary,
+  SectionNav,
+} from '@/components/trends/scan-overview'
 import { YourIdeas } from '@/components/trends/your-ideas'
 import { readReportDrafts } from '@/lib/drafts/read-drafts'
 import { refusedBy, withheldFrom } from '@/lib/drafts/withheld'
 import { readLatestScanJob } from '@/lib/jobs/read-scan-job'
 import { isJobPending } from '@/lib/jobs/types'
 import { SAMPLE_REPORT } from '@/lib/niche-scan/canned'
-import { ideaLines } from '@/lib/trends/idea-status'
+import { readLearning } from '@/lib/review/read-review'
+import { countByState, ideaLines } from '@/lib/trends/idea-status'
+import { readScanHistoryRows, readScanStages } from '@/lib/trends/read-scan-overview'
+import { changesSinceLast, historyFrom } from '@/lib/trends/scan-history'
 import { isProfileEmpty } from '@/lib/workspace/client-profile'
 import { getOwnedWorkspace } from '@/lib/workspace/current-workspace'
 import { readClientProfile } from '@/lib/workspace/read-client-profile'
@@ -91,6 +100,17 @@ export default async function TrendsPage() {
   const reportId = reportResult?.report?.id ?? ''
   const drafts = reportId === '' ? [] : await readReportDrafts(reportId)
   const withheld = drafts === null ? null : withheldFrom(drafts)
+  const lines = drafts === null || withheld === null ? null : ideaLines(drafts, withheld, refusedBy)
+
+  // D210: the overview — what the next scan learns from, the scan history and
+  // what changed, and which stages of a running scan are done.
+  const [learning, historyRows, stages] = await Promise.all([
+    readLearning().catch(() => null),
+    readScanHistoryRows(),
+    isScanPending ? readScanStages(scanJob) : Promise.resolve(null),
+  ])
+  const changes = historyRows === null ? null : changesSinceLast(historyRows)
+  const report = reportResult?.report ?? null
 
   return (
     <div className="flex flex-col gap-6">
@@ -121,6 +141,17 @@ export default async function TrendsPage() {
         description="Each card is a recipe of beats, not someone else's video. Every remake gets a new script, your footage and a compliance check."
       />
 
+      {report === null ? null : (
+        <ScanSummary
+          changes={changes}
+          formatCount={report.findings.topFormats.length}
+          ideas={lines === null ? null : countByState(lines)}
+          scannedAt={report.completedAt ?? report.createdAt}
+          sources={report.findings.sourcesUsed}
+          timeZone={workspace?.timezone}
+        />
+      )}
+
       {/*
         V2 · the brief, above the button that spends it.
 
@@ -142,6 +173,7 @@ export default async function TrendsPage() {
         reason any of the rest of this screen has content, and until now the
         only way to start one was to call the action from code.
       */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <RunScanForm
         action={runNicheScanAction}
         defaultNiche={reportResult?.report?.niche ?? workspace?.niche ?? ''}
@@ -154,12 +186,14 @@ export default async function TrendsPage() {
          */
         isScanRunning={isScanPending}
       />
+        <NextScanLearning learning={learning} />
+      </div>
 
       {/*
         V1 · what the scan is doing, between the trigger and its result —
         which is where a reader looks after pressing the button (D119).
       */}
-      <ScanProgress job={scanJob} readFailed={jobRead === null} />
+      <ScanProgress job={scanJob} readFailed={jobRead === null} stages={stages} />
 
       {/*
         V1 · the niche report. Above the recipe cards, because the report is
@@ -227,6 +261,7 @@ export default async function TrendsPage() {
               </Link>
             </p>
           )}
+          {report === null ? null : <SectionNav />}
           <NicheReportPanel
           /*
            * The cover names the client (D122). Read here rather than in the
@@ -266,10 +301,7 @@ export default async function TrendsPage() {
              */
             ideas={
               reportResult.report === null ? undefined : (
-                <YourIdeas
-                  lines={drafts === null || withheld === null ? [] : ideaLines(drafts, withheld, refusedBy)}
-                  readFailed={drafts === null}
-                />
+                <YourIdeas lines={lines ?? []} readFailed={lines === null} />
               )
             }
           />
@@ -290,6 +322,10 @@ export default async function TrendsPage() {
         theirs. The old "No formats match these filters" went with the
         filters — it blamed a filter choice for work we had not done.
       */}
+      {historyRows === null ? null : (
+        <ScanHistoryCard changes={changes} history={historyFrom(historyRows)} timeZone={workspace?.timezone} />
+      )}
+
       {reportResult !== null && !reportResult.hasScanned ? (
         <EmptyState
           title="No scan yet"
