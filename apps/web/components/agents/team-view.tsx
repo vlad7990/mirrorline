@@ -450,7 +450,7 @@ export function YouCard({ index, ideasWaiting, toFilm }: { readonly index: numbe
   ]
   return (
     <li className="log-in stagger min-w-0" style={{ '--index': index } as CSSProperties}>
-      <Card as="article" aria-labelledby="agent-you" className="agent-card flex h-full flex-col gap-3 p-5" tone="ink">
+      <Card as="section" aria-labelledby="agent-you" className="agent-card flex h-full flex-col gap-3 p-5" tone="ink">
         <span className="text-caption font-semibold uppercase tracking-[0.06em] text-on-ink-muted">You</span>
         <div className="flex items-start gap-3">
           <span aria-hidden="true" className="agent-avatar grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-on-accent-soft">
