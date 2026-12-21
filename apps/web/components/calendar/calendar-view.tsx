@@ -25,28 +25,25 @@
 
 import type { PostStatus, ScheduledPost, WeekSchedule } from '@mirrorline/mock'
 import {
-  Button,
   Card,
   Dialog,
   DialogDescription,
   DialogTitle,
   Drawer,
   Eyebrow,
-  SegmentedControl,
   Toast,
 } from '@mirrorline/ui'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+
+import type { PathStep } from '@/lib/calendar/pipeline'
+import type { ReadyToFilm } from '@/lib/review/review-kinds'
 
 import { useIsWide } from '@/lib/motion/use-is-wide'
+
+import { PathToFirstPost } from './path-to-first-post'
+import { ToFilmTray } from './to-film-tray'
 import { useScheduleMoves } from '@/lib/studio/schedule-moves-context'
 import {
   applyMoves,
@@ -67,25 +64,11 @@ import { WeekGrid } from './week-grid'
 /** The panel opens on the second chip of tomorrow's first platform row. */
 const DEFAULT_SELECTION_INDEX = 1
 
-const APPROVAL_MODES = [
-  { value: 'each', label: 'Approve each post' },
-  { value: 'auto', label: 'Auto-approve after 24h' },
-] as const
-
-const DEFAULT_MODE = APPROVAL_MODES[0].value
-
-const MODE_NOTES: Readonly<Record<string, string>> = {
-  each: 'Nothing goes out until you approve it.',
-  auto: 'Posts go out 24 hours after we show them to you, unless you object.',
-}
-
 /** How long a confirmation stays on screen. */
 const TOAST_MS = 4000
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                     */
 /* -------------------------------------------------------------------------- */
-
-type StatusOverrides = Readonly<Record<string, PostStatus>>
 
 interface ToastState {
   readonly title: string
@@ -101,10 +84,24 @@ export interface CalendarViewProps {
   readonly schedule: WeekSchedule
   /** The same posts, flat — the panel and the counters index by them. */
   readonly posts: readonly ScheduledPost[]
+  /** D211: weeks from this one (0 is this week), for the week links. */
+  readonly weekOffset?: number
+  /** D211: what has to happen before the first post, ticked from real rows. */
+  readonly path?: readonly PathStep[]
+  /** D211: approved ideas nobody has filmed yet. */
+  readonly toFilm?: readonly ReadyToFilm[]
+  /** D211: the views and plan above the grid, rendered by the route. */
+  readonly planner?: ReactNode
 }
 
-export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: CalendarViewProps) {
-  const [overrides, setOverrides] = useState<StatusOverrides>({})
+export function CalendarView({
+  schedule: weekSchedule,
+  posts: weekPosts,
+  weekOffset = 0,
+  path = [],
+  toFilm = [],
+  planner = null,
+}: CalendarViewProps) {
   /**
    * Reschedules made in this session, keyed by post.
    *
@@ -184,27 +181,13 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
 
   const [selectedPostId, setSelectedPostId] = useState<string | null>(defaultPostId)
   const [isDrawerOpen, setDrawerOpen] = useState(false)
-  const [mode, setMode] = useState<string>(DEFAULT_MODE)
   const [toast, setToast] = useState<ToastState | null>(null)
-
-  /** Counts batch approvals rather than holding a boolean, so each one fires. */
-  const [approveAllCount, setApproveAllCount] = useState(0)
-  const batchMessageRef = useRef<HTMLParagraphElement>(null)
 
   const isWide = useIsWide()
 
-  // SC 2.4.3: once nothing is pending the "Approve all" button unmounts, and
-  // focus would land on <body>. The batch bar's own sentence is the thing that
-  // just changed, so focus moves there and it gets read out.
-  useEffect(() => {
-    if (approveAllCount === 0) return
-    batchMessageRef.current?.focus()
-  }, [approveAllCount])
-
-  const statusOf = useCallback(
-    (post: ScheduledPost): PostStatus => overrides[post.id] ?? post.status,
-    [overrides],
-  )
+  // D211: statuses are the stored ones. The screen used to hold approvals
+  // in memory that a reload threw away; approving returns with the Publisher.
+  const statusOf = useCallback((post: ScheduledPost): PostStatus => post.status, [])
 
   const handleSelect = useCallback(
     (postId: string) => {
@@ -213,16 +196,6 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
     },
     [isWide],
   )
-
-  const handleApprove = useCallback((postId: string) => {
-    setOverrides((previous) => ({ ...previous, [postId]: 'approved' }))
-    setToast({ title: 'Approved', description: 'The Publisher agent will post it at its time.' })
-  }, [])
-
-  const handleSendBack = useCallback((postId: string) => {
-    setOverrides((previous) => ({ ...previous, [postId]: 'needs-review' }))
-    setToast({ title: 'Sent back', description: 'It stays in needs review until you approve it.' })
-  }, [])
 
   /**
    * The week as the grid should draw it, with any in-flight move applied.
@@ -287,23 +260,9 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
   )
 
   const pendingTomorrow = useMemo(
-    () => tomorrowPosts.filter((post) => (overrides[post.id] ?? post.status) === 'needs-review'),
-    [overrides, tomorrowPosts],
+    () => tomorrowPosts.filter((post) => post.status === 'needs-review'),
+    [tomorrowPosts],
   )
-
-  const handleApproveAll = useCallback(() => {
-    const ids = pendingTomorrow.map((post) => post.id)
-    if (ids.length === 0) return
-    setOverrides((previous) => ({
-      ...previous,
-      ...Object.fromEntries(ids.map((id) => [id, 'approved' as const])),
-    }))
-    setToast({
-      title: `Approved ${ids.length} posts`,
-      description: `They go out on ${tomorrow ? (dayLabelByDate[tomorrow.date] ?? 'their day') : 'their day'}.`,
-    })
-    setApproveAllCount((previous) => previous + 1)
-  }, [dayLabelByDate, pendingTomorrow, tomorrow])
 
   // Read through the moves, or the panel would keep describing the day the
   // post was on before it was dragged.
@@ -316,8 +275,6 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
       post={selectedPost}
       status={statusOf(selectedPost)}
       dayLabel={dayLabelByDate[selectedPost.date] ?? ''}
-      onApprove={handleApprove}
-      onSendBack={handleSendBack}
       days={dayOptions}
       slots={timeSlotsFor(weekSchedule, selectedPost.platform)}
       onMove={handleMove}
@@ -331,32 +288,32 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Eyebrow>
-            {/* Counts read off the grid itself, so they are measured. */}
-            Publisher agent · <span className="machine">{platformCount}</span> platforms ·{' '}
-            <span className="machine">
-              {minPerDay} to {maxPerDay}
-            </span>{' '}
-            posts a day each
+            {platformCount === 0 ? (
+              // D211: "0 platforms · 0 to 0 posts a day each" described a
+              // Publisher that is not connected as one that posts nothing.
+              <>Publisher agent · not connected yet</>
+            ) : (
+              <>
+                {/* Counts read off the grid itself, so they are measured. */}
+                Publisher agent · <span className="machine">{platformCount}</span>{' '}
+                {platformCount === 1 ? 'platform' : 'platforms'} ·{' '}
+                <span className="machine">
+                  {minPerDay === maxPerDay ? maxPerDay : `${minPerDay} to ${maxPerDay}`}
+                </span>{' '}
+                posts a day each
+              </>
+            )}
           </Eyebrow>
           <h1 className="m-0 font-heading text-headline text-text">
             {firstDay ? `Week of ${firstDay.dayOfMonth} ${firstDay.monthLabel}` : 'This week'}
           </h1>
         </div>
-        <div className="flex flex-col items-start gap-1.5 lg:items-end">
-          <SegmentedControl
-            label="Approval mode"
-            items={APPROVAL_MODES.map((item) => ({ value: item.value, label: item.label }))}
-            value={mode}
-            onValueChange={setMode}
-            // At 390px the two labels do not fit on one line; wrapping keeps
-            // the page from scrolling sideways.
-            className="max-w-full flex-wrap"
-          />
-          <p className="m-0 max-w-[46ch] text-meta text-text-muted lg:text-right">
-            {MODE_NOTES[mode] ?? ''}
-          </p>
-        </div>
+        <WeekNav weekOffset={weekOffset} />
       </header>
+
+      {planner}
+
+      {platformCount === 0 && path.length > 0 ? <PathToFirstPost steps={path} /> : null}
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <Card as="section" aria-labelledby="week-grid-heading" padding="sm" className="min-w-0">
@@ -389,12 +346,15 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
           />
         </Card>
 
-        <Card as="aside" aria-labelledby="selected-post-heading" className="hidden min-w-0 xl:block">
-          <h2 id="selected-post-heading" className="sr-only">
-            Selected post
-          </h2>
-          {panel}
-        </Card>
+        <div className="flex min-w-0 flex-col gap-5">
+          <ToFilmTray ideas={toFilm} />
+          <Card as="aside" aria-labelledby="selected-post-heading" className="hidden min-w-0 xl:block">
+            <h2 id="selected-post-heading" className="sr-only">
+              Selected post
+            </h2>
+            {panel}
+          </Card>
+        </div>
       </div>
 
       {/* The ghost. `fixed` and `pointer-events-none`, so it never becomes
@@ -422,8 +382,6 @@ export function CalendarView({ schedule: weekSchedule, posts: weekPosts }: Calen
         readyCount={tomorrowPosts.length}
         pendingCount={pendingTomorrow.length}
         dayLabel={tomorrow ? (dayLabelByDate[tomorrow.date] ?? '') : ''}
-        messageRef={batchMessageRef}
-        onApproveAll={handleApproveAll}
       />
 
       {/* Below xl the same panel arrives as a focus-trapped, Escape-closable
@@ -466,62 +424,34 @@ interface BatchBarProps {
   /** How many of those still wait for a person. */
   pendingCount: number
   dayLabel: string
-  /** Takes focus when the batch button disappears from under the keyboard. */
-  messageRef: Ref<HTMLParagraphElement>
-  onApproveAll: () => void
 }
 
-/** DESIGN.md "Ink": the batch-approval bar is one of the screen's dark panels. */
-function BatchBar({
-  readyCount,
-  pendingCount,
-  dayLabel,
-  messageRef,
-  onApproveAll,
-}: BatchBarProps) {
-  // The counts come from tomorrow's chips, so the sentence changes with them
-  // rather than repeating a number from the mockup. The counts themselves are
-  // the Publisher's tally and go mono; the sentence around them is the studio
-  // talking, so it stays in Geist — DESIGN.md "Typography — two voices".
+/**
+ * DESIGN.md "Ink": tomorrow, in one sentence.
+ *
+ * D211 removed "Approve all" and the "See results" link. The button approved
+ * in memory only — a reload undid it — and then promised the Publisher would
+ * post, which no Publisher could. Approving returns with the Publisher.
+ */
+function BatchBar({ readyCount, pendingCount, dayLabel }: BatchBarProps) {
   const ready = <span className="machine">{readyCount}</span>
   const pending = <span className="machine">{pendingCount}</span>
 
-  let message: ReactNode = (
-    <>
-      Tomorrow is approved. The Publisher will post {ready} videos on {dayLabel}.
-    </>
-  )
-  if (readyCount === 0 && pendingCount === 0) {
-    /*
-     * Nothing scheduled is not an approval.
-     *
-     * The default above used to catch this, because "nothing pending" and
-     * "everything approved" are the same condition until you ask how many
-     * there are. A workspace with an empty week read: *"Tomorrow is approved.
-     * The Publisher will post 0 videos on ."* — a confident claim about work
-     * that does not exist, a count of zero presented as a result, and an
-     * empty `dayLabel` leaving the sentence unfinished, because there are no
-     * posts to take a day name from.
-     *
-     * Found by `demo-path.spec.ts` once it ran again (V1). It had been
-     * skipped in CI since `SESSION_DEPENDENT_SPECS` was introduced, which is
-     * why a malformed sentence sat on the calendar unnoticed.
-     *
-     * Same rule as the Ledger's "No weeks yet" and the alert bar in B2.4: an
-     * absence is a state of its own, and saying "0" about it is a measurement
-     * we never took.
-     */
-    message = <>Nothing is scheduled for tomorrow yet.</>
-  } else if (pendingCount > 0 && pendingCount === readyCount) {
+  // Nothing scheduled is not an approval, and "0" is not a measurement: the
+  // empty sentence `demo-path.spec.ts` guards (V1).
+  let message: ReactNode = <>Nothing is scheduled for tomorrow yet.</>
+  if (readyCount > 0 && pendingCount > 0) {
     message = (
       <>
-        Tomorrow: {ready} posts ready. All {pending} need your eye.
+        Tomorrow{dayLabel ? `, ${dayLabel}` : ''}: {ready} {readyCount === 1 ? 'post' : 'posts'}{' '}
+        scheduled, {pending} waiting for your approval.
       </>
     )
-  } else if (pendingCount > 0) {
+  } else if (readyCount > 0) {
     message = (
       <>
-        Tomorrow: {ready} posts ready, {pending} need your eye.
+        Tomorrow{dayLabel ? `, ${dayLabel}` : ''}: {ready} {readyCount === 1 ? 'post' : 'posts'}{' '}
+        scheduled.
       </>
     )
   }
@@ -534,29 +464,42 @@ function BatchBar({
       padding="none"
       className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3.5"
     >
-      <p ref={messageRef} tabIndex={-1} className="m-0 text-body">
-        {message}
-      </p>
-      <div className="flex flex-wrap items-center gap-2.5">
-        {pendingCount > 0 ? (
-          // A button label is the studio talking, so the count inside it stays
-          // in Geist even though the same figure goes mono in the sentence.
-          <Button
-            variant="primary"
-            size="md"
-            className="press bg-accent text-ink hover:bg-accent/90"
-            onClick={onApproveAll}
-          >
-            Approve all {pendingCount} for tomorrow
-          </Button>
-        ) : null}
-        <Link
-          href="/app/results"
-          className="press inline-flex min-h-11 items-center rounded-md px-4 text-label text-accent underline-offset-4 hover:underline"
-        >
-          See results
-        </Link>
-      </div>
+      <p className="m-0 text-body">{message}</p>
+      <span className="text-meta text-on-ink/70">Nothing posts until you approve it.</span>
     </Card>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Week links (D211)                                                           */
+/* -------------------------------------------------------------------------- */
+
+const NAV_LINK =
+  'press inline-flex min-h-10 items-center gap-1 rounded-md border border-border px-3 text-label text-text hover:border-primary hover:text-primary dark:hover:border-accent dark:hover:text-accent'
+
+function weekHref(offset: number): string {
+  return offset === 0 ? '/app/calendar' : `/app/calendar?week=${offset}`
+}
+
+function WeekNav({ weekOffset }: { readonly weekOffset: number }) {
+  return (
+    <nav aria-label="Weeks" className="flex items-center gap-2">
+      <Link aria-label="Previous week" className={NAV_LINK} href={weekHref(weekOffset - 1)} scroll={false}>
+        <ChevronLeft aria-hidden="true" className="size-4" />
+        <span className="hidden sm:inline">Previous</span>
+      </Link>
+      <Link
+        aria-current={weekOffset === 0 ? 'page' : undefined}
+        className={`${NAV_LINK} ${weekOffset === 0 ? 'border-primary text-primary dark:border-accent dark:text-accent' : ''}`}
+        href={weekHref(0)}
+        scroll={false}
+      >
+        This week
+      </Link>
+      <Link aria-label="Next week" className={NAV_LINK} href={weekHref(weekOffset + 1)} scroll={false}>
+        <span className="hidden sm:inline">Next</span>
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </Link>
+    </nav>
   )
 }

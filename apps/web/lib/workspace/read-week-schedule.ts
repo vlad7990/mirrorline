@@ -36,6 +36,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server-client'
 
 import { localDateIn } from './timezone'
 import {
+  addDays,
   buildWeekSchedule,
   weekEndFor,
   weekPostsFrom,
@@ -53,9 +54,26 @@ export interface WeekScheduleRead {
   readonly posts: readonly ScheduledPost[]
   /** The workspace's zone, or null when onboarding never captured one. */
   readonly timeZone: string | null
+  /** D211: weeks from this one, as asked for (0 is this week). */
+  readonly weekOffset: number
+  /** D211: the workspace's own today, or null when no zone is captured. */
+  readonly today: string | null
 }
 
-export async function readWeekSchedule(now: Date = new Date()): Promise<WeekScheduleRead> {
+/** D211: how far the calendar walks either way. */
+export const WEEK_OFFSET_MIN = -12
+export const WEEK_OFFSET_MAX = 12
+
+export function clampWeekOffset(value: unknown): number {
+  const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : Number.NaN
+  if (!Number.isFinite(parsed)) return 0
+  return Math.min(WEEK_OFFSET_MAX, Math.max(WEEK_OFFSET_MIN, parsed))
+}
+
+export async function readWeekSchedule(
+  now: Date = new Date(),
+  weekOffset = 0,
+): Promise<WeekScheduleRead> {
   const supabase = await createSupabaseServerClient()
 
   // Oldest first, matching `ensure_workspace_for_current_user` and
@@ -72,7 +90,7 @@ export async function readWeekSchedule(now: Date = new Date()): Promise<WeekSche
     typeof workspaceResult.data?.timezone === 'string' ? workspaceResult.data.timezone : null
 
   const today = timeZone === null ? null : localDateIn(timeZone, now)
-  const startDate = weekStartFor(today ?? now.toISOString().slice(0, 10))
+  const startDate = addDays(weekStartFor(today ?? now.toISOString().slice(0, 10)), weekOffset * 7)
   const endDate = weekEndFor(startDate)
 
   const postResult = await supabase
@@ -88,5 +106,5 @@ export async function readWeekSchedule(now: Date = new Date()): Promise<WeekSche
 
   const schedule = buildWeekSchedule(rows, { startDate, today })
 
-  return { schedule, posts: weekPostsFrom(schedule), timeZone }
+  return { schedule, posts: weekPostsFrom(schedule), timeZone, weekOffset, today }
 }

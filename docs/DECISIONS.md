@@ -13499,3 +13499,49 @@ D210 is the first number above every allocation.
 - **Motion:** format cards and list rows arrive in sequence (`log-in
   stagger`), and a finished step's tick pops in. Both are off under reduced
   motion.
+
+## D211 — The Calendar says only what is true, and shows the road to a first post
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved the Calendar plan in chat, and removing the auto-approve switch)
+
+**What was wrong.** Every real account's Calendar was an empty grid, because
+nothing creates a scheduled post until clips exist and the Publisher posts.
+Around that emptiness:
+
+- The header read "0 platforms · 0 to 0 posts a day each".
+- **Approve, Send back and Approve all changed the screen only.** A reload
+  undid them, and Approve then said "The Publisher agent will post it at its
+  time".
+- **"Auto-approve after 24h" was a switch with no effect.** It was never
+  saved, and it promised posts would go out without approval, which is a
+  product decision nobody had made.
+- The post panel's caption box and AI-label switch were unsaved too, and its
+  link and hashtag line came from the *sample* workspace, so a real account
+  saw the sample's hashtags.
+- There was no way to see another week.
+
+**What changed.**
+
+- **The header** says "Publisher agent · not connected yet" when nothing is
+  scheduled, and counts correctly when something is.
+- **The approve controls and the auto-approve switch are removed**, along with
+  the caption box, the switch and the sample hashtags. The panel keeps what is
+  real: the preview, the AI label stated in words (non-negotiable 4 holds),
+  and Move to…, which saves. One line says approving and captions arrive with
+  the Publisher, and that nothing posts until it is approved. The tomorrow bar
+  keeps its sentence and loses its button.
+- **"Before your first post"**, on an account with nothing scheduled: five
+  steps ticked from real rows. They are approve an idea, film and upload,
+  clips cut and checked, connect accounts, and the first post. A later stage
+  ticks the earlier ones. A step that needs video switched on says
+  "Opens soon" rather than linking to a screen that cannot use it.
+- **"To film"** beside the week: approved ideas not yet filmed, the same list
+  Review and Home show.
+- **Week links:** Previous, This week, Next, via `?week=`, clamped to twelve
+  weeks either way.
+- `readPipeline()` reads where every piece of content stands (ideas, ready to
+  film, footage, clips checked, scheduled, posted). It drives the steps now
+  and the Pipeline view next.
+
+Saving post approvals is deliberately not here: it needs a migration and
+belongs with the Publisher, since no real post can exist before it.

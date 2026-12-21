@@ -137,7 +137,7 @@ function isoFrom(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 
-function addDays(isoDate: string, days: number): string {
+export function addDays(isoDate: string, days: number): string {
   const date = utcDate(isoDate)
   date.setUTCDate(date.getUTCDate() + days)
   return isoFrom(date)
