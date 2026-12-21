@@ -1282,3 +1282,25 @@ html[data-studio-drawer-open='true'] .milo-dock {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   D216 · A live agent's dot breathes, slowly. Off under reduced motion. */
+@keyframes mirrorline-agent-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-success) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-success) 0%, transparent);
+  }
+}
+
+.agent-pulse {
+  animation: mirrorline-agent-pulse 2.4s var(--ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-pulse {
+    animation: none;
+  }
+}

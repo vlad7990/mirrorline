@@ -498,25 +498,22 @@ test('the whole demo path holds up', async ({ browser }) => {
     await expect(page.getByRole('heading', { level: 3, name, exact: true })).toBeVisible()
   }
 
-  await expect(page.getByText('Your AI team · spend this month $43 of $180 in caps')).toBeVisible()
+  // D216: no sample figures. The spend is this account's own against its one
+  // monthly cap, and the sample's "$43 of $180 in caps" never appears.
+  await expect(page.getByRole('heading', { name: 'AI spend this month' })).toBeVisible()
+  await expect(page.getByText('$43 of $180', { exact: false })).toHaveCount(0)
 
-  // Non-negotiable 6, visible: Compliance cannot be switched off. It is locked
-  // with aria-disabled rather than `disabled`, so it stays in the tab order and
-  // a keyboard user can still reach the sentence that explains why.
-  const complianceSwitch = page.getByRole('switch', { name: 'Compliance' })
-  await expect(complianceSwitch).toBeChecked()
-  await expect(complianceSwitch).toHaveAttribute('aria-disabled', 'true')
-  // Still reachable by keyboard, which is the point of aria-disabled here.
-  await complianceSwitch.focus()
-  await expect(complianceSwitch).toBeFocused()
-  // And still unswitchable: the handler returns early.
-  await complianceSwitch.click({ force: true })
-  await expect(complianceSwitch).toBeChecked()
-  await expect(
-    page.getByText(
-      "Compliance can't be turned off. Every video passes it before it can be scheduled.",
-    ),
-  ).toBeVisible()
+  // Non-negotiable 6, visible: Compliance cannot be turned off, said in words.
+  // The On/Off switches are gone (they saved nothing), so there is no switch
+  // to lock — and no agent offers one.
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  const compliance = page.getByRole('article').filter({
+    has: page.getByRole('heading', { level: 3, name: 'Compliance', exact: true }),
+  })
+  await expect(compliance).toContainText('Cannot be turned off.')
+
+  // The run log is the page's receipt.
+  await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible()
 
   await context.close()
 })
