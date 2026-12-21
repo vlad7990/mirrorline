@@ -13826,3 +13826,15 @@ gate is the widest card on the page, which is also the point — and an eighth
 card, *Your part in the loop*, names the decisions only the client makes
 (approve or decline in Review, film what was approved, connect accounts, keep
 the profile true), each linked to where it is done, with today's counts.
+
+**Brand kit A, same day (no migration):** the page reads only the workspace's
+own data. Gone from real accounts: the demo's "MT" logo, its palette, its
+coaching words, its intro and outro, and the "Consent signed 9 Nov 2026"
+record that never existed — the voice card now says "No consent on file" and
+what consent would allow. Added: a completeness ring with each piece and the
+agent that reads it; the real logo with upload, replace and remove (D185's
+action); the client profile form, the same one the Niche Scan uses, as "What
+the agents know about you"; words with the client's never-use list beside our
+locked rules; and a 9:16 phone preview whose caption lands word by word in the
+chosen style, coloured from the kit or a neutral ink. The kit's own fields
+read from `brand_kits`, and read as empty until #140's migration is applied.
