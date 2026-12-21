@@ -1,10 +1,15 @@
 import { PageHeader } from '@mirrorline/ui'
 import type { Metadata } from 'next'
 
+import { approveDraft } from '@/app/app/(studio)/trends/draft-actions'
+import { ApprovalCard, BoardHeader, BoardPill, CardStatus } from '@/components/agents/board-view'
+import { FlowMap } from '@/components/agents/flow-map'
 import { ActivityLog, AgentCard, SpendHeader, TeamLoop, WaitingOnYou } from '@/components/agents/team-view'
 import { PrintButton } from '@/components/studio/print-button'
+import { deriveBoard, headerSummary, type AgentBoard } from '@/lib/agents-page/board'
+import { DEPARTMENTS, handoffsFrom } from '@/lib/agents-page/flow'
 import { readAgents } from '@/lib/agents-page/read-agents'
-import { filterRuns, monthFor, ROSTER, stateOf, type AgentState } from '@/lib/agents-page/roster'
+import { filterRuns, monthFor, ROSTER, stateOf, type AgentKey, type AgentState } from '@/lib/agents-page/roster'
 
 export const metadata: Metadata = { title: 'Agents' }
 
@@ -17,14 +22,14 @@ function one(params: Params, key: string): string | null {
 }
 
 /**
- * S8 · Agents (D216).
+ * S8 · Agents (D216, board added in D217).
  *
- * The page used to draw `@mirrorline/mock`'s team for every account. It now
- * shows this account's real team: spend against the one monthly cap, each
- * agent's honest state, its runs and cost this month from `agent_runs`, its
- * latest real work, what it never does, what waits on the client, and the
- * run log itself. The On/Off switches are gone: they saved nothing and no
- * agent read them. A real pause is a separate, migration-gated change.
+ * D216 made the page honest: real spend, real runs, what each agent never
+ * does. D217 adds the live board on top, from the Agent Page spec of
+ * 21 December: one derivation of each agent's state feeding the header line,
+ * the flow map and the cards; a flow map whose pulses are real handoffs from
+ * the run log; cards grouped by department; and the Compliance approval card,
+ * which approves through the same action Review uses.
  */
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams
@@ -38,11 +43,26 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   const runs = data.runs
   const agentsInLog = runs === null ? [] : [...new Set(runs.map((row) => row.agent))]
 
+  const running = new Set<AgentKey>(
+    ROSTER.filter((agent) => {
+      const state = states[agent.key]
+      return state === 'live' || state === 'partly-live'
+    }).map((agent) => agent.key),
+  )
+  const inputs = { running, jobs: data.jobs, waiting: data.waitingIdeas ?? [], runs: runs ?? [] }
+  const boards: Record<string, AgentBoard> = Object.fromEntries(
+    ROSTER.map((agent) => [agent.key, deriveBoard(agent.key, inputs)]),
+  )
+  const summary = headerSummary(Object.values(boards))
+  const handoffs = handoffsFrom(runs ?? [])
+  const lastHandoff = handoffs[handoffs.length - 1] ?? null
+  const complianceWaiting = boards.compliance?.state === 'waiting'
+
   return (
     <div className="flex min-w-0 flex-col gap-6" data-print-region>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeader
-          description="What each agent does, what it never does, what it has done for you this month, and what it is waiting on."
+          description="What each agent is doing now, what it never does, what it has done for you this month, and what it is waiting on."
           eyebrow="Your AI team"
           title="Seven agents, one loop"
         />
@@ -51,31 +71,74 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         </span>
       </div>
 
+      <BoardHeader
+        lastHandoff={lastHandoff}
+        readAt={data.readAt}
+        summary={summary}
+        timeZone={data.timeZone}
+        workspaceName={data.workspaceName}
+      />
+
+      {complianceWaiting && data.waitingIdeas ? <ApprovalCard approve={approveDraft} ideas={data.waitingIdeas} /> : null}
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <SpendHeader capUsd={data.capUsd} monthUsd={data.monthUsd} />
         <WaitingOnYou ideas={data.waiting.ideas} next={data.waiting.next} toFilm={data.waiting.toFilm} />
       </div>
 
-      <TeamLoop states={states} />
+      <section aria-label="How work moves between your agents" className="hidden rounded-lg border border-border bg-surface p-4 md:block">
+        <FlowMap
+          events={handoffs}
+          nodes={ROSTER.map((agent) => ({ key: agent.key, name: agent.name, state: boards[agent.key]?.state ?? 'idle' }))}
+        />
+        <p className="m-0 mt-2 text-caption text-text-muted">
+          A dot travels a line only when one agent really hands work to the next. A still map means nothing
+          is moving right now. Every path to the Publisher passes through Compliance.
+        </p>
+      </section>
+      <div className="md:hidden">
+        <TeamLoop states={states} />
+      </div>
 
-      <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3" aria-label="The seven agents">
-        {ROSTER.map((agent, index) => (
-          <AgentCard
-            agent={agent}
-            index={index}
-            key={agent.key}
-            lastWork={data.lastWork[agent.key] ?? null}
-            month={runs === null ? null : monthFor(agent.key, runs)}
-            state={states[agent.key] ?? 'not-built'}
-          />
-        ))}
-      </ul>
+      {DEPARTMENTS.map((department) => {
+        const agents = ROSTER.filter((agent) => department.agents.includes(agent.key))
+        const gate = department.key === 'gate'
+        return (
+          <section aria-labelledby={`dept-${department.key}`} className="flex flex-col gap-3" key={department.key}>
+            <h2
+              className={`m-0 text-caption font-semibold uppercase tracking-[0.06em] ${gate ? 'text-text' : 'text-text-muted'}`}
+              id={`dept-${department.key}`}
+            >
+              {department.name}
+              {gate ? ' · nothing reaches you or the Publisher without it' : ''}
+            </h2>
+            <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3" aria-label={`${department.name} agents`}>
+              {agents.map((agent) => {
+                const board = boards[agent.key] as AgentBoard
+                return (
+                  <AgentCard
+                    agent={agent}
+                    index={ROSTER.indexOf(agent)}
+                    key={agent.key}
+                    lastWork={data.lastWork[agent.key] ?? null}
+                    month={runs === null ? null : monthFor(agent.key, runs)}
+                    pill={<BoardPill state={board.state} />}
+                    state={states[agent.key] ?? 'not-built'}
+                    status={<CardStatus board={board} timeZone={data.timeZone} />}
+                  />
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
 
       <ActivityLog
         agent={agentFilter}
         agents={agentsInLog}
         outcome={outcomeFilter}
         rows={runs === null ? null : filterRuns(runs, agentFilter, outcomeFilter)}
+        timeZone={data.timeZone}
         total={runs?.length ?? 0}
       />
     </div>

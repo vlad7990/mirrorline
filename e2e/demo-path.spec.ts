@@ -512,6 +512,16 @@ test('the whole demo path holds up', async ({ browser }) => {
   })
   await expect(complianceCard).toContainText('Cannot be turned off.')
 
+  // The board (D217): one derivation feeds the header line, the map and the
+  // cards, so the header counts all seven, and no rendered text carries
+  // internal vocabulary, a model name or an id.
+  await expect(page.getByTestId('board-summary')).toContainText('7 agents')
+  await expect(page.getByTestId('flow-map')).toBeVisible()
+  const text = await page.locator('main').innerText()
+  for (const word of [/\bmanifest\b/i, /\bworker\b/i, /\bclaude-/i, /\bsonnet\b/i, /[0-9a-f]{8}-[0-9a-f]{4}-/i]) {
+    expect(text).not.toMatch(word)
+  }
+
   // The run log is the page's receipt.
   await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible()
 

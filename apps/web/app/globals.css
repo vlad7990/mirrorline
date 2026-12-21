@@ -1304,3 +1304,14 @@ html[data-studio-drawer-open='true'] .milo-dock {
     animation: none;
   }
 }
+
+/* Agent board (D217): an indeterminate bar only while working with no step
+   count, and a flash on the node that received a handoff. Both stop for
+   reduced motion; the flash is a colour change, not movement. */
+.board-indeterminate > div { animation: board-slide 1.4s ease-in-out infinite; }
+@keyframes board-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.flow-flash { animation: flow-flash 0.9s ease-out; }
+@keyframes flow-flash { 0% { opacity: 0.2; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .board-indeterminate > div { animation: none; transform: none; }
+}
