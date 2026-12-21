@@ -13582,3 +13582,16 @@ own data can back:
   does.
 - A week with nothing scheduled draws a baseline, not a gold sliver that
   read as a scheduled post.
+
+## D213 — Studio decision range, and scans limited by the spending cap only
+
+**Date:** 20 December 2026 · **Owner:** Vlad (both answered in chat)
+
+- **Studio work takes D210–D229**, written into `CLAUDE.md` beside the other
+  ranges. D191 and D192 (Review, 20 December) collide with PLATFORM's block
+  and are left as written rather than renumbered: other documents already
+  cite them.
+- **No per-plan scan limit for now.** A studio client may run Niche Scans
+  until the account's monthly agent spending cap is reached; the cap refuses
+  the next scan at no cost and says so. Revisit when plans and billing are
+  live.
