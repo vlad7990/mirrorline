@@ -13545,3 +13545,29 @@ Around that emptiness:
 
 Saving post approvals is deliberately not here: it needs a migration and
 belongs with the Publisher, since no real post can exist before it.
+
+**Part 2 — views, plan and key dates (same decision, second pull request).**
+Modelled on the calendars reviewers rank highest (Later, Buffer, Sprout
+Social, Planable, Metricool), each pattern limited to what this account's
+own data can back:
+
+- **Week, Month and Pipeline views** (`?view=`), like Sprout's and Buffer's
+  List, Week, Month and Board views. Pipeline runs from idea to posted, so an
+  account that has not posted yet sees all its work in motion.
+- **Your posting plan** comes from the newest complete Niche Scan's posting
+  patterns. A stated weekly cadence becomes a plan at its low end
+  (`planFromPatterns`); SPIK's "3 to 5 short videos per week" becomes three.
+  It is labelled industry guidance where it came from guides. There is no
+  best-time claim: that needs this account's own posting history.
+- **Four weeks planned against scheduled** (Sprout's volume bars), with
+  "N to fill" per week.
+- **Key dates:** US holidays and shopping days, computed for any year rather
+  than listed. They appear beside the plan and in the month cells. A
+  client's own dates need calendar notes, which need a table and are left
+  for the label-gated change.
+- **Month view** draws posts as platform dots, open plan slots as dashed
+  boxes on days ahead, and key dates by name.
+- **Platform filter** on the week, shown only when there is more than one
+  platform row. **No format filter**: `scheduled_posts` carries no format, and
+  inventing one per post would be a guess.
+- **Print or save as PDF** for every view.
