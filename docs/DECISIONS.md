@@ -13595,3 +13595,23 @@ own data can back:
   until the account's monthly agent spending cap is reached; the cap refuses
   the next scan at no cost and says so. Revisit when plans and billing are
   live.
+## D214 — Calendar notes, and a filming day for an approved idea
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved building both; the migration goes live with his label)
+
+- **`calendar_notes`**: the client's own key dates — event, promo, season or
+  reminder — from a month back to a year ahead, up to 80 characters. Sprout's
+  calendar notes are the model. They show in "Key dates ahead" beside the US
+  dates, marked "Yours", with a remove button, and in the month cells.
+  Nothing posts from a note.
+- **`drafts.film_on`**: the day the client plans to film an approved idea.
+  It is set from the To film tray ("Plan a filming day"), can be changed or
+  cleared at any time, and shows in the tray, the month view ("Film: …") and
+  the pipeline. It is a plan, not a schedule. It is set with a date picker
+  rather than drag and drop: the week grid's rows are platforms, which an
+  idea does not have yet, and a picker works from the keyboard and on a phone.
+- **Same shape as D189 and D192.** Both tables are select-only to members.
+  Every write goes through a `security definer` function
+  (`add_calendar_note`, `delete_calendar_note`, `set_film_day`) that checks
+  membership and validates the input. The server actions take the workspace
+  from the session, never from the browser. Additive only.

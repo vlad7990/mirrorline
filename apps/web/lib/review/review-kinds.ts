@@ -111,4 +111,6 @@ export interface ReadyToFilm {
   readonly hook: string | null
   readonly footage: readonly string[]
   readonly approvedAt: string | null
+  /** D214: the day the client plans to film it, or null. */
+  readonly filmOn?: string | null
 }

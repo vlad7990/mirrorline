@@ -92,6 +92,8 @@ export interface CalendarViewProps {
   readonly toFilm?: readonly ReadyToFilm[]
   /** D211: the views and plan above the grid, rendered by the route. */
   readonly planner?: ReactNode
+  /** D214: the earliest day a filming day may be set to. */
+  readonly minFilmDate?: string
 }
 
 export function CalendarView({
@@ -101,6 +103,7 @@ export function CalendarView({
   path = [],
   toFilm = [],
   planner = null,
+  minFilmDate = '',
 }: CalendarViewProps) {
   /**
    * Reschedules made in this session, keyed by post.
@@ -347,7 +350,7 @@ export function CalendarView({
         </Card>
 
         <div className="flex min-w-0 flex-col gap-5">
-          <ToFilmTray ideas={toFilm} />
+          <ToFilmTray ideas={toFilm} minDate={minFilmDate} />
           <Card as="aside" aria-labelledby="selected-post-heading" className="hidden min-w-0 xl:block">
             <h2 id="selected-post-heading" className="sr-only">
               Selected post

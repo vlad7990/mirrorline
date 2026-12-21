@@ -15,7 +15,8 @@ import { monthAt, monthGrid } from '@/lib/calendar/month'
 import { pathToFirstPost } from '@/lib/calendar/pipeline'
 import { plannedWeekdays } from '@/lib/calendar/plan'
 import { readPipeline } from '@/lib/calendar/read-pipeline'
-import { readPostingPlan, readPostsBetween, weekLoads } from '@/lib/calendar/read-plan'
+import { datedLines } from '@/lib/calendar/notes'
+import { readCalendarNotes, readPostingPlan, readPostsBetween, weekLoads } from '@/lib/calendar/read-plan'
 import { readReadyToFilmList } from '@/lib/review/read-review'
 import { isVideoEnabled } from '@/lib/video/feature-flag'
 import { readShellFacts } from '@/lib/workspace/read-shell'
@@ -73,14 +74,19 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // Four weeks from the week on screen, against the plan.
   const firstDate = week.schedule.days[0]?.date ?? (today ?? new Date().toISOString().slice(0, 10))
   const fourWeeksEnd = addDays(firstDate, 27)
-  const [nearPosts] = await Promise.all([readPostsBetween(firstDate, fourWeeksEnd)])
+  const datesFrom = today ?? firstDate
+  const datesTo = addDays(datesFrom, 27)
+  const [nearPosts, nearNotes] = await Promise.all([
+    readPostsBetween(firstDate, fourWeeksEnd),
+    readCalendarNotes(datesFrom, datesTo),
+  ])
   const loads = weekLoads(firstDate, 4, plan?.perWeek ?? 0, nearPosts)
-  const keyDatesAhead = keyDatesBetween(today ?? firstDate, addDays(today ?? firstDate, 27))
+  const datesAhead = datedLines(nearNotes, keyDatesBetween(datesFrom, datesTo))
 
   const planner = (
     <div className="flex flex-col gap-4">
       <ViewTabs current={view} />
-      <PlanCard keyDates={keyDatesAhead} loads={loads} plan={plan} />
+      <PlanCard addFrom={aheadFrom} dates={datesAhead} loads={loads} plan={plan} />
     </div>
   )
 
@@ -97,11 +103,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     const weeks = monthGrid(year, month)
     const start = weeks[0]?.[0]?.date ?? firstDate
     const end = weeks.at(-1)?.[6]?.date ?? firstDate
-    const posts = await readPostsBetween(start, end)
+    const [posts, monthNotes] = await Promise.all([readPostsBetween(start, end), readCalendarNotes(start, end)])
+    const filmDays = toFilm.flatMap((idea) =>
+      idea.filmOn && idea.filmOn >= start && idea.filmOn <= end
+        ? [{ id: idea.id, date: idea.filmOn, title: idea.title }]
+        : [],
+    )
     return (
       <div className="flex min-w-0 flex-col gap-5" data-print-region>
         <MonthView
           aheadFrom={aheadFrom}
+          filmDays={filmDays}
+          notes={monthNotes}
           planner={
             <>
               {planner}
@@ -142,6 +155,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         posts={posts}
         schedule={schedule}
         toFilm={toFilm}
+        minFilmDate={aheadFrom}
         weekOffset={weekOffset}
       />
     </div>

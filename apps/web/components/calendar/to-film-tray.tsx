@@ -5,12 +5,21 @@ import type { CSSProperties } from 'react'
 
 import type { ReadyToFilm } from '@/lib/review/review-kinds'
 
+import { FilmDayPicker } from './film-day-picker'
+
 /**
  * "To film" (D211): the approved ideas beside the week, like Buffer's ideas
  * waiting to be scheduled — so the calendar shows what is coming before
  * anything is scheduled.
  */
-export function ToFilmTray({ ideas }: { readonly ideas: readonly ReadyToFilm[] }) {
+export function ToFilmTray({
+  ideas,
+  minDate,
+}: {
+  readonly ideas: readonly ReadyToFilm[]
+  /** The earliest day a filming day can be (D214). */
+  readonly minDate: string
+}) {
   return (
     <Card as="section" aria-labelledby="to-film-heading" className="flex flex-col gap-3 p-5">
       <div className="flex items-center gap-2">
@@ -38,6 +47,7 @@ export function ToFilmTray({ ideas }: { readonly ideas: readonly ReadyToFilm[] }
                   {idea.footage.length} shots on the list
                 </span>
               ) : null}
+              <FilmDayPicker draftId={idea.id} filmOn={idea.filmOn ?? null} minDate={minDate} title={idea.title} />
             </li>
           ))}
         </ul>

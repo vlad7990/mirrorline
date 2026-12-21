@@ -3,6 +3,7 @@ import 'server-only'
 import { createSupabaseServerClient } from '@/lib/supabase/server-client'
 import { addDays } from '@/lib/workspace/week-schedule'
 
+import { isNoteKind, type CalendarNote } from './notes'
 import { planFromPatterns, type PostingPlan, type WeekLoad } from './plan'
 
 /** The plan from the newest complete Niche Scan, or null. */
@@ -63,4 +64,22 @@ export function weekLoads(
       scheduled: posts.filter((post) => post.scheduled_date >= from && post.scheduled_date <= to).length,
     }
   })
+}
+
+/** The client's own notes dated in [start, end] (D214), or [] on a failed read. */
+export async function readCalendarNotes(start: string, end: string): Promise<readonly CalendarNote[]> {
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase
+    .from('calendar_notes')
+    .select('id, note_date, title, kind')
+    .gte('note_date', start)
+    .lte('note_date', end)
+    .order('note_date', { ascending: true })
+  if (error) return []
+  return ((data ?? []) as { id: string; note_date: string; title: string; kind: string }[]).map((row) => ({
+    id: row.id,
+    date: row.note_date,
+    title: row.title,
+    kind: isNoteKind(row.kind) ? row.kind : 'event',
+  }))
 }
