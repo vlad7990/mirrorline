@@ -23,8 +23,9 @@
  * false no matter what the database stored.
  */
 
-import { Card, Eyebrow, LogoWordmark, StoryboardFrames } from '@mirrorline/ui'
+import { Card, Eyebrow, LogoWordmark } from '@mirrorline/ui'
 import { ExternalLink } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 // The one way the "Sample data" label gets drawn, per its own header: "so it
 // reads the same everywhere and is easy to audit". A second badge for the
@@ -38,7 +39,6 @@ import { SourceList } from '@/components/report/source-list'
 import { PrintButton } from '@/components/studio/print-button'
 import { isStatedHook, shortSourceNote } from '@/components/trends/example-card'
 import { FirstVideos } from '@/components/trends/first-videos'
-import { storyboardFromBeats } from '@/components/trends/trend-beats'
 import type { WithheldIdea } from '@/lib/drafts/withheld'
 import { SAMPLE_REPORT_LABEL, SAMPLE_REPORT_NOTE } from '@/lib/niche-scan/canned'
 import {
@@ -59,6 +59,7 @@ import {
   fitBand,
   reportTitle,
 } from '@/lib/report/view-model'
+import { repairCut } from '@/lib/text/clip'
 import { formatReportDate } from '@/lib/workspace/timezone'
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -93,7 +94,17 @@ interface NicheReportPanelProps {
    * refusals have to agree. The panel does not interpret it.
    */
   readonly withheld?: readonly WithheldIdea[] | null
+  /**
+   * D210: on screen, the ideas as a short status strip instead of the full
+   * briefs, which Review already shows. The full briefs still print, so the
+   * PDF a prospect receives is unchanged.
+   */
+  readonly ideas?: ReactNode
 }
+
+/** The parser's caps on these two fields (`report.ts`), for `repairCut`. */
+const FIT_REASON_CAP = 240
+const BRAND_RISK_CAP = 200
 
 
 /**
@@ -251,7 +262,7 @@ function ListCard({ title, items }: { title: string; items: readonly Claim[] }) 
               {item.brandRisk ? (
                 <span className="mt-1 block text-meta text-text-muted">
                   <span className="font-medium text-text">Optional · brand risk: </span>
-                  {item.brandRisk}
+                  {repairCut(item.brandRisk, BRAND_RISK_CAP)}
                 </span>
               ) : null}
             </span>
@@ -308,32 +319,24 @@ function FormatCard({ format }: { format: FormatFinding }) {
         own profile, which also makes it checkable when it is wrong.
       */}
       {format.fitReason ? (
-        <p className="m-0 text-meta text-text-muted">{format.fitReason}</p>
+        <p className="m-0 text-meta text-text-muted">{repairCut(format.fitReason, FIT_REASON_CAP)}</p>
       ) : null}
 
       <p className="m-0 text-body text-text">{format.whyItWorks}</p>
 
+      {/*
+        D210: the beats once, as a numbered list. The storyboard frames above
+        it repeated the same beats cut to three words ("Open on the…").
+      */}
       {format.beats.length > 0 ? (
-        <>
-          {/*
-            Screen only. The frames are an abstraction of a recipe whose text
-            is listed in full underneath, and on paper they are four filled
-            near-black rectangles per format — a page of toner spent on
-            decoration the reader already has in words.
-          */}
-          <StoryboardFrames
-            beats={storyboardFromBeats(format.beats)}
-            data-print-hide
-            label={`Beats of ${format.name}`}
-          />
-          <ol className="m-0 list-none space-y-1 p-0 text-meta text-text-muted">
-            {format.beats.map((beat, index) => (
-              <li key={beat}>
-                {index + 1}. {beat}
-              </li>
-            ))}
-          </ol>
-        </>
+        <ol className="m-0 list-none space-y-1 p-0 text-meta text-text-muted">
+          {format.beats.map((beat, index) => (
+            <li className="flex gap-2" key={beat}>
+              <span className="machine shrink-0 text-primary dark:text-accent">{index + 1}</span>
+              <span>{beat}</span>
+            </li>
+          ))}
+        </ol>
       ) : null}
     </Card>
   )
@@ -446,6 +449,7 @@ export function NicheReportPanel({
   clientName,
   timeZone,
   withheld = null,
+  ideas,
 }: NicheReportPanelProps) {
   const examples = rankExamples(findings.examples)
 
@@ -632,9 +636,21 @@ export function NicheReportPanel({
         </Card>
       ) : null}
 
-      {findings.sourcesUsed.length > 0 ? <SourceList sources={findings.sourcesUsed} /> : null}
+      {findings.sourcesUsed.length > 0 ? (
+        <SourceList examples={findings.examples} sources={findings.sourcesUsed} />
+      ) : null}
 
-      <FirstVideos ideas={findings.firstVideos} niche={niche} withheld={withheld} />
+      {ideas === undefined ? (
+        <FirstVideos ideas={findings.firstVideos} niche={niche} withheld={withheld} />
+      ) : (
+        <>
+          <div data-print-hide>{ideas}</div>
+          {/* The full briefs, on paper only (D210). */}
+          <div className="hidden" data-print-block>
+            <FirstVideos ideas={findings.firstVideos} niche={niche} withheld={withheld} />
+          </div>
+        </>
+      )}
     </section>
   )
 }

@@ -1,6 +1,7 @@
 import { Card, Eyebrow } from '@mirrorline/ui'
 
 import type { ReportSource } from '@/lib/niche-scan/report'
+import { sourceLabel } from '@/lib/report/source-label'
 
 /**
  * Every page a scan read, numbered, with its kind beside it.
@@ -31,7 +32,15 @@ const SOURCE_KIND_LABELS: Record<ReportSource['kind'], string> = {
   guide: 'guide',
 }
 
-export function SourceList({ sources }: { sources: readonly ReportSource[] }) {
+export function SourceList({
+  sources,
+  examples = [],
+}: {
+  sources: readonly ReportSource[]
+  /** D210: the report's examples, so an untitled post can be named by its format. */
+  examples?: readonly { readonly url: string; readonly formatName: string }[]
+}) {
+  const formatByUrl = new Map(examples.map((example) => [example.url, example.formatName]))
   return (
     <Card className="p-5">
       <Eyebrow>Sources</Eyebrow>
@@ -41,7 +50,9 @@ export function SourceList({ sources }: { sources: readonly ReportSource[] }) {
         the niche — industry guidance, not evidence that a format is working.
       </p>
       <ol className="mt-3 space-y-2 text-meta text-text-muted">
-        {sources.map((source, index) => (
+        {sources.map((source, index) => {
+          const label = sourceLabel(source, formatByUrl)
+          return (
           <li className="flex gap-2" key={source.url}>
             <span className="machine shrink-0 text-text-muted">{index + 1}.</span>
             <span className="min-w-0">
@@ -51,15 +62,16 @@ export function SourceList({ sources }: { sources: readonly ReportSource[] }) {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                {source.title}
+                {label.title}
               </a>{' '}
-              <span className="text-text-muted">{source.domain}</span>{' '}
+              {label.showDomain ? <span className="text-text-muted">{source.domain}</span> : null}{' '}
               <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-caption text-on-neutral-soft">
                 {SOURCE_KIND_LABELS[source.kind]}
               </span>
             </span>
           </li>
-        ))}
+          )
+        })}
       </ol>
     </Card>
   )

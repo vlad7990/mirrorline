@@ -13433,3 +13433,45 @@ pull request.
 
 **Migration `20261220210000_draft_undo_and_revise` (additive).** One nullable
 column and two functions.
+
+## D210 — Niche Scan tells the truth about each idea, and Review is where they are decided
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved items 1–5 of the Niche Scan plan in chat)
+
+**Number.** Taken outside any allocated range, and flagged to Vlad: the studio
+sessions that wrote D185–D192 ran past SCAN's D170–D189, and D191–D192 now
+collide with PLATFORM's D191–D209 (PR #101). This session needs its own block;
+D210 is the first number above every allocation.
+
+**What was wrong.**
+
+- **A client's decline read as a check's refusal.** Review's decline sets the
+  same `rejected` status an agent's refusal does, so SPIK's declined ABS idea
+  appeared on the Niche Scan page as "withheld by the fact check", with the
+  whole brief printed as the "reason", and the approve list called it
+  "Sent back".
+- **Stored text cut mid-word.** The report parser caps fields with a plain
+  `slice`; SPIK's brand-risk note ended "since SPI".
+- **Untitled posts.** Sources whose title fell back to the domain printed as
+  "tiktok.com tiktok.com post".
+- **Everything twice.** The beats printed as cut-off storyboard chips and
+  again as a list; the three ideas printed in full and again in an approve
+  list that duplicated Review.
+
+**What changed.**
+
+- `readReportDrafts` reads `draft_feedback` and marks a client's decline
+  (`clientDecline`). `withheldFrom` excludes it, and caps a reason at one line
+  (`clipText`), so a stored brief can never print as a reason again.
+- `repairCut` drops the broken last word of a field that hit its cap and
+  marks the cut with an ellipsis. Display only: `report.ts` is under the scan
+  eval gate (D134), so the cap itself is a separate, gated change.
+- `sourceLabel` names an untitled post by its platform and, when the same URL
+  is an example, by the format it shows ("TikTok post · Board-level
+  diagnose-and-repair reveal"). Shared with the $79 report's source list.
+- Format cards print the beats once, as a numbered list.
+- **Your ideas from this scan** replaces the full briefs and the approve
+  list on screen: each idea with where it stands (Waiting for you, Ready to
+  film, You declined · reasons, Held back by an agent · reason) and a link to
+  Review. The full briefs still print, so the PDF is unchanged. The sample
+  report keeps its full briefs, since a new workspace has nothing in Review.

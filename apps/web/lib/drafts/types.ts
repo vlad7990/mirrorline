@@ -41,6 +41,12 @@ export type DraftKind = 'video-idea' | 'remake-script'
 
 const KINDS: readonly DraftKind[] = ['video-idea', 'remake-script']
 
+/** D210: the client's own "no" from Review, with its reasons. */
+export interface ClientDecline {
+  readonly reasons: readonly string[]
+  readonly note: string | null
+}
+
 export interface DraftSummary {
   readonly id: string
   readonly kind: DraftKind
@@ -72,6 +78,12 @@ export interface DraftSummary {
   readonly attempts: number
   /** ISO-8601, UTC. Null until somebody approves it. */
   readonly approvedAt: string | null
+  /**
+   * D210: set when the client declined this draft in Review. Their decline
+   * sets the same `rejected` status an agent's refusal does, so without this
+   * the report counted a client's "no" as a check that refused the idea.
+   */
+  readonly clientDecline: ClientDecline | null
 }
 
 /**
@@ -105,6 +117,7 @@ export function parseDraft(value: unknown): DraftSummary | null {
     body: typeof row.body === 'string' && row.body.trim() !== '' ? row.body.trim() : null,
     attempts: typeof row.attempts === 'number' ? row.attempts : 1,
     approvedAt: typeof row.approved_at === 'string' ? row.approved_at : null,
+    clientDecline: null,
   }
 }
 

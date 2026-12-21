@@ -42,6 +42,7 @@ function draft(over: Partial<DraftSummary>): DraftSummary {
     body: 'the judged text',
     attempts: 1,
     approvedAt: null,
+    clientDecline: null,
     ...over,
   }
 }
