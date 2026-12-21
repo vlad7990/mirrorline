@@ -237,7 +237,13 @@ function str(value: unknown, max = 400): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
   if (trimmed.length === 0) return null
-  return trimmed.slice(0, max)
+  if (trimmed.length <= max) return trimmed
+  // D212: a cap lands on a word boundary and says it cut. A plain `slice`
+  // printed SPIK's brand-risk note ending "since SPI".
+  const cut = trimmed.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  const head = space > max * 0.6 ? cut.slice(0, space) : cut
+  return `${head.replace(/[\s,;:—–-]+$/, '')}…`
 }
 
 function strList(value: unknown, max: number): readonly string[] {

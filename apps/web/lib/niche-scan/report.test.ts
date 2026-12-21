@@ -19,6 +19,7 @@ import {
   fitPercent,
   isStorableSourceUrl,
   normaliseFit,
+  parseClaim,
   parseExample,
   reviewReport,
   parseSources,
@@ -391,5 +392,25 @@ describe('the sample is judged by the real gate (V3, D126)', () => {
         'your own last 90 posts',
       ])
     }
+  })
+})
+
+describe('field caps cut at a word (D212)', () => {
+  test('a long brand-risk note ends on a whole word with an ellipsis', () => {
+    const note = `${'framing this content needs care '.repeat(10)}since SPIK must never suggest it`
+    const claim = parseClaim({
+      text: 'BMW module faults as standalone topics',
+      basis: 'posts',
+      brandRisk: note,
+    })
+    const risk = claim?.brandRisk ?? ''
+    expect(risk.length).toBeLessThanOrEqual(200)
+    expect(risk.endsWith('…')).toBe(true)
+    expect(risk.slice(0, -1).endsWith(' ')).toBe(false)
+    expect(note.startsWith(risk.slice(0, -1))).toBe(true)
+  })
+
+  test('text under the cap is untouched', () => {
+    expect(parseClaim({ text: 'Short.', basis: 'posts' })?.text).toBe('Short.')
   })
 })

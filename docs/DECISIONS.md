@@ -13583,6 +13583,17 @@ own data can back:
 - A week with nothing scheduled draws a baseline, not a gold sliver that
   read as a scheduled post.
 
+## D212 — The report parser cuts long text at a word, and says it cut
+
+**Date:** 20 December 2026 · **Owner:** Vlad (approved; ran the scan eval)
+
+`str()` in `lib/niche-scan/report.ts` capped every field with a plain
+`slice`, so a cap could land mid-word: SPIK's brand-risk note was stored
+ending "since SPI". It now cuts at the last word boundary within the cap
+(unless that would drop more than 40% of it) and ends with "…". Caps are
+unchanged. D210's display-time `repairCut` stays for reports stored before
+this; on new ones it has nothing to do. This touches `report.ts`, so it is
+gated by D134's `pnpm eval:scan`, whose summary is on the pull request.
 ## D213 — Studio decision range, and scans limited by the spending cap only
 
 **Date:** 20 December 2026 · **Owner:** Vlad (both answered in chat)
