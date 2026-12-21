@@ -15,7 +15,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { streamLeg } from './stream-leg'
+import { billedSearches, streamLeg } from './stream-leg'
 
 type Listener = (...args: readonly unknown[]) => void
 
@@ -189,7 +189,7 @@ describe('the search ceiling is global across attempts', () => {
     })
 
     // Act
-    stream.emit('contentBlock', { type: 'server_tool_use' })
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'web_search' })
     await vi.advanceTimersByTimeAsync(0)
     const outcome = await pending
 
@@ -211,8 +211,8 @@ describe('the search ceiling is global across attempts', () => {
       searchCeiling: 3,
     })
 
-    stream.emit('contentBlock', { type: 'server_tool_use' })
-    stream.emit('contentBlock', { type: 'server_tool_use' })
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'web_search' })
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'web_search' })
     await vi.advanceTimersByTimeAsync(0)
 
     const settled = await Promise.race([
@@ -223,6 +223,38 @@ describe('the search ceiling is global across attempts', () => {
 
     stream.abort()
     await pending.catch(() => undefined)
+  })
+
+  test('the code that filters results does not count, live or in the total', async () => {
+    const stream = stubStream()
+    const pending = streamLeg({
+      ...BASE,
+      client: clientFor(stream),
+      deadlineAt: Date.now() + 600_000,
+      tools: SEARCH_TOOLS,
+      searchCeiling: 2,
+    })
+
+    // One search and three filter runs: the old counter stopped here.
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'code_execution' })
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'web_search' })
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'code_execution' })
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'code_execution' })
+    await vi.advanceTimersByTimeAsync(0)
+    const settled = await Promise.race([pending.then((outcome) => outcome.stoppedBy), Promise.resolve('still running')])
+    expect(settled).toBe('still running')
+
+    // The second real search is the one that stops it.
+    stream.emit('contentBlock', { type: 'server_tool_use', name: 'web_search' })
+    const outcome = await pending
+    expect(outcome.stoppedBy).toBe('searches')
+    expect(outcome.searches).toBe(2)
+  })
+
+  test('the total is the API’s own figure, and the search blocks when it sends none', () => {
+    const content = ['code_execution', 'web_search', 'code_execution'].map((name) => ({ type: 'server_tool_use', name }))
+    expect(billedSearches({ content, usage: { server_tool_use: { web_search_requests: 5 } } } as never)).toBe(5)
+    expect(billedSearches({ content, usage: {} } as never)).toBe(1)
   })
 
   test('a block that is not a search does not count', async () => {

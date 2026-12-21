@@ -118,6 +118,11 @@ export const RESEARCH_MAX_SEARCHES = 12
  * projection is about $1.21. The safe direction is unchanged: the cap still
  * refuses sooner than it needs to, and `recordRun` still writes the count that
  * actually happened.
+ *
+ * **Every count above included filter code (corrected 21 December 2026).** The
+ * counter took each `server_tool_use` block, and this tool runs code to filter
+ * its results. The number is unchanged and now means 32 real searches, so it is
+ * further from the normal path than it was. Lower it from an eval, not from here.
  */
 export const RESEARCH_SEARCH_PROJECTION = 32
 
