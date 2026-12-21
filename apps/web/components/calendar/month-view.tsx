@@ -1,6 +1,7 @@
 import { Card, Eyebrow } from '@mirrorline/ui'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 import type { KeyDate } from '@/lib/calendar/key-dates'
 import { MONTH_NAMES, type MonthDay } from '@/lib/calendar/month'
@@ -36,6 +37,8 @@ export function MonthView({
   keyDates,
   plannedWeekdays,
   today,
+  aheadFrom,
+  planner = null,
 }: {
   readonly year: number
   readonly month: number
@@ -45,6 +48,9 @@ export function MonthView({
   readonly keyDates: readonly KeyDate[]
   readonly plannedWeekdays: readonly number[]
   readonly today: string | null
+  /** The first day counted as ahead, for the plan's open slots. */
+  readonly aheadFrom: string
+  readonly planner?: ReactNode
 }) {
   const byDate = new Map<string, CalendarPostRow[]>()
   for (const post of posts) byDate.set(post.scheduled_date, [...(byDate.get(post.scheduled_date) ?? []), post])
@@ -75,6 +81,8 @@ export function MonthView({
         </nav>
       </header>
 
+      {planner}
+
       <Card as="section" aria-label={`${MONTH_NAMES[month - 1]} ${year}`} padding="sm" className="min-w-0 overflow-x-auto">
         <table className="w-full min-w-[640px] table-fixed border-collapse">
           <thead>
@@ -93,7 +101,7 @@ export function MonthView({
                   const dayPosts = byDate.get(day.date) ?? []
                   const keyDate = datesByKey.get(day.date)
                   const isToday = day.date === today
-                  const isAhead = today === null ? false : day.date >= today
+                  const isAhead = day.date >= aheadFrom
                   const showSlot = day.inMonth && isAhead && planned.has(day.weekday) && dayPosts.length === 0
                   return (
                     <td className="h-24 border border-border p-1.5 align-top" key={day.date}>

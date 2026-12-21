@@ -62,6 +62,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   ])
 
   const today = week.today
+  // Display only: which days count as "ahead" when the workspace has no zone
+  // captured. Nothing is highlighted as *today* on this guess (D97).
+  const aheadFrom = today ?? new Date().toISOString().slice(0, 10)
   const path = pathToFirstPost(pipeline.counts, shell.connections?.connected ?? null, {
     videoEnabled: isVideoEnabled(),
   })
@@ -84,8 +87,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   if (view === 'pipeline') {
     return (
       <div className="flex min-w-0 flex-col gap-5" data-print-region>
-        {planner}
-        <PipelineBoard stages={pipeline.stages} />
+        <PipelineBoard planner={planner} stages={pipeline.stages} />
       </div>
     )
   }
@@ -98,9 +100,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     const posts = await readPostsBetween(start, end)
     return (
       <div className="flex min-w-0 flex-col gap-5" data-print-region>
-        {planner}
-        {nothingScheduled ? <PathToFirstPost steps={path} /> : null}
         <MonthView
+          aheadFrom={aheadFrom}
+          planner={
+            <>
+              {planner}
+              {nothingScheduled ? <PathToFirstPost steps={path} /> : null}
+            </>
+          }
           keyDates={keyDatesBetween(start, end)}
           month={month}
           offset={monthOffset}

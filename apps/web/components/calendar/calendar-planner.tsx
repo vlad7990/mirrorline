@@ -115,10 +115,15 @@ export function PlanCard({
                         className="bar-grow w-1/2 rounded-t-sm border border-dashed border-border"
                         style={{ height: `${(load.planned / most) * 100}%`, '--index': index } as CSSProperties}
                       />
-                      <span
-                        className="bar-grow w-1/2 rounded-t-sm bg-primary dark:bg-accent"
-                        style={{ height: `${Math.max(4, (load.scheduled / most) * 100)}%`, '--index': index } as CSSProperties}
-                      />
+                      {/* Zero scheduled draws nothing, not a sliver that reads as one. */}
+                      {load.scheduled > 0 ? (
+                        <span
+                          className="bar-grow w-1/2 rounded-t-sm bg-primary dark:bg-accent"
+                          style={{ height: `${(load.scheduled / most) * 100}%`, '--index': index } as CSSProperties}
+                        />
+                      ) : (
+                        <span className="w-1/2 border-b border-border" />
+                      )}
                     </div>
                     <span className="text-caption text-text">Week of {SHORT.format(new Date(`${load.start}T00:00:00Z`))}</span>
                     <span className="text-caption text-text-muted">

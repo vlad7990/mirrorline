@@ -13571,3 +13571,14 @@ own data can back:
   platform row. **No format filter**: `scheduled_posts` carries no format, and
   inventing one per post would be a guess.
 - **Print or save as PDF** for every view.
+
+**Part 3 — polish after checking production on SPIK.**
+
+- The month view's open plan slots were never drawn: "ahead" was measured
+  from the workspace's today, which is null when no time zone is captured.
+  "Ahead" now falls back to the UTC date. It is used for display only, and
+  nothing is highlighted as *today* on that guess (D97 still holds).
+- Month and Pipeline put their title first, then the plan, as the week
+  does.
+- A week with nothing scheduled draws a baseline, not a gold sliver that
+  read as a scheduled post.
