@@ -65,6 +65,8 @@ const NOT_A_POSTING_CLAIM: Readonly<Record<string, string>> = {
   'copy/youtube-claims.test.ts': 'This file, which names the claim in order to search for it.',
   'niche-scan/report.test.ts':
     'Quotes "YouTube Data API search" because that is one of the Niche Scan\'s allowed sources (12 §1), and uses the word "post" because the thing it validates is a link to one. A source we read a format *from* is the opposite direction to a destination we publish *to*.',
+  'agents-page/roster.ts':
+    'The Publisher\'s role in the agent roster says it *will* post through official APIs once built, and its state reads "Coming with the Publisher" — a description of an agent that does not run yet, not a claim that uploads go out today (D216).',
   'calendar/month-view.tsx':
     'Names YouTube in a label lookup for the platform a stored `scheduled_posts` row sits on, as a dot and its screen-reader name. It describes rows; the calendar legend carries the caveat (D211).',
   'calendar/read-pipeline.ts':

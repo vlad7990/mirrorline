@@ -13693,3 +13693,51 @@ that the sample's 48,300 views never appear on a real account.
   Targets come from the account's own first two weeks (15 §1).
 - **Print or save as PDF** on every tab of a real account's Results, so a
   report can be sent to someone.
+
+## D216 — The Agents page shows this account's real team
+
+**Date:** 21 December 2026 · **Owner:** Vlad (approved every item of the Agents plan)
+
+**What was wrong.** The page drew `@mirrorline/mock`'s team for every account:
+- "$43 of $180 in caps". There are no per-agent caps, only one monthly cap
+  per account.
+- "Draft ready: The 3-word reframe for Maya".
+- The Publisher and the Client Concierge shown as "Idle" and "Working",
+  although they are not built.
+- On/Off switches that saved nothing and that no agent read.
+- A leftover "Back to the start of the demo" button.
+
+**What changed.**
+
+- **Spend against the one monthly cap**, measured from `agent_runs`, with a
+  bar. At the cap the next run is refused at no cost.
+- **An honest state for each agent:**
+  - **Live:** Trend Scout, Remake Producer and Compliance.
+  - **Partly live:** the Performance Analyst, which writes the weekly note
+    but has no results yet.
+  - **Off until video is switched on:** the Multiplier.
+  - **Coming with the Publisher:** the Publisher and the Client Concierge.
+- **Each card:**
+  - what the agent does;
+  - its latest real work ("Finished the Niche Scan of …");
+  - runs, cost and last outcome this month, from the run log;
+  - its limits, in words ("Cannot be turned off", "never uses footage you
+    did not upload");
+  - what it needs from you.
+
+  These are the role-clarity and decision-boundary patterns agent-UX
+  guidance recommends.
+- **Waiting on you:** ideas to decide, ideas to film, and the next step on
+  the road to a first post, each linked.
+- **Activity log:** every run this month, with time, agent, outcome,
+  searches, cost and reason. It can be filtered by agent and by outcome, and
+  links to where the agent's work is. This follows Airtable's advice on
+  agent observability: a searchable, filterable log that links back to its
+  records.
+- **The loop:** live agents are solid chips with a slowly pulsing dot; the
+  rest are dashed. Cards arrive in sequence. All motion is off under reduced
+  motion.
+- **Removed:** the switches, the per-agent caps, the mock log, the mock Milo
+  line and the demo button. A real per-agent pause needs a table and a check
+  in every agent before it runs; it is a separate change that needs a
+  migration.
