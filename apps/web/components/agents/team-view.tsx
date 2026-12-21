@@ -1,4 +1,4 @@
-import { Card, Eyebrow, LogoMark } from '@mirrorline/ui'
+import { Card, LogoMark } from '@mirrorline/ui'
 import { ArrowRight, Ban, CheckCircle2, CircleDashed, Hand, PauseCircle } from 'lucide-react'
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
@@ -219,7 +219,9 @@ export function WaitingOnYou({
   }
   return (
     <Card as="section" aria-labelledby="waiting-heading" className="flex flex-col gap-3 p-5" tone="ink">
-      <Eyebrow className="text-accent">Waiting on you</Eyebrow>
+      {/* The ink card's own eyebrow, as Home's learning loop uses: the shared
+          Eyebrow's size fails contrast in gold on ink. */}
+      <span className="text-caption font-semibold uppercase tracking-[0.06em] text-accent">Waiting on you</span>
       <h2 className="m-0 font-heading text-title text-on-ink" id="waiting-heading">
         {lines.length === 0 ? 'Nothing right now' : 'The agents need you for'}
       </h2>
