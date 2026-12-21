@@ -4,7 +4,7 @@ import { ViewerPanel, cn } from '@mirrorline/ui'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { CAPTION_LABEL, CAPTION_STYLES, type BrandColor, type CaptionStyle } from '@/lib/brand-kit/kit'
+import { CAPTION_LABEL, CAPTION_STYLES, readableOn, type BrandColor, type CaptionStyle } from '@/lib/brand-kit/kit'
 
 /**
  * A 9:16 phone showing the kit as a video would wear it (D219): the logo, the
@@ -58,7 +58,8 @@ export function PhonePreview({
   const last = Math.max(0, words.length - 2)
 
   const frame =
-    style === 'editorial-serif' ? { backgroundColor: background, color: primary } : { backgroundColor: primary, color: '#FFFFFF' }
+    style === 'editorial-serif' ? { backgroundColor: background, color: readableOn(background, primary) }
+      : { backgroundColor: primary, color: readableOn(primary, '#FFFFFF') }
 
   return (
     <section aria-labelledby="preview-heading" className="flex flex-col gap-3" data-testid="phone-preview">
@@ -117,7 +118,7 @@ export function PhonePreview({
                   key={`${run}-${index}`}
                 >
                   {key ? (
-                    <mark className="rounded-sm px-1" style={{ backgroundColor: accent, color: '#14171C' }}>
+                    <mark className="rounded-sm px-1" style={{ backgroundColor: accent, color: readableOn(accent, '#14171C') }}>
                       {word}
                     </mark>
                   ) : (

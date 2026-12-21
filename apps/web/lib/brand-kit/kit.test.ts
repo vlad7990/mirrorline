@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { EMPTY_PROFILE } from '../workspace/client-profile'
 
-import { EMPTY_KIT, kitHealth, parseKit } from './kit'
+import { EMPTY_KIT, kitHealth, parseKit, contrast, readableOn } from './kit'
 
 describe('brand kit (D219)', () => {
   test('an empty kit is empty — no fallback to anyone else’s colours', () => {
@@ -29,5 +29,15 @@ describe('brand kit (D219)', () => {
       hasLogo: true,
     })
     expect(health.percent).toBe(30)
+  })
+})
+
+describe('readableOn', () => {
+  test('keeps the wanted colour when it can be read, and never leaves text that cannot', () => {
+    expect(readableOn('#14171C', '#FFFFFF')).toBe('#FFFFFF')
+    expect(readableOn('#1F8A8C', '#FFFFFF')).toBe('#000000')
+    for (const hex of ['#FFFFFF', '#FFE600', '#808080', '#757575', '#1F8A8C', '#E8A33D', '#000000']) {
+      expect(contrast(hex, readableOn(hex, '#FFFFFF'))).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })

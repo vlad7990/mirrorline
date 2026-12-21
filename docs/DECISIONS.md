@@ -13894,3 +13894,17 @@ offered phrases cut at 40 characters. Always and never words now hold up to 80
 characters, and a longer one is left out rather than cut; the agent is asked
 for 60 or fewer. Its own notes end at a word. The page now says a build takes
 one to three minutes, because the first full one took about two.
+
+**Searches are counted as billed (2026-12-21):** the first runs logged 7
+searches against a limit of 4. The counter took every server tool block, and
+`web_search_20260209` runs code to filter its results. The Brand Builder now
+records `usage.server_tool_use.web_search_requests`. The Niche Scan shares the
+old counter and its ceiling was tuned on it, so it is left for a change of its
+own behind `pnpm eval:scan` (D134).
+
+**The preview's words can always be read (2026-12-21):** white on a kit's own
+primary missed 4.5:1 for the first palette the agent suggested. The phone
+preview keeps the brand's text colour when it passes and uses white or black
+when it does not. Still open: `services/pipeline` draws white on the primary
+plate whatever the colour, and highlights with the primary where the preview
+uses the accent. Settle both before `VIDEO_ENABLED` is turned on.

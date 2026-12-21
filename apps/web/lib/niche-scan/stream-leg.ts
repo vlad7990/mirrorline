@@ -147,6 +147,21 @@ export function searchesFrom(content: readonly Anthropic.ContentBlock[]): number
   return content.filter((block) => block.type === 'server_tool_use').length
 }
 
+/**
+ * How many searches the API ran and billed.
+ *
+ * `searchesFrom` counts every server tool block, and `web_search_20260209`
+ * filters its results by running code, so each filter counts there as a search.
+ * The scan still uses `searchesFrom`: its ceiling was tuned on that count, and
+ * changing it is a scan change, gated by `pnpm eval:scan` (D134).
+ */
+export function billedSearches(message: Pick<Anthropic.Message, 'content' | 'usage'>): number {
+  return (
+    message.usage.server_tool_use?.web_search_requests ??
+    message.content.filter((block) => block.type === 'server_tool_use' && block.name === 'web_search').length
+  )
+}
+
 /** The JSON the model returned, from whichever block carries it. */
 export function jsonFrom(content: readonly Anthropic.ContentBlock[]): unknown {
   for (const block of content) {
