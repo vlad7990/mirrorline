@@ -313,7 +313,7 @@ export function CalendarView({
 
       {planner}
 
-      {platformCount === 0 && path.length > 0 ? <PathToFirstPost steps={path} /> : null}
+      {path.length > 0 ? <PathToFirstPost steps={path} /> : null}
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <Card as="section" aria-labelledby="week-grid-heading" padding="sm" className="min-w-0">
