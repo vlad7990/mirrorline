@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { checkAgentSpend, recordRun } from '../agents/ledger'
 import { anthropicClient, hasAnthropicKey } from '../agents/anthropic-client'
 import { NO_USAGE } from '../copilot/spend'
-import { searchesFrom, usageFrom } from '../niche-scan/stream-leg'
+import { jsonFrom, searchesFrom, usageFrom } from '../niche-scan/stream-leg'
 import type { ClientProfile } from '../workspace/client-profile'
 
 import { DRAFT_SCHEMA, parseDraft, type BrandDraft, type FollowUpAnswer } from './draft'
@@ -26,9 +26,19 @@ import { isSocial, normaliseUrl, searchableDomains, type BrandSource } from './s
  */
 
 export const BUILDER_MODEL = 'claude-sonnet-5'
-const MAX_SEARCHES = 4
-const RESEARCH_MAX_TOKENS = 2000
-const WRITE_MAX_TOKENS = 4000
+export const MAX_SEARCHES = 4
+/**
+ * Room to think *and* answer: this model's thinking is spent from the same
+ * `max_tokens` as its reply. The first live run (2026-12-21) had 4,000 for the
+ * draft and came back as no draft at all.
+ */
+export const RESEARCH_MAX_TOKENS = 4_000
+export const WRITE_MAX_TOKENS = 12_000
+/** The draft shapes notes already in front of it, as the scan's write leg does. */
+const BUILDER_EFFORT = 'medium' as const
+/** Its own ceiling: files, four searches and both calls project to about $0.46. */
+export const BUILDER_MAX_REQUEST_USD = 0.75
+export const BUILDER_PROMPT_PROJECTION = 60_000
 const MAX_FILES = 6
 export const BRAND_SOURCES_BUCKET = 'brand-sources'
 
@@ -106,8 +116,9 @@ export async function runBrandBuilder(input: {
   )
 
   // One cap check for the whole run: both calls, the most searches, the files.
-  const spend = await checkAgentSpend(service, workspaceId, BUILDER_MODEL, 60_000, RESEARCH_MAX_TOKENS + WRITE_MAX_TOKENS, now, process.env, {
+  const spend = await checkAgentSpend(service, workspaceId, BUILDER_MODEL, BUILDER_PROMPT_PROJECTION, RESEARCH_MAX_TOKENS + WRITE_MAX_TOKENS, now, process.env, {
     maxSearches: domains.length > 0 ? MAX_SEARCHES : 0,
+    maxRequestUsd: BUILDER_MAX_REQUEST_USD,
   })
   if (!spend.allowed) {
     await recordRun(service, {
@@ -199,11 +210,11 @@ export async function runBrandBuilder(input: {
       {
         model: BUILDER_MODEL,
         max_tokens: WRITE_MAX_TOKENS,
-        output_config: { format: { type: 'json_schema', schema: DRAFT_SCHEMA } },
+        output_config: { effort: BUILDER_EFFORT, format: { type: 'json_schema', schema: DRAFT_SCHEMA } },
         system: [{ type: 'text', text: BUILDER_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: [...blocks, { type: 'text', text: prompt }] }],
       } as Anthropic.MessageCreateParamsNonStreaming,
-      { timeout: 120_000 },
+      { timeout: 180_000 },
     )
   } catch (error) {
     console.error('[brand-builder] the draft call failed', error instanceof Error ? error.message : error)
@@ -219,16 +230,9 @@ export async function runBrandBuilder(input: {
     return { status: 'failed', message: 'The Brand Builder could not finish just now. Try again in a minute.' }
   }
 
-  const text = response.content
-    .filter((block): block is Anthropic.TextBlock => block.type === 'text')
-    .map((block) => block.text)
-    .join('')
-  let parsed: unknown = null
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    parsed = null
-  }
+  const cutOff = response.stop_reason === 'max_tokens'
+  // A cut-off answer is never read as a draft, even if a fragment parses.
+  const parsed = cutOff ? null : jsonFrom(response.content)
   const draft = parseDraft(parsed)
 
   await recordRun(service, {
@@ -238,8 +242,14 @@ export async function runBrandBuilder(input: {
     status: draft ? 'ok' : 'failed',
     usage: usageFrom(response.usage),
     searches: 0,
-    reason: draft ? null : 'the draft did not come back in the expected shape',
+    reason: draft ? null : cutOff ? 'the draft ran out of room before it finished' : 'the draft did not come back in the expected shape',
   })
+  if (!draft) {
+    console.error(
+      `[brand-builder] no draft · stop_reason ${response.stop_reason ?? 'none'} · ` +
+        `out ${response.usage.output_tokens} tok of ${WRITE_MAX_TOKENS}`,
+    )
+  }
 
   if (!draft) return { status: 'failed', message: 'The draft came back incomplete. Try again.' }
   return { status: 'drafted', draft }

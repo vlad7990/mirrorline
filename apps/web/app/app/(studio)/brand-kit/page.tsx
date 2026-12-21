@@ -34,10 +34,11 @@ export const metadata: Metadata = { title: 'Brand kit' }
 // A Brand Builder run reads files and sites, then writes: allow it a few minutes.
 export const maxDuration = 300
 
+/** The newest idea the client has not turned down: a declined title is not theirs to wear. */
 async function latestIdeaTitle(): Promise<string | null> {
   try {
     const supabase = await createSupabaseServerClient()
-    const { data } = await supabase.from('drafts').select('title').order('created_at', { ascending: false }).limit(1)
+    const { data } = await supabase.from('drafts').select('title').neq('status', 'rejected').order('created_at', { ascending: false }).limit(1)
     const title = (data?.[0] as { title?: unknown } | undefined)?.title
     return typeof title === 'string' && title.trim() ? title.trim() : null
   } catch {
