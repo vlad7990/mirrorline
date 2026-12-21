@@ -93,9 +93,11 @@ export function PhonePreview({
             </span>
           </div>
 
+          {/* `relative z-[1]` keeps the words above their frame in axe's reading of the page:
+              in the sticky column, a clipped word was measured against the page behind it. */}
           <p
             className={cn(
-              'm-0 text-[19px] leading-snug',
+              'relative z-[1] m-0 text-[19px] leading-snug',
               style === 'bold-highlight' && 'font-heading font-bold',
               style === 'clean-minimal' && 'font-body font-semibold',
             )}
