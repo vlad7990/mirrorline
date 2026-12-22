@@ -14,7 +14,8 @@ import { describe, expect, test } from 'vitest'
 
 import { parseNotes } from './notes'
 import { reviewReport } from './report'
-import { noteSourceRows, withNoteSources } from './sources'
+import { searchResultUrls } from './search-urls'
+import { citablePosts, noteSourceRows, withNoteSources } from './sources'
 
 const NOTES = parseNotes({
   formats: [
@@ -181,5 +182,40 @@ describe('what the merge does not do', () => {
     const merged = withNoteSources(REPLY, NOTES) as { topFormats: readonly unknown[] }
 
     expect(merged.topFormats).toEqual(REPLY.topFormats)
+  })
+})
+
+describe('citablePosts', () => {
+  const REAL = 'https://www.tiktok.com/@trainer/video/123'
+  const results = (...urls: string[]) =>
+    searchResultUrls([{ type: 'web_search_tool_result', content: urls.map((url) => ({ url })) }])
+  const notesWith = (whereSeen: readonly string[]) =>
+    parseNotes({ formats: [{ name: 'tip', howItGoes: 'tip to camera', whereSeen, basis: 'posts' }] })
+
+  test('a link behind a format is citable however many pages were read', () => {
+    const found = citablePosts(notesWith([REAL]), [], results(REAL), 12)
+    expect(found.posts).toEqual([{ url: REAL, formatNames: ['tip'], detail: null }])
+  })
+
+  test('an article is never a post', () => {
+    const article = 'https://www.petsradar.com/news/three-exercises'
+    expect(citablePosts(notesWith([article]), [], results(article), 12).posts).toEqual([])
+  })
+
+  test('a link no search returned is dropped and named', () => {
+    const invented = 'https://www.tiktok.com/@dogsense/video/999'
+    const found = citablePosts(notesWith([REAL, invented]), [], results(REAL), 12)
+    expect(found.posts.map((post) => post.url)).toEqual([REAL])
+    expect(found.untraceable).toEqual([invented])
+  })
+
+  test('tracking parameters do not make a real link look invented', () => {
+    expect(citablePosts(notesWith([REAL]), [], results(`${REAL}?lang=en`), 12).posts).toHaveLength(1)
+  })
+
+  test('searches with no readable result are unchecked, not invented', () => {
+    const found = citablePosts(notesWith([REAL]), [], new Set(), 12)
+    expect(found.checked).toBe(false)
+    expect(found.posts).toHaveLength(1)
   })
 })

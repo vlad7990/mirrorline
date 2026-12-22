@@ -19,10 +19,11 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { FormatFinding, ReportSource, TrendExample } from '../niche-scan/report'
+import type { FormatFinding, ReportSource } from '../niche-scan/report'
 import type { ClientProfile } from '../workspace/client-profile'
 
 import { IDEA_SCHEMA, SCRIPT_SYSTEM, userPrompt } from './first-videos'
+import type { FormatPost } from './format-evidence'
 
 const PROFILE: ClientProfile = {
   brandName: 'Oakline Dog Training',
@@ -43,20 +44,8 @@ const FORMATS: readonly FormatFinding[] = [
   },
 ]
 
-function example(url: string): TrendExample {
-  return {
-    url,
-    platform: 'tiktok',
-    formatName: 'Myth vs fact',
-    hookType: 'contrarian claim',
-    lengthSeconds: 19,
-    views: 41_000,
-    viewsPerFollower: 9.1,
-    accountSizeBucket: '1k_10k',
-    postedAt: '2026-11-04',
-    whyItWorks: 'The myth is on screen before the first word.',
-    sourceNote: 'Found via search',
-  }
+function example(url: string, formatNames: readonly string[] = ['Myth vs fact']): FormatPost {
+  return { url, formatNames, detail: 'tiktok · hook: contrarian claim · why: The myth is on screen first.' }
 }
 
 function source(url: string): ReportSource {
@@ -131,6 +120,29 @@ describe('the citable set reaches the prompt', () => {
     const prompt = userPrompt('dog trainers', PROFILE, FORMATS, [], [source('https://g.example/1')])
 
     expect(prompt).toContain('opinion')
+  })
+
+  it('lists each post under the format it shows, and says when a format has none', () => {
+    const second: FormatFinding = { ...(FORMATS[0] as FormatFinding), name: 'Day in the life' }
+    const prompt = userPrompt(
+      'dog trainers',
+      PROFILE,
+      [...FORMATS, second],
+      [example('https://example.com/post/a'), example('https://example.com/post/b', [])],
+      [],
+    )
+
+    expect(prompt).toMatch(/Format "Myth vs fact":\n- https:\/\/example\.com\/post\/a/)
+    expect(prompt).toMatch(/Format "Day in the life":\n {2}no post was found/)
+    expect(prompt).toMatch(/Not tied to a format above:\n- https:\/\/example\.com\/post\/b/)
+  })
+
+  it('never lists a post as published guidance', () => {
+    const url = 'https://example.com/post/a'
+    const prompt = userPrompt('dog trainers', PROFILE, FORMATS, [example(url)], [{ ...source(url), kind: 'post' }])
+
+    expect(prompt).not.toContain('SOURCES')
+    expect(prompt.split(url)).toHaveLength(2)
   })
 
   it('does not put view counts in the citable list', () => {

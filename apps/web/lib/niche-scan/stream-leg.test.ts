@@ -313,3 +313,22 @@ describe('the time budget still wins when it is the one that fires', () => {
     expect((await pending).stoppedBy).toBe('time')
   })
 })
+
+describe('the urls the searches returned', () => {
+  test('survive a paused turn, whose results are not in the final message', async () => {
+    const turn = (url: string, stop_reason: string) => ({
+      content: [{ type: 'web_search_tool_result', content: [{ url }] }],
+      stop_reason,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    })
+    const turns = [turn('https://a.example/1', 'pause_turn'), turn('https://a.example/2', 'end_turn')]
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const client = {
+      messages: { stream: () => ({ on: () => undefined, abort: () => undefined, finalMessage: async () => turns.shift() }) },
+    } as unknown as Anthropic
+
+    const outcome = await streamLeg({ ...BASE, client, maxContinuations: 1, deadlineAt: Date.now() + 600_000 })
+
+    expect([...outcome.searchedUrls]).toEqual(['a.example/1', 'a.example/2'])
+  })
+})

@@ -17,9 +17,13 @@ import { describe, expect, test } from 'vitest'
 import { notesAreUsable } from './notes'
 import {
   notesFromReply,
+  RESEARCH_DISCOVERY_SEARCHES,
   RESEARCH_MAX_ATTEMPTS,
+  RESEARCH_MAX_SEARCHES,
   RESEARCH_MIN_RETRY_MS,
   RESEARCH_NOTE_CAPS,
+  RESEARCH_SYSTEM,
+  researchTurn,
   shouldRetryResearch,
   TRUNCATED_COVERAGE_NOTE,
 } from './research'
@@ -195,5 +199,25 @@ describe('the ask is sized to be compact', () => {
   test('asks for notes of one line, not paragraphs', () => {
     expect(RESEARCH_NOTE_CAPS.noteWords).toBeLessThanOrEqual(25)
     expect(RESEARCH_NOTE_CAPS.howItGoesWords).toBeLessThanOrEqual(50)
+  })
+})
+
+describe('the research is asked for a post per format', () => {
+  const prompt = String(
+    researchTurn('dog trainers', { brandName: null, serviceArea: null, method: null, avoid: [], services: [], handles: {} } as never).content,
+  )
+
+  test('the field the notes hold is one the prompt asks for', () => {
+    // It was not, until 21 December 2026: `whereSeen` was in the schema only.
+    expect(prompt).toContain('"whereSeen"')
+    expect(RESEARCH_SYSTEM).toContain('"whereSeen"')
+  })
+
+  test('most of the searches are left for finding posts', () => {
+    expect(RESEARCH_DISCOVERY_SEARCHES).toBeLessThan(RESEARCH_MAX_SEARCHES / 2)
+  })
+
+  test('an empty list is still a correct answer', () => {
+    expect(RESEARCH_SYSTEM).toContain('leave it empty')
   })
 })

@@ -35,6 +35,8 @@ import type Anthropic from '@anthropic-ai/sdk'
 
 import { NO_USAGE, type Usage } from '../copilot/spend'
 
+import { searchResultUrls } from './search-urls'
+
 /**
  * Which budget stopped the run, when one did.
  *
@@ -77,6 +79,14 @@ export interface LegOutcome {
   readonly seconds: number
   /** How many HTTP legs it took. More than one means a turn was resumed. */
   readonly legs: number
+  /**
+   * Every url the searches returned, across resumed turns.
+   *
+   * Collected here because `response` is only the last turn: after a
+   * `pause_turn` the earlier results are gone, and a real link would look
+   * invented.
+   */
+  readonly searchedUrls: ReadonlySet<string>
 }
 
 export interface StreamLegRequest {
@@ -182,6 +192,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
   let usage = NO_USAGE
   // Global across attempts, not per attempt — see `searchesSoFar`.
   let searches = request.searchesSoFar ?? 0
+  const searchedUrls = new Set<string>()
 
   const beganAt = Date.now()
   const elapsed = () => Math.round((Date.now() - beganAt) / 1000)
@@ -192,7 +203,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
     // no time left should not start at all.
     const remainingMs = deadlineAt - Date.now()
     if (remainingMs <= 0) {
-      return { response: null, usage, searches, stoppedBy: 'time', partial: null, seconds: elapsed(), legs: leg }
+      return { response: null, usage, searches, stoppedBy: 'time', partial: null, seconds: elapsed(), legs: leg, searchedUrls }
     }
 
     const stream = client.messages.stream(
@@ -301,12 +312,14 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
         partial: current.snapshot,
         seconds: elapsed(),
         legs: leg + 1,
+        searchedUrls,
       }
     }
     stopWatching()
 
     const legSeconds = Math.round((Date.now() - startedAt) / 1000)
     usage = addUsage(usage, usageFrom(response.usage))
+    for (const url of searchResultUrls(response.content)) searchedUrls.add(url)
     const legSearches = billedSearches(response)
     searches += legSearches
 
@@ -332,6 +345,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
         partial: null,
         seconds: elapsed(),
         legs: leg + 1,
+        searchedUrls,
       }
     }
 

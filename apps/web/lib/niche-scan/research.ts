@@ -97,6 +97,15 @@ export const RESEARCH_NOTE_CAPS = {
 /** A research run, not a question. `low` under-reads the niche. */
 export const RESEARCH_EFFORT = 'high' as const
 
+/**
+ * Searches to spend learning which formats work. The rest look for posts.
+ *
+ * Named because the prompt never asked for a link per format until 21 December
+ * 2026: the notes had a field for it and no instruction, so three runs of one
+ * profile found posts for 1, 0 and 3 of their four formats.
+ */
+export const RESEARCH_DISCOVERY_SEARCHES = 4
+
 /** What the model is *asked* for. The ceiling below is what it is *held* to. */
 export const RESEARCH_MAX_SEARCHES = 12
 
@@ -260,7 +269,8 @@ Hard rules. These are not style preferences:
 8. The "coverage" field is required and it matters more than you would think. Say what you searched, what you found, and what you could NOT find. The writer cannot tell "this niche has no public short video" from "I ran out of time" unless you say which — and a writer who cannot tell them apart invents the difference.
 9. Some real niches have very little public short video you can link to. That is a finding, not a failure. Record the formats from published guidance, mark their basis "guidance", return an empty examples list, and say so plainly in coverage. NEVER pad your notes with placeholder text, "TBD", "example", or a format you cannot describe. Empty notes are better than invented ones — a thin honest report is accepted downstream, and a padded one is rejected outright.
 10. **Your search budget is ${RESEARCH_MAX_SEARCHES} searches, and the run is CUT OFF at ${RESEARCH_SEARCH_CEILING}.** After about ${RESEARCH_MAX_SEARCHES} searches, stop searching and write your notes immediately. Anything you have not written down when the cut-off arrives is LOST — not summarised, not saved, lost. A short set of notes from ten searches is worth far more than nothing from twenty-five.
-11. **Write SHORT, and keep to the counts you are given.** Your reply is also cut off at a length, and a reply cut off mid-sentence loses the notes after the cut. Notes are one line each, at most ${RESEARCH_NOTE_CAPS.noteWords} words. "How it goes" is at most ${RESEARCH_NOTE_CAPS.howItGoesWords} words, "what happens" at most ${RESEARCH_NOTE_CAPS.whatHappensWords}, coverage at most ${RESEARCH_NOTE_CAPS.coverageWords}. Keep to the number of items you are asked for in a section: past that, the extra ones buy nothing and cost you the length you needed for the rest. No preamble, no summary at the end, no explaining what you are about to do — the notes are the whole reply.`
+11. **Write SHORT, and keep to the counts you are given.** Your reply is also cut off at a length, and a reply cut off mid-sentence loses the notes after the cut. Notes are one line each, at most ${RESEARCH_NOTE_CAPS.noteWords} words. "How it goes" is at most ${RESEARCH_NOTE_CAPS.howItGoesWords} words, "what happens" at most ${RESEARCH_NOTE_CAPS.whatHappensWords}, coverage at most ${RESEARCH_NOTE_CAPS.coverageWords}. Keep to the number of items you are asked for in a section: past that, the extra ones buy nothing and cost you the length you needed for the rest. No preamble, no summary at the end, no explaining what you are about to do — the notes are the whole reply.
+12. **"whereSeen" is the proof a format is real, and it holds individual posts only**: a TikTok video, an Instagram post or reel, a YouTube Short or video, that one of your searches returned and whose title or description shows that format. Never a profile, a hashtag page, a search page or an article, and never a link from memory. If you found none for a format, leave it empty. A post filed under a format it does not show is worse than no post.`
 
 function researchPrompt(niche: string, profile: ClientProfile): string {
   const brief = profileBrief(profile)
@@ -274,7 +284,9 @@ function researchPrompt(niche: string, profile: ClientProfile): string {
 
   return `Research what is working right now on short vertical video in this niche: ${niche}
 ${about}
-Find up to ${RESEARCH_NOTE_CAPS.formats} formats that are growing. For each one: its name, and how it goes in at most ${RESEARCH_NOTE_CAPS.howItGoesWords} words.
+Find up to ${RESEARCH_NOTE_CAPS.formats} formats that are growing. For each one: its name, how it goes in at most ${RESEARCH_NOTE_CAPS.howItGoesWords} words, and in "whereSeen" one or two links to posts that show it.
+
+Spend about ${RESEARCH_DISCOVERY_SEARCHES} searches learning which formats are working. Spend the rest finding a real post for each one: search the format's name together with the niche and a platform (TikTok, Instagram Reels, YouTube Shorts). Get one post for each format before looking for a second for any. Take the most recent post that shows it. If two formats look equally strong, keep the one you found a post for.
 
 Record up to ${RESEARCH_NOTE_CAPS.examples} real posts you actually opened, each with its link, which format it is, what happens in it in at most ${RESEARCH_NOTE_CAPS.whatHappensWords} words, and where you looked. Prefer posts whose page showed you a view or follower count, and leave the numbers out where it did not.
 
