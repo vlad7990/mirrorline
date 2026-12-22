@@ -13908,3 +13908,11 @@ preview keeps the brand's text colour when it passes and uses white or black
 when it does not. Still open: `services/pipeline` draws white on the primary
 plate whatever the colour, and highlights with the primary where the preview
 uses the accent. Settle both before `VIDEO_ENABLED` is turned on.
+
+**The Niche Scan counts searches the same way (2026-12-21, amends D132 and
+D136):** its live cut-off and its recorded total both counted the code that
+filters results. So the runs D136 saw stopped at 24 had probably made fewer than
+24 searches, and a scan could be cut off with budget left. Both now count
+`web_search` only. The ask (12), the ceiling and the projection (32) are
+unchanged, so the most a scan may spend is unchanged. Recorded here because
+SCAN's range D170–D189 is used up. Merges only with a `pnpm eval:scan` summary.

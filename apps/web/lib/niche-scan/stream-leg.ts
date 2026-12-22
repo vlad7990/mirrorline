@@ -19,7 +19,10 @@
  *
  * 3. **A search ceiling the code enforces.** `max_uses: 12` produced 24
  *    searches on one run and **41 in a single leg** on another. Whatever it
- *    means to the server-side search loop, it is not a stop.
+ *    means to the server-side search loop, it is not a stop. (Those two counts
+ *    included the code that filters results, so the real ones were lower. The
+ *    ceiling stays, now counting searches only: a paused turn is resumed as a
+ *    new request, and `max_uses` starts again with it.)
  *
  * The caller passes an absolute `deadlineAt` rather than a duration, and that is
  * what makes "leg one must leave time for leg two" expressible: the orchestrator
@@ -138,28 +141,24 @@ export function addUsage(first: Usage, second: Usage): Usage {
 }
 
 /**
- * How many searches actually ran.
+ * One search, as opposed to the code that filters it.
  *
- * Counted from the response rather than assumed, because the projection uses
- * the ceiling and the ledger must record the truth.
+ * `web_search_20260209` filters its results by running code, and each run is a
+ * `server_tool_use` block of its own. Counting every block counted those too.
  */
-export function searchesFrom(content: readonly Anthropic.ContentBlock[]): number {
-  return content.filter((block) => block.type === 'server_tool_use').length
+function isSearch(block: { readonly type: string; readonly name?: unknown }): boolean {
+  return block.type === 'server_tool_use' && block.name === 'web_search'
 }
 
 /**
  * How many searches the API ran and billed.
  *
- * `searchesFrom` counts every server tool block, and `web_search_20260209`
- * filters its results by running code, so each filter counts there as a search.
- * The scan still uses `searchesFrom`: its ceiling was tuned on that count, and
- * changing it is a scan change, gated by `pnpm eval:scan` (D134).
+ * Read from the response rather than assumed, because the projection uses the
+ * ceiling and the ledger must record the truth. The API's own figure first; the
+ * blocks only when it sent none.
  */
 export function billedSearches(message: Pick<Anthropic.Message, 'content' | 'usage'>): number {
-  return (
-    message.usage.server_tool_use?.web_search_requests ??
-    message.content.filter((block) => block.type === 'server_tool_use' && block.name === 'web_search').length
-  )
+  return message.usage?.server_tool_use?.web_search_requests ?? message.content.filter(isSearch).length
 }
 
 /** The JSON the model returned, from whichever block carries it. */
@@ -235,7 +234,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
 
     if (searchCeiling !== undefined) {
       stream.on('contentBlock', (block) => {
-        if (block.type !== 'server_tool_use') return
+        if (!isSearch(block)) return
         current.searches += 1
         if (searches + current.searches >= searchCeiling) {
           current.stoppedBy = 'searches'
@@ -308,7 +307,7 @@ export async function streamLeg(request: StreamLegRequest): Promise<LegOutcome> 
 
     const legSeconds = Math.round((Date.now() - startedAt) / 1000)
     usage = addUsage(usage, usageFrom(response.usage))
-    const legSearches = searchesFrom(response.content)
+    const legSearches = billedSearches(response)
     searches += legSearches
 
     console.info(
