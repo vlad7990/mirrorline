@@ -13930,3 +13930,11 @@ longer counts as one, and a post known to show another format is refused. The
 gate and `MIN_QUALIFYING_FORMATS` do not move. #103's extra search pass is not
 included: it ran once in five and found nothing. Unnumbered because SCAN's range
 is used up.
+
+**The research is asked for a post per format (2026-12-21, same change):** the
+first eval of the entry above qualified 1 of 3, and each run used every post it
+was given: 1, 0 and 3 formats had one. The prompt had never asked. `whereSeen`
+was a field in the schema with no instruction behind it. About 4 of the 12
+searches now go to learning which formats work and the rest to finding a post
+for each. An empty list is still a correct answer. Open: nothing checks how old
+a cited post is, and one was from 2023.
