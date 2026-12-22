@@ -44,7 +44,11 @@
 
 import 'server-only'
 
+import type { FormatPost } from '../scripts/format-evidence'
+
 import type { PageKind, ResearchNotes } from './notes'
+import { isPostUrl, type TrendExample } from './report'
+import { canonical, isKept, provenanceIsCheckable, verdictFor } from './search-urls'
 
 /** A source row as `parseSource` wants it, before validation. */
 interface SourceRow {
@@ -100,4 +104,60 @@ export function withNoteSources(reply: unknown, notes: ResearchNotes): unknown {
       : []
 
   return { ...row, sourcesUsed: [...existing, ...noteSourceRows(notes)] }
+}
+
+export interface CitablePosts {
+  readonly posts: readonly FormatPost[]
+  /** Post links no search in this run returned. Dropped, and logged by name. */
+  readonly untraceable: readonly string[]
+  /** False when searches ran and we could read no result: nothing was verified. */
+  readonly checked: boolean
+}
+
+/**
+ * Every real post the scan holds, with the formats it was seen to show.
+ *
+ * Built from the notes rather than from `sourcesUsed`, because that list is
+ * capped at twelve with pages and examples first: the links behind each format
+ * came last and were mostly cut before the script agent could cite them.
+ *
+ * Two bars, both in code. It must be an individual post (`isPostUrl`, D182),
+ * whatever list it came from; and a search in this run must have returned it.
+ */
+export function citablePosts(
+  notes: ResearchNotes,
+  examples: readonly TrendExample[],
+  searchedUrls: ReadonlySet<string>,
+  searches: number,
+): CitablePosts {
+  const checked = provenanceIsCheckable(searches, searchedUrls)
+  const posts = new Map<string, FormatPost>()
+  const untraceable = new Set<string>()
+
+  const offer = (url: string, formatName: string | null, detail: string | null) => {
+    const key = canonical(url)
+    if (key === null || !isPostUrl(url)) return
+    if (!isKept(verdictFor(url, searchedUrls, checked))) {
+      untraceable.add(url)
+      return
+    }
+    const held = posts.get(key)
+    const names = held?.formatNames ?? []
+    posts.set(key, {
+      url: held?.url ?? url,
+      formatNames: formatName === null || names.includes(formatName) ? names : [...names, formatName],
+      detail: held?.detail ?? detail,
+    })
+  }
+
+  for (const example of examples) {
+    offer(example.url, example.formatName, `${example.platform} · hook: ${example.hookType} · why: ${example.whyItWorks}`)
+  }
+  for (const example of notes.examples) offer(example.url, example.formatName, null)
+  for (const format of notes.formats) {
+    for (const url of format.whereSeen) offer(url, format.name, null)
+  }
+  for (const page of notes.pages) offer(page.url, null, null)
+
+  return { posts: [...posts.values()], untraceable: [...untraceable], checked }
 }

@@ -86,6 +86,7 @@ import {
   researchTurn,
   runResearchLeg,
 } from './research'
+import { citablePosts } from './sources'
 import { addUsage } from './stream-leg'
 import {
   runWriteLeg,
@@ -661,12 +662,26 @@ export async function runNicheScan(request: ScanRequest): Promise<ScanOutcome> {
   // no history, or a failed read, leaves the prompt exactly as it was.
   const feedback = feedbackBrief(await readClientFeedback(supabase, workspaceId))
 
+  const citable = citablePosts(
+    research.notes,
+    parsed.findings.examples,
+    research.searchedUrls,
+    research.searches,
+  )
+  if (citable.untraceable.length > 0) {
+    console.warn(`[niche-scan] post link(s) no search returned, not citable: ${citable.untraceable.join(', ')}`)
+  }
+  if (!citable.checked) {
+    console.warn('[niche-scan] searches ran but no result url could be read: post links are UNCHECKED')
+  }
+
   const firstVideos = await writeFirstVideos({
     workspaceId,
     niche: trimmedNiche,
     profile,
     formats: parsed.findings.topFormats,
     examples: parsed.findings.examples,
+    posts: citable.posts,
     // The citable set (D161). Rule 8 of `SCRIPT_SYSTEM` tells the agent to
     // copy a brief's `sourceRef` from the lists it is given, and grounding
     // drops anything it cannot match — so what is passed here decides what a

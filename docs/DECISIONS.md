@@ -13916,3 +13916,17 @@ filters results. So the runs D136 saw stopped at 24 had probably made fewer than
 `web_search` only. The ask (12), the ceiling and the projection (32) are
 unchanged, so the most a scan may spend is unchanged. Recorded here because
 SCAN's range D170–D189 is used up. Merges only with a `pnpm eval:scan` summary.
+
+**A brief cites a post that shows its own format (2026-12-21, amends D161 and
+D182):** no run in the 21 December evals (0 of 8) would have met the guarantee
+on evidence. Part of that was ours. Format links came last in a source list
+capped at 12, so most never reached the script agent; those that did sat under
+"published guidance"; and the first three ideas were kept whatever they cited.
+Now every post is offered under the format it shows, up to four formats are
+written from, and the three ideas kept favour distinct formats with a post.
+Three things got stricter. A post link must have come back from one of the run's
+own searches (ported from #103), an example that is not an individual post no
+longer counts as one, and a post known to show another format is refused. The
+gate and `MIN_QUALIFYING_FORMATS` do not move. #103's extra search pass is not
+included: it ran once in five and found nothing. Unnumbered because SCAN's range
+is used up.

@@ -49,6 +49,7 @@ import {
   restrictionsFor,
   type HeldSource,
 } from './brief-grounding'
+import { chooseIdeas, formatsShownBy, matchEvidence, withPostsFirst, type FormatPost } from './format-evidence'
 import {
   outcomeLines,
   parseVideoIdeas,
@@ -89,8 +90,6 @@ export const SCRIPT_MAX_REQUEST_USD = 0.5
  */
 export const SCRIPT_TIME_BUDGET_MS = 2 * 60 * 1000
 
-/** How many formats to write from. Three ideas, three formats, no repeats. */
-const FORMATS_USED = 3
 
 /**
  * How many of the client's own posts the gate compares against (V3, D126).
@@ -111,6 +110,9 @@ const OWN_POSTS_COMPARED = 90
 
 /** More than three are asked for, because the gate rejects some. */
 const IDEAS_REQUESTED = 4
+
+/** One format per idea asked for, so a refusal still leaves three distinct formats. */
+const FORMATS_USED = IDEAS_REQUESTED
 
 const IDEAS_KEPT = 3
 
@@ -236,7 +238,7 @@ Hard rules. These are not style preferences:
 5. The footage list is what the client has to point a camera at. Plain instructions, in their world, not film-school jargon.
 6. Write in their voice: a person who works this way, talking to the people they serve. No hype, no guarantees, no "secrets nobody tells you". Never state an absolute as fact in the title, hook or beats — no "always", "every time", "100%" or "guaranteed" about a diagnosis, a repair, a result or an outcome. Say "often", "usually" or "most of the time" instead; an idea with an absolute claim is refused.
 7. "objective" says what this one video is for, in business terms, and who it is addressed to. Not "get views" — what it should make a viewer do, and which viewer.
-8. "evidence" is where each idea shows its working. Every entry's "sourceRef" MUST be copied exactly from the EXAMPLES or SOURCES given to you below. Never write a URL that is not in those lists, never guess one, and never reconstruct one from memory — a reference we cannot match to a source we hold is discarded, and an idea with none left is withheld from the report. "relevance" argues why that specific source supports this format for THIS client. "limitations" says what it does not establish; one honest line, or leave it out. If no source given to you supports an idea, return an empty list rather than filling it.
+8. "evidence" is where each idea shows its working. Every entry's "sourceRef" MUST be copied exactly from the EXAMPLES or SOURCES given to you below. Never write a URL that is not in those lists, never guess one, and never reconstruct one from memory — a reference we cannot match to a source we hold is discarded, and an idea with none left is withheld from the report. Cite the EXAMPLES listed under the format the idea is built on, before any of the SOURCES: a post listed under another format does not show this one, and citing it is refused. Copy the format's name into "formatName" exactly as given. "relevance" argues why that specific source supports this format for THIS client. "limitations" says what it does not establish; one honest line, or leave it out. If no source given to you supports an idea, return an empty list rather than filling it.
 9. "creativeDirection" is how it is cut: "targetSeconds" a whole number of seconds; "pacing", "captionStyle" and "brandTone" one short line each. "bRoll" only if an illustrative shot genuinely helps — leave it out otherwise, and never suggest footage the client does not own.
 10. "clientFacts" lists in "factRefs" the profile facts the idea's claims rest on, each in the words the profile uses, and gives the approved "cta". A claim with no fact behind it is the thing that gets an idea refused, so put the facts there rather than hoping.`
 
@@ -246,6 +248,8 @@ export interface FirstVideosRequest {
   readonly profile: ClientProfile
   readonly formats: readonly FormatFinding[]
   readonly examples: readonly TrendExample[]
+  /** The real posts a brief may cite, with the formats each one shows. */
+  readonly posts: readonly FormatPost[]
   /**
    * The published guidance the scan consulted, if any.
    *
@@ -388,7 +392,7 @@ export function userPrompt(
   niche: string,
   profile: ClientProfile,
   formats: readonly FormatFinding[],
-  examples: readonly TrendExample[],
+  posts: readonly FormatPost[],
   sources: readonly ReportSource[],
   feedback: string | null = null,
 ): string {
@@ -402,18 +406,24 @@ export function userPrompt(
   // Only the fields that help an argument about relevance. No view counts: a
   // brief's evidence has to say why a pattern suits this client, and a number
   // invites "it got 41,000 views" as the whole relevance line.
-  const exampleLines = examples
-    .map(
-      (example) =>
-        `- ${example.url}\n  ${example.platform} · format: ${example.formatName} · hook: ${example.hookType} · why: ${example.whyItWorks}`,
-    )
+  const line = (post: FormatPost) => `- ${post.url}\n  ${post.detail ?? 'link only, no description recorded'}`
+  const formatNames = formats.map((format) => format.name)
+  const groups = formats.map((format) => {
+    const shown = posts.filter((post) => formatsShownBy(post, [format.name]).length > 0)
+    return `Format "${format.name}":\n${shown.length > 0 ? shown.map(line).join('\n') : '  no post was found for this one'}`
+  })
+  const untied = posts.filter((post) => formatsShownBy(post, formatNames).length === 0)
+  if (untied.length > 0) groups.push(`Not tied to a format above:\n${untied.map(line).join('\n')}`)
+
+  const cited = new Set(posts.map((post) => post.url))
+  const sourceLines = sources
+    .filter((source) => source.kind === 'guide' && !cited.has(source.url))
+    .map((source) => `- ${source.url}\n  ${source.title}`)
     .join('\n')
 
-  const sourceLines = sources.map((source) => `- ${source.url}\n  ${source.title}`).join('\n')
-
   const evidenceBlock = [
-    exampleLines.length > 0
-      ? `EXAMPLES — posts actually observed in this niche. These are the only post observations you may cite:\n${exampleLines}`
+    posts.length > 0
+      ? `EXAMPLES — posts actually observed in this niche, under the format each one shows. These are the only post observations you may cite:\n${groups.join('\n')}`
       : 'EXAMPLES: none were found for this niche. Return an empty "evidence" list rather than citing anything.',
     sourceLines.length > 0
       ? `SOURCES — published guidance consulted. Citable, but it is an opinion rather than proof a format is working:\n${sourceLines}`
@@ -444,7 +454,7 @@ Write ${IDEAS_REQUESTED} video ideas this client could film this week, each buil
  * be written. The reason is logged, and `note` says so on the screen.
  */
 export async function writeFirstVideos(request: FirstVideosRequest): Promise<FirstVideosOutcome> {
-  const { workspaceId, niche, profile, formats, examples, client, supabase, env, now } = request
+  const { workspaceId, niche, profile, formats, examples, posts, client, supabase, env, now } = request
   const feedback = request.feedback ?? null
   const sources = request.sources ?? []
 
@@ -459,12 +469,16 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
     }
   }
 
-  const usable = formats.filter((format) => format.beats.length > 0).slice(0, FORMATS_USED)
+  const usable = withPostsFirst(
+    formats.filter((format) => format.beats.length > 0),
+    posts,
+  ).slice(0, FORMATS_USED)
+  const formatNames = usable.map((format) => format.name)
   if (usable.length === 0) return NOTHING
 
   const firstTurn: Anthropic.MessageParam = {
     role: 'user',
-    content: userPrompt(niche, profile, usable, examples, sources, feedback),
+    content: userPrompt(niche, profile, usable, posts, sources, feedback),
   }
 
   let promptTokens: number
@@ -547,13 +561,12 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
     facts,
   })
 
-  const screenedKept = screened.kept.slice(0, IDEAS_KEPT)
-
   /*
    * Ground what the model claimed, and derive what it was never asked (D161).
    *
    * This runs after screening rather than before, so an idea the originality
-   * or fact gate already refused is not grounded for nothing.
+   * or fact gate already refused is not grounded for nothing — and before the
+   * three are chosen, because the choice is made on what survives grounding.
    *
    * **The evidence step is RD-10's enforcement point in the production path.**
    * Rule 8 tells the agent to copy `sourceRef` from the lists in the prompt,
@@ -569,15 +582,21 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
    * exists.
    */
   const held: readonly HeldSource[] = [
-    ...examples.map((example) => ({ url: example.url, kind: 'post' as const })),
-    ...sources.map((source) => ({ url: source.url, kind: source.kind })),
+    // A post reaches here through `posts` or not at all: that list is the one
+    // checked for being a post and for coming from our own searches.
+    ...sources.filter((source) => source.kind === 'guide').map((source) => ({ url: source.url, kind: source.kind })),
+    ...posts.map((post) => ({ url: post.url, kind: 'post' as const })),
   ]
 
   const restrictions = restrictionsFor(profile)
   const groundingLines: string[] = []
 
-  const kept = screenedKept.map((idea) => {
+  const grounded = screened.kept.map((idea) => {
     const evidence = idea.evidence === null ? null : groundEvidence(idea.evidence, held)
+    const matched = matchEvidence(evidence?.kept ?? [], idea.formatName, posts, formatNames)
+    for (const ref of matched.mismatched) {
+      groundingLines.push(`"${idea.title}" cited a post that shows another format: ${ref.sourceRef}`)
+    }
     const clientFacts =
       idea.clientFacts === null ? null : groundFactRefs(idea.clientFacts, facts)
 
@@ -598,11 +617,18 @@ export async function writeFirstVideos(request: FirstVideosRequest): Promise<Fir
 
     return {
       ...idea,
-      evidence: evidence === null ? null : evidence.kept,
+      evidence: evidence === null ? null : matched.kept,
       clientFacts: clientFacts === null ? null : clientFacts.clientFacts,
       restrictions,
     }
   })
+
+  const kept = chooseIdeas(grounded, IDEAS_KEPT)
+
+  const withPosts = formatNames.filter((name) => posts.some((post) => formatsShownBy(post, [name]).length > 0))
+  console.info(
+    `[first-videos] posts offered ${posts.length} · formats with a post ${withPosts.length} of ${formatNames.length}`,
+  )
 
   // Every idea's fate, not just a count of the refusals (D131). Logged, never
   // silent: a gate whose refusals are invisible is the predecessor project's

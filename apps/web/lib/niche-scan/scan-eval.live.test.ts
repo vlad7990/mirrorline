@@ -241,6 +241,8 @@ interface Measurement {
   readonly formats: number
   readonly videos: number
   readonly withheld: number
+  /** Every citation kept, so a person can open the posts (nothing in code can). */
+  readonly citations: readonly string[]
   /** Kept ideas whose only absent §7.1 components are the two minted later. */
   readonly briefsComplete: number
   /** Evidence references that survived grounding, across every kept idea. */
@@ -338,6 +340,7 @@ afterAll(async () => {
         (entry.unresolvedFormats.length > 0
           ? `\n        formats not in this report: ${entry.unresolvedFormats.join(', ')}`
           : '') +
+        entry.citations.map((line) => `\n        cites: ${line}`).join('') +
         (entry.missing.length > 0 ? `\n        missing: ${entry.missing.join(', ')}` : '') +
         (entry.ok ? '' : `\n        why: ${entry.outcome}`) +
         (entry.reasons.length > 0 ? `\n        runs: ${entry.reasons.join(' | ')}` : ''),
@@ -459,6 +462,9 @@ async function measure(entry: EvalCase, attempt: number): Promise<Measurement> {
     formats: report?.top_formats?.length ?? 0,
     videos: report?.first_videos?.length ?? 0,
     withheld,
+    citations: ideas.flatMap((idea) =>
+      (idea.evidence ?? []).map((entry) => `${entry.classification} · ${idea.formatName} — ${entry.sourceRef}`),
+    ),
     briefsComplete,
     evidenceRefs,
     factRefs,
